@@ -8,40 +8,59 @@
   html, body { margin: 0; height: 100%; background: #15131c; overflow: hidden; touch-action: none;
                font-family: system-ui, -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; }
   canvas { display: block; width: 100vw; height: 100vh; }
+  button { font-family: inherit; cursor: pointer; }
   #hud { position: fixed; top: 8px; left: 10px; color: #8a7fb0; font-size: 12px; pointer-events: none; }
   #rotate { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; z-index: 50;
             flex-direction: column; gap: 14px; background: #15131c; color: #e8e2ff; font-size: 18px; text-align: center; }
   #rotate .icon { font-size: 48px; }
 
-  /* 전투 중 '조립' 버튼 */
-  #openBuild { position: fixed; top: 8px; left: 50%; transform: translateX(-50%); padding: 6px 16px;
+  #openBuild { position: fixed; top: 8px; left: 50%; transform: translateX(-50%); padding: 6px 16px; display: none;
                background: rgba(255,255,255,0.1); color: #e8e2ff; border: 2px solid #8a7fb0; border-radius: 8px;
                font-size: 13px; font-weight: 700; }
 
-  /* 조립 화면 */
-  .overlay { position: fixed; inset: 0; display: none; background: rgba(15,13,22,0.94); color: #e8e2ff; z-index: 10; }
-  #build { flex-direction: column; padding: 10px 14px; box-sizing: border-box; gap: 8px; }
-  #build header { display: flex; align-items: center; justify-content: space-between; }
-  #build h1 { margin: 0; font-size: 18px; }
-  .start { padding: 9px 22px; background: #ff8a3d; color: #1a1020; border: 0; border-radius: 10px; font-size: 15px; font-weight: 800; }
-  #build .body { display: flex; gap: 12px; flex: 1; min-height: 0; }
-  #slots { display: flex; flex-direction: column; gap: 6px; width: 34%; max-width: 260px; }
-  .slot { text-align: left; padding: 8px 10px; background: rgba(255,255,255,0.06); color: #e8e2ff;
-          border: 2px solid #3a3346; border-radius: 10px; font-size: 13px; }
-  .slot b { display: block; font-size: 11px; color: #8a7fb0; margin-bottom: 2px; }
-  .slot.on { border-color: #e8e2ff; background: rgba(255,255,255,0.14); }
-  #parts { flex: 1; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-  .row { display: flex; align-items: center; gap: 8px; }
-  .row .label { width: 42px; font-size: 12px; color: #8a7fb0; flex-shrink: 0; }
-  .chip { flex: 1; padding: 8px 4px; background: rgba(255,255,255,0.06); color: #e8e2ff; border: 2px solid #3a3346;
-          border-radius: 10px; font-size: 13px; font-weight: 700; }
-  .chip.on { background: rgba(255,255,255,0.16); }
-  #desc { flex: 1; min-height: 0; overflow: auto; padding: 8px 10px; background: rgba(255,255,255,0.05); border-radius: 10px;
-          font-size: 13px; line-height: 1.5; }
-  #desc .name { font-size: 15px; font-weight: 800; margin-bottom: 2px; }
-  #desc .stat { color: #8a7fb0; font-size: 12px; }
+  .overlay { position: fixed; inset: 0; display: none; background: rgba(15,13,22,0.95); color: #e8e2ff; z-index: 10; }
 
-  /* 쓰러졌을 때 */
+  /* 공방 (합체·장착) */
+  #build { flex-direction: column; padding: 8px 14px 10px; box-sizing: border-box; gap: 8px; }
+  #build header { display: flex; align-items: center; gap: 8px; }
+  .tab { padding: 7px 16px; background: transparent; color: #8a7fb0; border: 2px solid #3a3346; border-radius: 10px; font-size: 14px; font-weight: 800; }
+  .tab.on { color: #1a1020; background: #e8e2ff; border-color: #e8e2ff; }
+  #dex { margin-left: auto; font-size: 12px; color: #8a7fb0; }
+  .start { padding: 8px 20px; background: #ff8a3d; color: #1a1020; border: 0; border-radius: 10px; font-size: 15px; font-weight: 800; }
+  .page { flex: 1; min-height: 0; display: none; gap: 12px; }
+  .page.on { display: flex; }
+  .col { display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 0; }
+  .label { font-size: 12px; color: #8a7fb0; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; align-content: flex-start; overflow-y: auto; }
+  .chip { padding: 7px 10px; background: rgba(255,255,255,0.06); color: #e8e2ff; border: 2px solid #3a3346;
+          border-radius: 10px; font-size: 13px; font-weight: 700; }
+  .chip.on { background: rgba(255,255,255,0.18); border-color: #e8e2ff; }
+  .chip.fused::after { content: ' ✦'; color: #ffd36b; }
+  .slots { display: flex; gap: 6px; }
+  .slot { flex: 1; text-align: left; padding: 6px 10px; background: rgba(255,255,255,0.06); color: #e8e2ff;
+          border: 2px solid #3a3346; border-radius: 10px; font-size: 13px; font-weight: 700; min-width: 0; }
+  .slot b { display: block; font-size: 11px; color: #8a7fb0; font-weight: 600; }
+  .slot.on { border-color: #e8e2ff; background: rgba(255,255,255,0.14); }
+  .card { padding: 8px 10px; background: rgba(255,255,255,0.05); border-radius: 10px; font-size: 13px; line-height: 1.45; overflow-y: auto; }
+  .card .name { font-size: 16px; font-weight: 800; }
+  .card .stat { color: #8a7fb0; font-size: 12px; margin-top: 2px; }
+
+  /* 합체 탭 */
+  .forge { display: flex; align-items: center; gap: 8px; }
+  .forge .box { flex: 1; min-height: 44px; display: flex; align-items: center; justify-content: center; padding: 4px;
+                border: 2px dashed #5a5070; border-radius: 12px; font-size: 14px; font-weight: 800; text-align: center; }
+  .forge .box.filled { border-style: solid; }
+  .forge .plus { font-size: 20px; color: #8a7fb0; }
+  #fuseBtn { padding: 10px; background: linear-gradient(90deg, #ff8a3d, #ffd36b); color: #1a1020; border: 0; border-radius: 12px; font-size: 16px; font-weight: 900; }
+  #fuseBtn:disabled { opacity: 0.35; }
+
+  /* 새 스킬 탄생 */
+  #reveal { flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; z-index: 20; background: rgba(10,8,16,0.9); }
+  #reveal .tag { font-size: 14px; font-weight: 800; letter-spacing: 2px; color: #ffd36b; }
+  #reveal .big { font-size: 34px; font-weight: 900; animation: pop 0.5s ease-out; }
+  #reveal .desc { max-width: 520px; font-size: 14px; line-height: 1.5; color: #cfc8e8; padding: 0 16px; }
+  @keyframes pop { 0% { transform: scale(0.3); opacity: 0; } 70% { transform: scale(1.15); opacity: 1; } 100% { transform: scale(1); } }
+
   #over { flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; }
   #over h2 { margin: 0; font-size: 30px; }
   #over .btns { display: flex; gap: 10px; }
@@ -50,23 +69,49 @@
 </head>
 <body>
 <canvas id="game"></canvas>
-<div id="hud">v0.1 · 5단계</div>
-<button id="openBuild">⚙ 조립</button>
+<div id="hud">v0.1 · 6단계</div>
+<button id="openBuild">⚙ 공방</button>
 
 <div id="build" class="overlay">
   <header>
-    <h1>스킬 조립</h1>
+    <button class="tab" data-tab="equip">장착</button>
+    <button class="tab" data-tab="forge">합체</button>
+    <span id="dex"></span>
     <button class="start" id="startBtn">전투 시작 ▶</button>
   </header>
-  <div class="body">
-    <div id="slots"></div>
-    <div id="parts">
-      <div class="row"><span class="label">형태</span><div class="row" id="rowForm" style="flex:1"></div></div>
-      <div class="row"><span class="label">속성</span><div class="row" id="rowElement" style="flex:1"></div></div>
-      <div class="row"><span class="label">효과</span><div class="row" id="rowMods" style="flex:1"></div></div>
-      <div id="desc"></div>
+
+  <!-- 장착: 스킬 칸 3개에 내 스킬 끼우기 -->
+  <div class="page" id="page-equip">
+    <div class="col" style="flex:1.3">
+      <div class="label">스킬 칸 (눌러서 고른 뒤, 아래 스킬을 누르면 장착)</div>
+      <div class="slots" id="slots"></div>
+      <div class="label">내 스킬 (✦ = 합체로 만든 스킬)</div>
+      <div class="chips" id="owned"></div>
+    </div>
+    <div class="col" style="flex:1"><div class="card" id="equipDesc" style="flex:1"></div></div>
+  </div>
+
+  <!-- 합체: 기본 스킬 두 개를 합쳐 새 스킬 만들기 -->
+  <div class="page" id="page-forge">
+    <div class="col" style="flex:1">
+      <div class="label">기본 스킬을 순서대로 2개 고르기 (앞 스킬의 모양 + 뒤 스킬의 성질)</div>
+      <div class="chips" id="bases"></div>
+    </div>
+    <div class="col" style="flex:1.2">
+      <div class="forge">
+        <div class="box" id="boxA">앞</div><span class="plus">+</span><div class="box" id="boxB">뒤</div>
+      </div>
+      <div class="card" id="forgeDesc" style="flex:1"></div>
+      <button id="fuseBtn">합체!</button>
     </div>
   </div>
+</div>
+
+<div id="reveal" class="overlay">
+  <div class="tag" id="revealTag">새 스킬 탄생!</div>
+  <div class="big" id="revealName"></div>
+  <div class="desc" id="revealDesc"></div>
+  <button class="start" id="revealOk">좋아!</button>
 </div>
 
 <div id="over" class="overlay">
@@ -74,11 +119,11 @@
   <div id="overScore"></div>
   <div class="btns">
     <button class="start" id="retryBtn">다시 하기</button>
-    <button class="ghost" id="rebuildBtn">조립 바꾸기</button>
+    <button class="ghost" id="rebuildBtn">공방 가기</button>
   </div>
 </div>
 
 <div id="rotate"><div class="icon">⟳</div><div>폰을 가로로 돌려 주세요</div></div>
-<script src="game.js?v=5.1"></script>
+<script src="game.js?v=6.0"></script>
 </body>
 </html>

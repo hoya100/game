@@ -1,4 +1,4 @@
-// RPG 시제품 v0.1 — 5단계: 조립 화면 (스킬 3칸) + 전투 흐름
+// RPG 시제품 v0.1 — 6단계: 스킬 합체 (기본 스킬 6개 → 합체 30가지, 특별 합체, 도감, 장착)
 'use strict';
 
 const canvas = document.getElementById('game');
@@ -7,63 +7,86 @@ const $ = id => document.getElementById(id);
 
 const ROOM = { w: 1280, h: 720 };  // 가로 화면 기준 (16:9)
 
-// ==================== 스킬 부품 ====================
-const ELEMENTS = {
-  fire: {
-    name: '불', color: '#ff8a3d', glow: '#ffd36b',
-    particles: ['#ffd36b', '#ff9f43', '#ff6b3d'], rise: true,
-    desc: '맞은 적은 3초 동안 불타며 계속 피해를 입는다.',
-    apply(e) { e.burn = 3; },
-  },
-  ice: {
-    name: '얼음', color: '#6fd3ff', glow: '#e6fbff',
-    particles: ['#e6fbff', '#9be7ff', '#5cc8ff'], rise: false,
-    desc: '맞은 적은 느려지고, 3번 쌓이면 꽁꽁 얼어붙는다.',
-    apply(e) {
-      e.chill = 2;
-      e.chillStacks = (e.chillStacks || 0) + 1;
-      if (e.chillStacks >= 3) { e.frozen = 1.2; e.chillStacks = 0; burst(e.x, e.y, '#e6fbff', 14, 220, 'ice'); }
-    },
-  },
+// ==================== 성질 (맞으면 무슨 일이 생기나) ====================
+const NATURES = {
+  pierce: { adj: '관통', color: '#e8e2ff', particles: ['#ffffff', '#e8e2ff', '#b9b0e0'], rise: false,
+    desc: '더 빠르게 날아가고 적을 꿰뚫는다.' },
+  fire: { adj: '화염', color: '#ff8a3d', particles: ['#ffd36b', '#ff9f43', '#ff6b3d'], rise: true,
+    desc: '맞은 적은 3초 동안 불타며 계속 피해를 입는다.' },
+  shock: { adj: '번개', color: '#ffe14d', particles: ['#ffffff', '#fff3a0', '#ffe14d'], rise: false,
+    desc: '맞은 적에게서 번개가 옆 적으로 튄다.' },
+  ice: { adj: '얼음', color: '#6fd3ff', particles: ['#e6fbff', '#9be7ff', '#5cc8ff'], rise: false,
+    desc: '맞은 적은 느려지고, 3번 쌓이면 꽁꽁 얼어붙는다.' },
+  wind: { adj: '돌풍', color: '#8fe8a8', particles: ['#e0ffe8', '#aef0c0', '#6fd48f'], rise: false,
+    desc: '맞은 자리로 주변 적을 끌어당긴다.' },
+  impact: { adj: '돌격', color: '#c9a0ff', particles: ['#f0e0ff', '#d4b4ff', '#a97ff0'], rise: false,
+    desc: '적을 크게 밀쳐내고 잠깐 기절시킨다.' },
 };
-const FORMS = {
-  projectile: { name: '투사체', short: '탄', cooldown: 1.0, damage: 2, desc: el => `가장 가까운 적에게 ${el}덩이를 날린다.` },
-  blast: { name: '범위 폭발', short: '폭발', cooldown: 1.6, damage: 2, desc: el => `적 발밑에서 ${el} 폭발이 터져 주변 적을 모두 맞힌다.` },
-};
-const MODS = {
-  split: { name: '분열', desc: { projectile: '맞으면 작은 탄 3개로 갈라진다.', blast: '주변에 작은 폭발 3개가 연달아 터진다.' } },
-  homing: { name: '추적', desc: { projectile: '적을 따라 휘어진다.', blast: '움직이는 적을 끝까지 따라가 터진다.' } },
-};
-const has = (mods, m) => mods.includes(m);
 
-const DEFAULT_SKILLS = [
-  { form: 'projectile', element: 'fire', mods: [] },
-  { form: 'blast', element: 'ice', mods: [] },
-  { form: 'projectile', element: 'ice', mods: ['homing'] },
-];
-let skills = loadSkills();
+// ==================== 모양 (어떻게 나가나) ====================
+const SHAPES = {
+  arrow:   { noun: '화살',  cooldown: 0.6, damage: 1.5, desc: '빠르고 가는 탄을 쏜다.' },
+  ball:    { noun: '구체',  cooldown: 1.2, damage: 2,   desc: '느린 구체를 날려, 맞으면 작게 폭발한다.' },
+  bolt:    { noun: '번개',  cooldown: 1.0, damage: 2,   desc: '가장 가까운 적에게 번개가 즉시 꽂힌다.' },
+  lance:   { noun: '창',    cooldown: 1.0, damage: 1.5, desc: '적을 끝까지 꿰뚫는 창을 던진다.' },
+  tornado: { noun: '회오리', cooldown: 3.0, damage: 0.5, desc: '천천히 나아가며 적을 빨아들이고 계속 피해를 준다.' },
+  dash:    { noun: '돌진',  cooldown: 1.5, damage: 2,   desc: '앞으로 돌진하며 부딪힌 적에게 피해를 준다. 돌진 중엔 무적.' },
+  storm:   { noun: '뇌운',  cooldown: 3.5, damage: 1.2, desc: '먹구름이 떠서 주변 적에게 번개를 계속 내리꽂는다.' },
+};
 
-function loadSkills() {
+// ==================== 기본 스킬 ====================
+const BASES = {
+  arrow:     { name: '화살',    shape: 'arrow',   nature: 'pierce' },
+  fireball:  { name: '파이어볼', shape: 'ball',    nature: 'fire' },
+  lightning: { name: '번개',    shape: 'bolt',    nature: 'shock' },
+  icelance:  { name: '얼음창',   shape: 'lance',   nature: 'ice' },
+  tornado:   { name: '회오리',   shape: 'tornado', nature: 'wind' },
+  dash:      { name: '돌진',    shape: 'dash',    nature: 'impact' },
+};
+const BASE_KEYS = Object.keys(BASES);
+
+// 특별 합체: 이름·모양이 완전히 다른 스킬로 태어남
+const SPECIALS = {
+  'fireball+tornado': { name: '화염 폭풍', shape: 'tornado', natures: ['fire', 'wind'], big: true,
+    desc: '거대한 불 회오리가 적을 빨아들이며 태운다.' },
+  'tornado+lightning': { name: '뇌운', shape: 'storm', natures: ['shock', 'wind'],
+    desc: '먹구름이 떠서 주변 적에게 번개를 계속 내리꽂는다. 번개는 옆 적으로 튄다.' },
+};
+const TOTAL_FUSIONS = BASE_KEYS.length * (BASE_KEYS.length - 1);
+
+// 스킬 키: 기본 'arrow', 합체 'arrow+lightning' (앞+뒤)
+function resolve(key) {
+  if (SPECIALS[key]) return { ...SPECIALS[key], key, special: true, color: NATURES[SPECIALS[key].natures[0]].color };
+  const [a, b] = key.split('+');
+  const A = BASES[a];
+  if (!b) return { key, name: A.name, shape: A.shape, natures: [A.nature], color: NATURES[A.nature].color, base: true };
+  const B = BASES[b];
+  return { key, name: `${NATURES[B.nature].adj} ${SHAPES[A.shape].noun}`, shape: A.shape, natures: [A.nature, B.nature], color: NATURES[B.nature].color };
+}
+function describe(sk) {
+  if (sk.desc) return sk.desc;
+  return [SHAPES[sk.shape].desc, ...sk.natures.map(n => NATURES[n].desc)].join(' ');
+}
+
+// ==================== 저장 ====================
+const store = load();
+function load() {
+  const def = { owned: [...BASE_KEYS], discovered: [], loadout: ['arrow', 'fireball', 'lightning'] };
   try {
-    const s = JSON.parse(localStorage.getItem('rpg_skills'));
-    if (Array.isArray(s) && s.length === 3 && s.every(k => FORMS[k.form] && ELEMENTS[k.element] && Array.isArray(k.mods))) return s;
+    const s = JSON.parse(localStorage.getItem('rpg_fusion'));
+    if (s && Array.isArray(s.owned) && Array.isArray(s.loadout) && s.loadout.length === 3) {
+      const valid = k => { const [a, b] = k.split('+'); return BASES[a] && (!b || BASES[b]); };
+      if (s.owned.every(valid) && s.loadout.every(valid)) return { owned: s.owned, discovered: s.discovered || [], loadout: s.loadout };
+    }
   } catch (_) { /* 저장 못 쓰는 환경은 기본값 */ }
-  return JSON.parse(JSON.stringify(DEFAULT_SKILLS));
+  return def;
 }
-function saveSkills() { try { localStorage.setItem('rpg_skills', JSON.stringify(skills)); } catch (_) { /* 무시 */ } }
-
-function skillName(s) {
-  const pre = s.mods.map(m => MODS[m].name).join('·');
-  return (pre ? pre + ' ' : '') + ELEMENTS[s.element].name + FORMS[s.form].short;
-}
-function skillDesc(s) {
-  const f = FORMS[s.form], el = ELEMENTS[s.element];
-  const lines = [f.desc(el.name), el.desc, ...s.mods.map(m => MODS[m].desc[s.form])];
-  return lines.join(' ');
-}
+function save() { try { localStorage.setItem('rpg_fusion', JSON.stringify(store)); } catch (_) { /* 무시 */ } }
+let loadout = store.loadout.map(resolve);
+function refreshLoadout() { loadout = store.loadout.map(resolve); }
 
 // ==================== 게임 상태 ====================
-let mode = 'build';   // 'build' 조립 화면 / 'play' 전투 / 'over' 쓰러짐
+let mode = 'build';
 let player, enemies, bullets, zones, particles, spawnTimer, kills, shake, hitstop, nextId;
 
 function reset() {
@@ -72,7 +95,7 @@ function reset() {
     vx: 0, vy: 0, facing: 0, bob: 0,
     hp: 5, maxHp: 5, invuln: 0,
     fireCd: 0, fireRate: 0.28, range: 1500,
-    skillCd: [0, 0, 0],
+    skillCd: [0, 0, 0], dash: null,
   };
   enemies = []; bullets = []; zones = []; particles = [];
   spawnTimer = 1; kills = 0; shake = 0; hitstop = 0; nextId = 1;
@@ -98,7 +121,6 @@ addEventListener('keyup', e => {
   if (k === ' ' || k === 'j') attackHeldKey = false;
 });
 
-// 화면 버튼: 공격 1개 + 스킬 3개 (공격 버튼 주위 반원)
 const btn = { attack: { x: 0, y: 0, r: 56 }, skills: [0, 1, 2].map(() => ({ x: 0, y: 0, r: 36 })) };
 const attackPointers = new Set();
 const stick = { active: false, id: null, cx: 0, cy: 0, dx: 0, dy: 0, max: 60 };
@@ -157,7 +179,6 @@ function resize() {
   scale = Math.min(innerWidth / ROOM.w, innerHeight / ROOM.h);
   const ax = innerWidth - 84, ay = innerHeight - 84;
   btn.attack.x = ax; btn.attack.y = ay;
-  // 스킬 버튼: 공격 버튼 왼쪽 → 왼쪽 위 → 위
   const dist = 108, angles = [Math.PI, Math.PI * 1.25, Math.PI * 1.5];
   btn.skills.forEach((b, i) => { b.x = ax + Math.cos(angles[i]) * dist; b.y = ay + Math.sin(angles[i]) * dist; });
   $('rotate').style.display = innerHeight > innerWidth ? 'flex' : 'none';
@@ -181,50 +202,96 @@ function updateCamera() {
   offY = (innerHeight - ROOM.h * scale) / 2 + sy * scale;
 }
 
-// ==================== 조립 화면 (DOM) ====================
-let selSlot = 0;
-let needReset = true;   // 쓰러진 뒤엔 새 판, 전투 중 조립이면 이어서
+// ==================== 공방 화면 (장착·합체) ====================
+let tab = 'forge', selSlot = 0, pickA = null, pickB = null, needReset = true;
 
-function chip(label, on, color, onClick) {
-  const b = document.createElement('button');
-  b.className = 'chip' + (on ? ' on' : '');
-  b.textContent = label;
-  if (on) b.style.borderColor = color || '#e8e2ff';
-  b.onclick = onClick;
-  return b;
+function el(tag, cls, html) { const d = document.createElement(tag); if (cls) d.className = cls; if (html != null) d.innerHTML = html; return d; }
+function skillCard(sk, extra) {
+  return `<div class="name" style="color:${sk.color}">${sk.name}${sk.special ? ' <span style="font-size:12px;color:#ffd36b">★ 특별 합체</span>' : ''}</div>`
+    + `<div>${describe(sk)}</div>`
+    + `<div class="stat">피해 ${SHAPES[sk.shape].damage}${sk.shape === 'tornado' || sk.shape === 'storm' ? '(반복)' : ''} · 쿨타임 ${SHAPES[sk.shape].cooldown}초${extra || ''}</div>`;
 }
 
 function renderBuild() {
-  const s = skills[selSlot];
-  // 스킬 칸
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.dataset.tab === tab));
+  $('page-equip').classList.toggle('on', tab === 'equip');
+  $('page-forge').classList.toggle('on', tab === 'forge');
+  $('dex').textContent = `합체 도감 ${store.discovered.length} / ${TOTAL_FUSIONS}`;
+
+  // 장착
   const slots = $('slots'); slots.innerHTML = '';
-  skills.forEach((k, i) => {
-    const b = document.createElement('button');
-    b.className = 'slot' + (i === selSlot ? ' on' : '');
-    b.innerHTML = `<b>스킬 ${i + 1}</b>${skillName(k)}`;
-    b.style.borderLeft = `6px solid ${ELEMENTS[k.element].color}`;
+  loadout.forEach((sk, i) => {
+    const b = el('button', 'slot' + (i === selSlot ? ' on' : ''), `<b>스킬 ${i + 1}</b>${sk.name}`);
+    b.style.borderLeft = `6px solid ${sk.color}`;
     b.onclick = () => { selSlot = i; renderBuild(); };
     slots.appendChild(b);
   });
-  // 부품
-  const rf = $('rowForm'); rf.innerHTML = '';
-  for (const [key, f] of Object.entries(FORMS)) rf.appendChild(chip(f.name, s.form === key, null, () => { s.form = key; saveSkills(); renderBuild(); }));
-  const re = $('rowElement'); re.innerHTML = '';
-  for (const [key, el] of Object.entries(ELEMENTS)) re.appendChild(chip(el.name, s.element === key, el.color, () => { s.element = key; saveSkills(); renderBuild(); }));
-  const rm = $('rowMods'); rm.innerHTML = '';
-  for (const [key, m] of Object.entries(MODS)) {
-    rm.appendChild(chip(m.name, has(s.mods, key), null, () => {
-      const order = Object.keys(MODS);
-      s.mods = (has(s.mods, key) ? s.mods.filter(x => x !== key) : [...s.mods, key].slice(-2))  // 최대 2개
-        .sort((a, b) => order.indexOf(a) - order.indexOf(b));                                    // 이름 순서 고정
-      saveSkills(); renderBuild();
-    }));
+  const owned = $('owned'); owned.innerHTML = '';
+  for (const key of store.owned) {
+    const sk = resolve(key);
+    const c = el('button', 'chip' + (key.includes('+') ? ' fused' : '') + (store.loadout[selSlot] === key ? ' on' : ''), sk.name);
+    c.style.color = sk.color;
+    c.onclick = () => { store.loadout[selSlot] = key; save(); refreshLoadout(); renderBuild(); };
+    owned.appendChild(c);
   }
-  // 설명
-  const f = FORMS[s.form];
-  $('desc').innerHTML = `<div class="name" style="color:${ELEMENTS[s.element].color}">${skillName(s)}</div>`
-    + `<div>${skillDesc(s)}</div>`
-    + `<div class="stat">피해 ${f.damage} · 쿨타임 ${f.cooldown}초 · 버튼 ${selSlot + 1}번 (PC: ${selSlot + 1}키)</div>`;
+  $('equipDesc').innerHTML = skillCard(loadout[selSlot], ` · ${selSlot + 1}번 버튼`);
+
+  // 합체
+  const bases = $('bases'); bases.innerHTML = '';
+  for (const key of BASE_KEYS) {
+    const sk = resolve(key);
+    const c = el('button', 'chip' + (key === pickA || key === pickB ? ' on' : ''), sk.name);
+    c.style.color = sk.color;
+    c.onclick = () => {
+      if (key === pickA) pickA = null;
+      else if (key === pickB) pickB = null;
+      else if (!pickA) pickA = key;
+      else if (!pickB) pickB = key;
+      else { pickA = pickB; pickB = key; }
+      renderBuild();
+    };
+    bases.appendChild(c);
+  }
+  const setBox = (id, k, ph) => {
+    const box = $(id);
+    box.textContent = k ? BASES[k].name : ph;
+    box.classList.toggle('filled', !!k);
+    box.style.color = k ? resolve(k).color : '#8a7fb0';
+    box.onclick = () => { if (id === 'boxA') pickA = null; else pickB = null; renderBuild(); };
+  };
+  setBox('boxA', pickA, '앞 (모양)'); setBox('boxB', pickB, '뒤 (성질)');
+  const fuseKey = pickA && pickB ? `${pickA}+${pickB}` : null;
+  const fb = $('fuseBtn');
+  if (!fuseKey) {
+    $('forgeDesc').innerHTML = '<div class="name">합체할 스킬 2개를 골라 줘</div><div>앞 스킬의 <b>모양</b>에 뒤 스킬의 <b>성질</b>이 입혀져.<br>순서를 바꾸면 다른 스킬이 태어나. 숨겨진 특별 합체도 있어!</div>';
+    fb.disabled = true; fb.textContent = '합체!';
+  } else if (store.discovered.includes(fuseKey)) {
+    $('forgeDesc').innerHTML = skillCard(resolve(fuseKey), ' · 이미 만든 스킬');
+    fb.disabled = true; fb.textContent = '이미 가진 스킬';
+  } else {
+    $('forgeDesc').innerHTML = '<div class="name">???</div><div>처음 만드는 조합이야. 뭐가 태어날지는 합체해 봐야 알아!</div>';
+    fb.disabled = false; fb.textContent = '합체!';
+  }
+}
+
+function fuse() {
+  if (!pickA || !pickB) return;
+  const key = `${pickA}+${pickB}`;
+  if (store.discovered.includes(key)) return;
+  store.discovered.push(key);
+  store.owned.push(key);
+  // 빈 느낌이 없도록: 방금 만든 스킬을 지금 고른 칸에 바로 장착
+  store.loadout[selSlot] = key;
+  save(); refreshLoadout();
+  const sk = resolve(key);
+  $('revealTag').textContent = sk.special ? '★ 특별 합체 발견! ★' : '새 스킬 탄생!';
+  $('revealName').textContent = sk.name;
+  $('revealName').style.color = sk.color;
+  $('revealName').style.textShadow = `0 0 24px ${sk.color}`;
+  $('revealDesc').innerHTML = `${BASES[pickA].name} + ${BASES[pickB].name}<br>${describe(sk)}<br><span style="color:#8a7fb0">스킬 ${selSlot + 1}번 칸에 장착했어</span>`;
+  $('reveal').style.display = 'flex';
+  pickA = pickB = null;
+  renderBuild();
 }
 
 function openBuild() {
@@ -250,10 +317,13 @@ function showOver() {
   $('openBuild').style.display = 'none';
   setTimeout(() => { if (mode === 'over') $('over').style.display = 'flex'; }, 700);
 }
+document.querySelectorAll('.tab').forEach(t => { t.onclick = () => { tab = t.dataset.tab; renderBuild(); }; });
 $('startBtn').onclick = () => startBattle(false);
 $('openBuild').onclick = openBuild;
 $('retryBtn').onclick = () => startBattle(true);
 $('rebuildBtn').onclick = openBuild;
+$('fuseBtn').onclick = fuse;
+$('revealOk').onclick = () => { $('reveal').style.display = 'none'; };
 openBuild();
 
 // ==================== 조준 ====================
@@ -269,57 +339,148 @@ function nearestEnemy(x, y, maxDist, ignore) {
 
 // ==================== 스킬 발동 ====================
 function castSkill(i) {
-  if (mode !== 'play' || player.skillCd[i] > 0) return;
-  const s = skills[i], form = FORMS[s.form], el = ELEMENTS[s.element];
-  player.skillCd[i] = form.cooldown;
+  if (mode !== 'play' || player.skillCd[i] > 0 || player.dash) return;
+  const sk = loadout[i], shape = SHAPES[sk.shape], N = sk.natures;
+  const pierce = N.includes('pierce');
+  player.skillCd[i] = shape.cooldown;
   const t = nearestEnemy(player.x, player.y, player.range);
   const a = t ? Math.atan2(t.y - player.y, t.x - player.x) : player.facing;
   player.facing = a;
+  const sx = player.x + Math.cos(a) * 24, sy = player.y + Math.sin(a) * 24;
+  const color = sk.color;
 
-  if (s.form === 'projectile') {
-    spawnProjectile(player.x + Math.cos(a) * 24, player.y + Math.sin(a) * 24, a, 480, 11, form.damage, s.element, s.mods, 0, null);
-    shake = Math.max(shake, 3);
-    burst(player.x + Math.cos(a) * 24, player.y + Math.sin(a) * 24, el.glow, 8, 140, s.element);
-  } else {
-    const x = t ? t.x : player.x + Math.cos(a) * 220;
-    const y = t ? t.y : player.y + Math.sin(a) * 220;
-    zones.push({ x, y, r: 90, t: 0.35, max: 0.35, damage: form.damage, element: s.element, mods: s.mods, gen: 0, follow: has(s.mods, 'homing') ? t : null });
+  switch (sk.shape) {
+    case 'arrow': {
+      const sp = pierce ? 950 : 680;
+      bullets.push({ kind: 'skill', shape: 'arrow', natures: N, color, x: sx, y: sy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: 5, damage: shape.damage, life: 1.2, pierce: pierce ? 2 : 0, hit: new Set() });
+      shake = Math.max(shake, 2);
+      break;
+    }
+    case 'ball': {
+      const sp = pierce ? 600 : 420;
+      bullets.push({ kind: 'skill', shape: 'ball', natures: N, color, x: sx, y: sy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: 12, damage: shape.damage, life: 1.8, pierce: 0, hit: new Set() });
+      shake = Math.max(shake, 3);
+      break;
+    }
+    case 'lance': {
+      const sp = pierce ? 900 : 650;
+      bullets.push({ kind: 'skill', shape: 'lance', natures: N, color, x: sx, y: sy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: 8, damage: shape.damage, life: 1.6, pierce: 99, hit: new Set() });
+      shake = Math.max(shake, 3);
+      break;
+    }
+    case 'bolt': {
+      if (pierce) {
+        // 관통 번개: 조준 방향으로 곧게 뻗어 줄 선 적을 전부 맞힘
+        const len = 900, ex = player.x + Math.cos(a) * len, ey = player.y + Math.sin(a) * len;
+        for (const e of enemies) {
+          if (e.dead || e.spawnT > 0) continue;
+          if (distToSegment(e.x, e.y, player.x, player.y, ex, ey) < e.size / 2 + 12) hitEnemy(e, shape.damage, N, Math.cos(a) * 200, Math.sin(a) * 200, player.x, player.y);
+        }
+        boltFx(player.x, player.y, ex, ey, color, 5);
+      } else if (t) {
+        boltFx(player.x, player.y, t.x, t.y, color, 4);
+        hitEnemy(t, shape.damage, N, Math.cos(a) * 200, Math.sin(a) * 200, t.x, t.y);
+      } else {
+        boltFx(player.x, player.y, player.x + Math.cos(a) * 200, player.y + Math.sin(a) * 200, color, 3);
+      }
+      shake = Math.max(shake, 6); hitstop = Math.max(hitstop, 0.04);
+      break;
+    }
+    case 'tornado': {
+      const sp = pierce ? 240 : 120;
+      zones.push({ kind: 'tornado', natures: N, color, x: sx, y: sy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
+        r: sk.big ? 95 : 60, life: sk.big ? 3.2 : 2.5, tick: 0, damage: shape.damage * (sk.big ? 1.4 : 1), spin: 0 });
+      break;
+    }
+    case 'storm': {
+      const x = t ? t.x : player.x + Math.cos(a) * 200, y = t ? t.y : player.y + Math.sin(a) * 200;
+      zones.push({ kind: 'storm', natures: N, color, x, y, vx: 0, vy: 0, r: 210, life: 3.2, tick: 0.2, damage: shape.damage, spin: 0 });
+      break;
+    }
+    case 'dash': {
+      const inp = readInput();
+      const da = Math.hypot(inp.x, inp.y) > 0.2 ? Math.atan2(inp.y, inp.x) : a;
+      const dist = pierce ? 360 : 230, time = 0.18;
+      player.dash = { t: time, vx: Math.cos(da) * dist / time, vy: Math.sin(da) * dist / time, natures: N, color, damage: shape.damage, hit: new Set() };
+      player.facing = da;
+      shake = Math.max(shake, 4);
+      break;
+    }
   }
+  burst(sx, sy, color, 8, 140, N[N.length - 1]);
 }
 
-function spawnProjectile(x, y, a, speed, r, damage, element, mods, gen, ignore) {
-  bullets.push({
-    kind: 'skill', element, mods, gen,
-    x, y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed,
-    r, damage, life: gen ? 0.7 : 1.6, ignore: ignore || new Set(),
-  });
+function distToSegment(px, py, ax, ay, bx, by) {
+  const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+  const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l2));
+  return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
 }
 
-function detonate(z) {
-  const el = ELEMENTS[z.element];
-  let hit = 0;
+// 번개 이펙트: 지그재그 선
+function boltFx(x1, y1, x2, y2, color, width) {
+  const pts = [[x1, y1]], n = Math.max(3, Math.floor(Math.hypot(x2 - x1, y2 - y1) / 40));
+  for (let i = 1; i < n; i++) {
+    const k = i / n, nx = -(y2 - y1), ny = x2 - x1, nl = Math.hypot(nx, ny) || 1;
+    const off = (Math.random() - 0.5) * 34;
+    pts.push([x1 + (x2 - x1) * k + nx / nl * off, y1 + (y2 - y1) * k + ny / nl * off]);
+  }
+  pts.push([x2, y2]);
+  particles.push({ type: 'bolt', pts, color, width, life: 0.16, max: 0.16, x: 0, y: 0, vx: 0, vy: 0 });
+  burst(x2, y2, '#ffffff', 6, 160, 'shock');
+}
+
+// ==================== 맞았을 때: 성질 적용 ====================
+// hx, hy: 맞은 지점 (돌풍이 끌어당길 중심)
+function hitEnemy(e, dmg, natures, kx, ky, hx, hy, fromChain) {
+  if (e.dead) return;
+  let km = 1;
+  for (const n of natures) {
+    if (n === 'fire') e.burn = 3;
+    else if (n === 'ice') {
+      e.chill = 2; e.chillStacks = (e.chillStacks || 0) + 1;
+      if (e.chillStacks >= 3) { e.frozen = 1.2; e.chillStacks = 0; burst(e.x, e.y, '#e6fbff', 14, 220, 'ice'); }
+    } else if (n === 'impact') { km = 2.6; e.stun = 0.45; }
+    else if (n === 'wind' && hx != null) pullAround(hx, hy, 130, 520, e);
+  }
+  if (e.frozen > 0) km *= 0.2;
+  damageEnemy(e, dmg, kx * km, ky * km);
+  if (natures.includes('shock') && !fromChain) chain(e, dmg, natures);
+}
+
+function chain(from, dmg, natures) {
+  let best = null, bd = 190;
+  for (const o of enemies) {
+    if (o === from || o.dead || o.spawnT > 0) continue;
+    const d = Math.hypot(o.x - from.x, o.y - from.y);
+    if (d < bd) { bd = d; best = o; }
+  }
+  if (!best) return;
+  boltFx(from.x, from.y, best.x, best.y, NATURES.shock.color, 3);
+  hitEnemy(best, dmg * 0.6, natures, 0, 0, best.x, best.y, true);
+}
+
+function pullAround(x, y, radius, strength, except) {
+  for (const o of enemies) {
+    if (o === except || o.dead || o.spawnT > 0) continue;
+    const dx = x - o.x, dy = y - o.y, d = Math.hypot(dx, dy);
+    if (d < radius && d > 1) { o.kx += dx / d * strength * (1 - d / radius); o.ky += dy / d * strength * (1 - d / radius); }
+  }
+  for (let i = 0; i < 6; i++) trail('wind', x + (Math.random() - 0.5) * radius, y + (Math.random() - 0.5) * radius, 10, 4);
+}
+
+function explodeAt(x, y, r, dmg, natures, color) {
   for (const e of enemies) {
     if (e.dead || e.spawnT > 0) continue;
-    const d = Math.hypot(e.x - z.x, e.y - z.y);
-    if (d < z.r + e.size / 2) {
-      const dx = (e.x - z.x) / (d || 1), dy = (e.y - z.y) / (d || 1);
-      hitEnemy(e, z.damage, z.element, dx * 320, dy * 320);
-      hit++;
-    }
+    const d = Math.hypot(e.x - x, e.y - y);
+    if (d < r + e.size / 2) hitEnemy(e, dmg, natures, (e.x - x) / (d || 1) * 300, (e.y - y) / (d || 1) * 300, x, y);
   }
-  for (let i = 0; i < (z.gen ? 16 : 34); i++) {
-    const a = Math.random() * Math.PI * 2, s = z.r * (2 + Math.random() * 2.5);
-    particles.push({ x: z.x, y: z.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.35 + Math.random() * 0.25, max: 0.6, color: el.particles[i % 3], size: 3 + Math.random() * 4, type: z.element });
+  const ps = NATURES[natures[natures.length - 1]].particles;
+  for (let i = 0; i < 26; i++) {
+    const a = Math.random() * Math.PI * 2, s = r * (2 + Math.random() * 2.5);
+    particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.35 + Math.random() * 0.25, max: 0.6, color: ps[i % 3], size: 3 + Math.random() * 4, type: natures[natures.length - 1] });
   }
-  particles.push({ x: z.x, y: z.y, vx: 0, vy: 0, life: 0.3, max: 0.3, color: el.glow, size: z.r, type: 'ring' });
-  shake = Math.max(shake, z.gen ? 4 : 9);
-  if (hit) hitstop = Math.max(hitstop, z.gen ? 0.02 : 0.05);
-  if (has(z.mods, 'split') && z.gen === 0) {
-    for (let i = 0; i < 3; i++) {
-      const a = i / 3 * Math.PI * 2 + Math.random() * 0.5;
-      zones.push({ x: z.x + Math.cos(a) * 110, y: z.y + Math.sin(a) * 110, r: 55, t: 0.25 + i * 0.08, max: 0.25 + i * 0.08, damage: 1, element: z.element, mods: z.mods, gen: 1, follow: null });
-    }
-  }
+  particles.push({ x, y, vx: 0, vy: 0, life: 0.3, max: 0.3, color, size: r, type: 'ring' });
+  shake = Math.max(shake, 8); hitstop = Math.max(hitstop, 0.05);
 }
 
 // ==================== 적 ====================
@@ -331,12 +492,7 @@ function spawnEnemy() {
     else { y = side === 2 ? 30 : ROOM.h - 30; x = 30 + Math.random() * (ROOM.w - 60); }
     tries++;
   } while (Math.hypot(x - player.x, y - player.y) < 300 && tries < 10);
-  enemies.push({ id: nextId++, x, y, size: 26, speed: 95 + Math.random() * 40, hp: 3, flash: 0, pop: 0, kx: 0, ky: 0, spawnT: 0.4, burn: 0, burnTick: 0, chill: 0, chillStacks: 0, frozen: 0 });
-}
-
-function hitEnemy(e, amount, element, kx, ky) {
-  if (element) ELEMENTS[element].apply(e);
-  damageEnemy(e, amount, e.frozen > 0 ? kx * 0.2 : kx, e.frozen > 0 ? ky * 0.2 : ky);
+  enemies.push({ id: nextId++, x, y, size: 26, speed: 95 + Math.random() * 40, hp: 3, flash: 0, pop: 0, kx: 0, ky: 0, spawnT: 0.4, burn: 0, burnTick: 0, chill: 0, chillStacks: 0, frozen: 0, stun: 0 });
 }
 
 function damageEnemy(e, amount, kx, ky, quiet) {
@@ -353,19 +509,20 @@ function damageEnemy(e, amount, kx, ky, quiet) {
 }
 
 // ==================== 입자 ====================
+const GLOW_TYPES = new Set(Object.keys(NATURES));
 function burst(x, y, color, n, speed, type) {
   for (let i = 0; i < n; i++) {
     const a = Math.random() * Math.PI * 2, s = speed * (0.3 + Math.random() * 0.7);
     particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.4 + Math.random() * 0.3, max: 0.7, color, size: 2 + Math.random() * 3, type });
   }
 }
-function trail(element, x, y, spread, size) {
-  const el = ELEMENTS[element];
+function trail(nature, x, y, spread, size) {
+  const nt = NATURES[nature];
   particles.push({
     x: x + (Math.random() - 0.5) * spread, y: y + (Math.random() - 0.5) * spread,
-    vx: (Math.random() - 0.5) * 40, vy: el.rise ? -40 - Math.random() * 50 : (Math.random() - 0.3) * 40,
+    vx: (Math.random() - 0.5) * 40, vy: nt.rise ? -40 - Math.random() * 50 : (Math.random() - 0.3) * 40,
     life: 0.25 + Math.random() * 0.25, max: 0.5,
-    color: el.particles[Math.floor(Math.random() * 3)], size: size * (0.6 + Math.random() * 0.6), type: element,
+    color: nt.particles[Math.floor(Math.random() * 3)], size: size * (0.6 + Math.random() * 0.6), type: nature,
   });
 }
 function floatText(x, y, amount) {
@@ -378,30 +535,51 @@ function update(dt) {
   shake = Math.max(0, shake - dt * 40);
   for (const p of particles) {
     p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt;
-    const drag = p.type === 'fire' || p.type === 'ice' ? 0.95 : p.type === 'text' ? 0.97 : 0.9;
+    const drag = GLOW_TYPES.has(p.type) ? 0.95 : p.type === 'text' ? 0.97 : 0.9;
     p.vx *= drag; p.vy *= drag;
   }
   particles = particles.filter(p => p.life > 0);
   if (mode !== 'play') return;
   if (hitstop > 0) { hitstop -= dt; return; }
 
+  // 이동 (돌진 중엔 돌진이 우선)
   const inp = readInput();
-  const accel = 12;
-  player.vx += (inp.x * player.speed - player.vx) * Math.min(1, accel * dt);
-  player.vy += (inp.y * player.speed - player.vy) * Math.min(1, accel * dt);
-  player.x = Math.max(player.r, Math.min(ROOM.w - player.r, player.x + player.vx * dt));
-  player.y = Math.max(player.r, Math.min(ROOM.h - player.r, player.y + player.vy * dt));
+  if (player.dash) {
+    const d = player.dash;
+    player.x += d.vx * dt; player.y += d.vy * dt; d.t -= dt;
+    player.invuln = Math.max(player.invuln, 0.1);
+    trail(d.natures[d.natures.length - 1], player.x, player.y, 20, 7);
+    for (const e of enemies) {
+      if (e.dead || e.spawnT > 0 || d.hit.has(e.id)) continue;
+      if (Math.hypot(e.x - player.x, e.y - player.y) < player.r + e.size / 2 + 6) {
+        d.hit.add(e.id);
+        const len = Math.hypot(d.vx, d.vy);
+        hitEnemy(e, d.damage, d.natures, d.vx / len * 380, d.vy / len * 380, e.x, e.y);
+        hitstop = Math.max(hitstop, 0.03); shake = Math.max(shake, 5);
+      }
+    }
+    if (d.t <= 0) { player.vx = d.vx * 0.15; player.vy = d.vy * 0.15; player.dash = null; }
+  } else {
+    const accel = 12;
+    player.vx += (inp.x * player.speed - player.vx) * Math.min(1, accel * dt);
+    player.vy += (inp.y * player.speed - player.vy) * Math.min(1, accel * dt);
+    player.x += player.vx * dt; player.y += player.vy * dt;
+  }
+  player.x = Math.max(player.r, Math.min(ROOM.w - player.r, player.x));
+  player.y = Math.max(player.r, Math.min(ROOM.h - player.r, player.y));
   const moving = Math.hypot(player.vx, player.vy) > 20;
   player.bob = moving ? player.bob + dt * 12 : 0;
   player.invuln = Math.max(0, player.invuln - dt);
   for (let i = 0; i < 3; i++) player.skillCd[i] = Math.max(0, player.skillCd[i] - dt);
 
   const target = nearestEnemy(player.x, player.y, player.range);
-  if (target) player.facing = Math.atan2(target.y - player.y, target.x - player.x);
-  else if (moving) player.facing = Math.atan2(player.vy, player.vx);
+  if (!player.dash) {
+    if (target) player.facing = Math.atan2(target.y - player.y, target.x - player.x);
+    else if (moving) player.facing = Math.atan2(player.vy, player.vx);
+  }
 
   player.fireCd -= dt;
-  if (attacking() && player.fireCd <= 0) {
+  if (attacking() && player.fireCd <= 0 && !player.dash) {
     player.fireCd = player.fireRate;
     const a = player.facing + (Math.random() - 0.5) * 0.06;
     bullets.push({ kind: 'basic', x: player.x + Math.cos(a) * 22, y: player.y + Math.sin(a) * 22, vx: Math.cos(a) * 720, vy: Math.sin(a) * 720, r: 5, damage: 1, life: 0.9 });
@@ -409,54 +587,81 @@ function update(dt) {
   }
 
   // 탄
-  const spawned = [];
   for (const b of bullets) {
-    if (b.kind === 'skill' && has(b.mods, 'homing')) {
-      const t = nearestEnemy(b.x, b.y, 500, b.ignore);
-      if (t) {
-        const want = Math.atan2(t.y - b.y, t.x - b.x), cur = Math.atan2(b.vy, b.vx), sp = Math.hypot(b.vx, b.vy);
-        let diff = want - cur; while (diff > Math.PI) diff -= Math.PI * 2; while (diff < -Math.PI) diff += Math.PI * 2;
-        const na = cur + Math.max(-6 * dt, Math.min(6 * dt, diff));
-        b.vx = Math.cos(na) * sp; b.vy = Math.sin(na) * sp;
-      }
-    }
     b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
-    if (b.kind === 'skill') { trail(b.element, b.x, b.y, b.r, b.gen ? 5 : 7); if (!b.gen) trail(b.element, b.x, b.y, b.r, 5); }
-    if (b.x < 0 || b.y < 0 || b.x > ROOM.w || b.y > ROOM.h) {
-      if (b.kind === 'skill') burst(b.x, b.y, ELEMENTS[b.element].glow, 10, 180, b.element);
-      b.life = 0;
+    if (b.kind === 'skill') {
+      const tn = b.natures[b.natures.length - 1];
+      trail(tn, b.x, b.y, b.r, b.shape === 'ball' ? 8 : 5);
+      if (b.shape === 'ball') trail(b.natures[0], b.x, b.y, b.r, 6);
+    }
+    const out = b.x < 0 || b.y < 0 || b.x > ROOM.w || b.y > ROOM.h;
+    if (out || b.life <= 0) {
+      if (b.kind === 'skill' && b.shape === 'ball') explodeAt(b.x, b.y, 70, b.damage, b.natures, b.color);
+      b.life = 0; continue;
     }
     for (const e of enemies) {
-      if (b.life <= 0 || e.dead || e.spawnT > 0 || (b.ignore && b.ignore.has(e.id))) continue;
+      if (b.life <= 0 || e.dead || e.spawnT > 0) continue;
+      if (b.hit && b.hit.has(e.id)) continue;
       if (Math.abs(b.x - e.x) < e.size / 2 + b.r && Math.abs(b.y - e.y) < e.size / 2 + b.r) {
-        b.life = 0;
         const len = Math.hypot(b.vx, b.vy);
         if (b.kind === 'skill') {
-          burst(b.x, b.y, ELEMENTS[b.element].glow, b.gen ? 8 : 18, 260, b.element);
-          shake = Math.max(shake, b.gen ? 2 : 5);
-          hitstop = Math.max(hitstop, b.gen ? 0.015 : 0.04);
-          hitEnemy(e, b.damage, b.element, b.vx / len * 380, b.vy / len * 380);
-          if (has(b.mods, 'split') && b.gen === 0) {
-            const a = Math.atan2(b.vy, b.vx), ig = new Set([e.id]);
-            for (const off of [-0.7, 0, 0.7]) spawned.push([b.x, b.y, a + off, 420, 7, 1, b.element, b.mods, 1, ig]);
-          }
+          b.hit.add(e.id);
+          if (b.shape === 'ball') { explodeAt(b.x, b.y, 70, b.damage, b.natures, b.color); b.life = 0; break; }
+          burst(b.x, b.y, NATURES[b.natures[b.natures.length - 1]].particles[0], 10, 220, b.natures[b.natures.length - 1]);
+          shake = Math.max(shake, 3); hitstop = Math.max(hitstop, 0.025);
+          hitEnemy(e, b.damage, b.natures, b.vx / len * 300, b.vy / len * 300, b.x, b.y);
+          if (b.pierce > 0) b.pierce--; else b.life = 0;
         } else {
+          b.life = 0;
           burst(b.x, b.y, '#ffffff', 4, 120);
           damageEnemy(e, b.damage, b.vx / len * 220, b.vy / len * 220);
         }
       }
     }
   }
-  for (const s of spawned) spawnProjectile(...s);
   bullets = bullets.filter(b => b.life > 0);
 
+  // 회오리·뇌운
   for (const z of zones) {
-    if (z.follow && !z.follow.dead) { z.x = z.follow.x; z.y = z.follow.y; }
-    z.t -= dt;
-    if (z.t <= 0) { detonate(z); z.done = true; }
+    z.x = Math.max(z.r * 0.5, Math.min(ROOM.w - z.r * 0.5, z.x + z.vx * dt));
+    z.y = Math.max(z.r * 0.5, Math.min(ROOM.h - z.r * 0.5, z.y + z.vy * dt));
+    z.life -= dt; z.tick -= dt; z.spin += dt * 9;
+    if (z.kind === 'tornado') {
+      // 계속 빨아들이기
+      for (const e of enemies) {
+        if (e.dead || e.spawnT > 0) continue;
+        const dx = z.x - e.x, dy = z.y - e.y, d = Math.hypot(dx, dy);
+        if (d < z.r + 70 && d > 4) { e.kx += dx / d * 900 * dt * 3; e.ky += dy / d * 900 * dt * 3; }
+      }
+      for (let i = 0; i < 3; i++) {
+        const a = Math.random() * Math.PI * 2, rr = z.r * Math.random();
+        trail(z.natures[i % z.natures.length], z.x + Math.cos(a) * rr, z.y + Math.sin(a) * rr, 6, z.r > 80 ? 9 : 6);
+      }
+      if (z.tick <= 0) {
+        z.tick = 0.3;
+        const tickN = z.natures.filter(n => n !== 'wind');
+        for (const e of enemies) {
+          if (e.dead || e.spawnT > 0) continue;
+          if (Math.hypot(e.x - z.x, e.y - z.y) < z.r + e.size / 2) hitEnemy(e, z.damage, tickN, 0, 0, null, null);
+        }
+      }
+    } else if (z.kind === 'storm') {
+      if (Math.random() < dt * 8) trail('shock', z.x + (Math.random() - 0.5) * 120, z.y - 60 + (Math.random() - 0.5) * 30, 10, 6);
+      if (z.tick <= 0) {
+        z.tick = 0.4;
+        const cands = enemies.filter(e => !e.dead && e.spawnT <= 0 && Math.hypot(e.x - z.x, e.y - z.y) < z.r);
+        if (cands.length) {
+          const e = cands[Math.floor(Math.random() * cands.length)];
+          boltFx(e.x + (Math.random() - 0.5) * 40, e.y - 260, e.x, e.y, NATURES.shock.color, 5);
+          hitEnemy(e, z.damage, z.natures, 0, 0, e.x, e.y);
+          shake = Math.max(shake, 5); hitstop = Math.max(hitstop, 0.03);
+        }
+      }
+    }
   }
-  zones = zones.filter(z => !z.done);
+  zones = zones.filter(z => z.life > 0);
 
+  // 적
   for (const e of enemies) {
     e.flash = Math.max(0, e.flash - dt);
     e.pop = Math.max(0, e.pop - dt);
@@ -469,20 +674,22 @@ function update(dt) {
     e.chill = Math.max(0, e.chill - dt);
     if (e.chill <= 0) e.chillStacks = 0;
     e.frozen = Math.max(0, e.frozen - dt);
+    e.stun = Math.max(0, e.stun - dt);
     if ((e.chill > 0 || e.frozen > 0) && Math.random() < dt * 10) trail('ice', e.x, e.y, e.size, 4);
+    if (e.stun > 0 && Math.random() < dt * 12) trail('impact', e.x, e.y - 16, 16, 3);
 
-    const slow = e.frozen > 0 ? 0 : e.chill > 0 ? 0.5 : 1;
+    const slow = e.frozen > 0 || e.stun > 0 ? 0 : e.chill > 0 ? 0.5 : 1;
     const dx = player.x - e.x, dy = player.y - e.y, d = Math.hypot(dx, dy) || 1;
     e.x += (dx / d * e.speed * slow + e.kx) * dt;
     e.y += (dy / d * e.speed * slow + e.ky) * dt;
     e.kx *= 0.85; e.ky *= 0.85;
     e.x = Math.max(e.size / 2, Math.min(ROOM.w - e.size / 2, e.x));
     e.y = Math.max(e.size / 2, Math.min(ROOM.h - e.size / 2, e.y));
-    if (!e.dead && e.frozen <= 0 && player.invuln <= 0 && d < player.r + e.size / 2) {
+    if (!e.dead && e.frozen <= 0 && e.stun <= 0 && player.invuln <= 0 && d < player.r + e.size / 2) {
       player.hp -= 1; player.invuln = 1; shake = 10;
       player.vx -= dx / d * 300; player.vy -= dy / d * 300;
       burst(player.x, player.y, '#7fd1ff', 10, 200);
-      if (player.hp <= 0) { bullets = []; zones = []; burst(player.x, player.y, '#7fd1ff', 30, 320); showOver(); return; }
+      if (player.hp <= 0) { bullets = []; zones = []; player.dash = null; burst(player.x, player.y, '#7fd1ff', 30, 320); showOver(); return; }
     }
   }
   for (let i = 0; i < enemies.length; i++) for (let j = i + 1; j < enemies.length; j++) {
@@ -497,11 +704,11 @@ function update(dt) {
 }
 
 // ==================== 그리기 ====================
-function drawButton(b, label, sub, active, cdRatio, color) {
+function drawButton(b, label, active, cdRatio, color, fused) {
   ctx.globalAlpha = 0.9;
   ctx.fillStyle = active ? 'rgba(255,255,255,0.28)' : 'rgba(255,255,255,0.12)';
   ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = color; ctx.lineWidth = 3;
+  ctx.strokeStyle = color; ctx.lineWidth = fused ? 4 : 3;
   ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.stroke();
   if (cdRatio > 0) {
     ctx.fillStyle = 'rgba(0,0,0,0.55)';
@@ -509,9 +716,14 @@ function drawButton(b, label, sub, active, cdRatio, color) {
     ctx.arc(b.x, b.y, b.r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * cdRatio); ctx.closePath(); ctx.fill();
   }
   ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.font = `bold ${Math.round(b.r * 0.36)}px sans-serif`;
-  ctx.fillText(label, b.x, sub ? b.y - b.r * 0.15 : b.y);
-  if (sub) { ctx.font = `${Math.round(b.r * 0.26)}px sans-serif`; ctx.fillStyle = '#cfc8e8'; ctx.fillText(sub, b.x, b.y + b.r * 0.32); }
+  const words = label.split(' ');
+  if (words.length > 1) {
+    ctx.font = `bold ${Math.round(b.r * 0.3)}px sans-serif`;
+    ctx.fillText(words[0], b.x, b.y - b.r * 0.2); ctx.fillText(words.slice(1).join(' '), b.x, b.y + b.r * 0.22);
+  } else {
+    ctx.font = `bold ${Math.round(b.r * (label.length > 3 ? 0.3 : 0.36))}px sans-serif`;
+    ctx.fillText(label, b.x, b.y);
+  }
   ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
   ctx.globalAlpha = 1;
 }
@@ -532,12 +744,22 @@ function draw() {
   ctx.strokeStyle = '#6b5f8f'; ctx.lineWidth = 6;
   ctx.strokeRect(3, 3, ROOM.w - 6, ROOM.h - 6);
 
+  // 회오리·뇌운 바닥 표시
   for (const z of zones) {
-    const el = ELEMENTS[z.element], k = 1 - z.t / z.max;
-    ctx.strokeStyle = el.color; ctx.lineWidth = 2; ctx.globalAlpha = 0.8;
-    ctx.beginPath(); ctx.arc(z.x, z.y, z.r, 0, Math.PI * 2); ctx.stroke();
-    ctx.fillStyle = el.color; ctx.globalAlpha = 0.12 + k * 0.25;
-    ctx.beginPath(); ctx.arc(z.x, z.y, z.r * k, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = Math.min(1, z.life * 2) * 0.5;
+    if (z.kind === 'tornado') {
+      ctx.strokeStyle = z.color; ctx.lineWidth = 3;
+      for (let k = 0; k < 3; k++) {
+        ctx.beginPath();
+        ctx.arc(z.x, z.y, z.r * (0.35 + k * 0.3), z.spin + k * 2, z.spin + k * 2 + Math.PI * 1.2);
+        ctx.stroke();
+      }
+    } else {
+      ctx.fillStyle = 'rgba(40,40,70,0.5)';
+      ctx.beginPath(); ctx.ellipse(z.x, z.y - 60, 110, 34, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = z.color; ctx.lineWidth = 1; ctx.setLineDash([6, 8]);
+      ctx.beginPath(); ctx.arc(z.x, z.y, z.r, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+    }
     ctx.globalAlpha = 1;
   }
 
@@ -556,12 +778,12 @@ function draw() {
   for (const b of bullets) if (b.kind === 'basic') { ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill(); }
 
   if (mode !== 'over') {
-    const blink = player.invuln > 0 && Math.floor(player.invuln * 12) % 2 === 0;
+    const blink = !player.dash && player.invuln > 0 && Math.floor(player.invuln * 12) % 2 === 0;
     const hop = Math.abs(Math.sin(player.bob)) * 5;
     ctx.fillStyle = 'rgba(0,0,0,0.35)';
     ctx.beginPath(); ctx.ellipse(player.x, player.y + player.r * 0.8, player.r * 0.9, player.r * 0.35, 0, 0, Math.PI * 2); ctx.fill();
     if (!blink) {
-      ctx.fillStyle = '#7fd1ff';
+      ctx.fillStyle = player.dash ? player.dash.color : '#7fd1ff';
       ctx.beginPath(); ctx.arc(player.x, player.y - hop, player.r, 0, Math.PI * 2); ctx.fill();
       ctx.strokeStyle = '#e8e2ff'; ctx.lineWidth = 5; ctx.lineCap = 'round';
       ctx.beginPath();
@@ -571,16 +793,25 @@ function draw() {
     }
   }
 
+  // 빛나는 것들
   ctx.globalCompositeOperation = 'lighter';
   for (const b of bullets) if (b.kind === 'skill') {
-    const el = ELEMENTS[b.element];
-    const g = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, b.r * 2.2);
-    g.addColorStop(0, '#ffffff'); g.addColorStop(0.4, el.color); g.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = g;
-    ctx.beginPath(); ctx.arc(b.x, b.y, b.r * 2.2, 0, Math.PI * 2); ctx.fill();
+    if (b.shape === 'arrow' || b.shape === 'lance') {
+      const a = Math.atan2(b.vy, b.vx), L = b.shape === 'lance' ? 34 : 22;
+      ctx.strokeStyle = b.color; ctx.lineWidth = b.shape === 'lance' ? 7 : 4; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(b.x - Math.cos(a) * L, b.y - Math.sin(a) * L); ctx.lineTo(b.x, b.y); ctx.stroke();
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(b.x - Math.cos(a) * L * 0.5, b.y - Math.sin(a) * L * 0.5); ctx.lineTo(b.x, b.y); ctx.stroke();
+      ctx.lineCap = 'butt';
+    } else {
+      const g = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, b.r * 2.2);
+      g.addColorStop(0, '#ffffff'); g.addColorStop(0.4, b.color); g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(b.x, b.y, b.r * 2.2, 0, Math.PI * 2); ctx.fill();
+    }
   }
   for (const p of particles) {
-    if (p.type === 'fire' || p.type === 'ice') {
+    if (GLOW_TYPES.has(p.type)) {
       ctx.globalAlpha = Math.max(0, p.life / p.max);
       ctx.fillStyle = p.color;
       ctx.beginPath(); ctx.arc(p.x, p.y, p.size * (0.4 + p.life / p.max * 0.6), 0, Math.PI * 2); ctx.fill();
@@ -589,6 +820,14 @@ function draw() {
       ctx.globalAlpha = 1 - k;
       ctx.strokeStyle = p.color; ctx.lineWidth = 6 * (1 - k) + 1;
       ctx.beginPath(); ctx.arc(p.x, p.y, p.size * (0.6 + k * 0.7), 0, Math.PI * 2); ctx.stroke();
+    } else if (p.type === 'bolt') {
+      ctx.globalAlpha = Math.max(0, p.life / p.max);
+      for (const [w, c] of [[p.width * 2.5, p.color], [p.width * 0.6, '#ffffff']]) {
+        ctx.strokeStyle = c; ctx.lineWidth = w; ctx.lineJoin = 'round';
+        ctx.beginPath(); ctx.moveTo(p.pts[0][0], p.pts[0][1]);
+        for (const pt of p.pts) ctx.lineTo(pt[0], pt[1]);
+        ctx.stroke();
+      }
     }
   }
   ctx.globalCompositeOperation = 'source-over';
@@ -608,7 +847,7 @@ function draw() {
   ctx.globalAlpha = 1;
   ctx.restore();
 
-  if (mode === 'build') return;   // 조립 화면에선 HUD 숨김
+  if (mode === 'build') return;
 
   for (let i = 0; i < player.maxHp; i++) {
     ctx.fillStyle = i < player.hp ? '#ff6b6b' : '#3a3346';
@@ -619,11 +858,8 @@ function draw() {
   ctx.textAlign = 'left';
 
   if (mode === 'play') {
-    drawButton(btn.attack, '공격', '', attacking(), 0, '#e8e2ff');
-    skills.forEach((s, i) => {
-      const sub = s.mods.map(m => MODS[m].name).join('·');
-      drawButton(btn.skills[i], ELEMENTS[s.element].name + FORMS[s.form].short, sub, false, player.skillCd[i] / FORMS[s.form].cooldown, ELEMENTS[s.element].color);
-    });
+    drawButton(btn.attack, '공격', attacking(), 0, '#e8e2ff');
+    loadout.forEach((sk, i) => drawButton(btn.skills[i], sk.name, false, player.skillCd[i] / SHAPES[sk.shape].cooldown, sk.color, !sk.base));
     if (stick.active) {
       ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.arc(stick.cx, stick.cy, stick.max, 0, Math.PI * 2); ctx.stroke();
@@ -646,4 +882,4 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 // 테스트용
-Object.defineProperty(window, '__game', { get: () => ({ mode, player, enemies, bullets, zones, kills, ROOM, btn, skills }) });
+Object.defineProperty(window, '__game', { get: () => ({ mode, player, enemies, bullets, zones, kills, btn, store, loadout, resolve, BASE_KEYS }) });
