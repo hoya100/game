@@ -1,11 +1,11 @@
-// RPG 시제품 v0.1 — 6단계: 스킬 합체 (기본 스킬 6개 → 합체 30가지, 특별 합체, 도감, 장착)
+// RPG 시험작 v0.7 — 타이틀·캐릭터 만들기·마을·숲 던전(방 5개+보스)·성장. (data.js, art.js 뒤에 로드)
 'use strict';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 const $ = id => document.getElementById(id);
 
-const ROOM = { w: 1280, h: 720 };
+let ROOM = { w: 1400, h: 900 };
 const FONT = '"Gowun Batang", "Nanum Myeongjo", "AppleMyungjo", serif';  // 가로 화면 기준 (16:9)
 
 // ==================== 성질 (맞으면 무슨 일이 생기나) ====================
@@ -69,47 +69,36 @@ function describe(sk) {
   return [SHAPES[sk.shape].desc, ...sk.natures.map(n => NATURES[n].desc)].join(' ');
 }
 
-// ==================== 저장 ====================
-const store = load();
-function load() {
-  const def = { owned: [...BASE_KEYS], discovered: [], loadout: ['arrow', 'fireball', 'lightning'] };
-  try {
-    const s = JSON.parse(localStorage.getItem('rpg_fusion'));
-    if (s && Array.isArray(s.owned) && Array.isArray(s.loadout) && s.loadout.length === 3) {
-      const valid = k => { const [a, b] = k.split('+'); return BASES[a] && (!b || BASES[b]); };
-      if (s.owned.every(valid) && s.loadout.every(valid)) return { owned: s.owned, discovered: s.discovered || [], loadout: s.loadout };
-    }
-  } catch (_) { /* 저장 못 쓰는 환경은 기본값 */ }
-  return def;
-}
-function save() { try { localStorage.setItem('rpg_fusion', JSON.stringify(store)); } catch (_) { /* 무시 */ } }
+// 저장(store, save)은 data.js
 let loadout = store.loadout.map(resolve);
 function refreshLoadout() { loadout = store.loadout.map(resolve); }
 
 // ==================== 게임 상태 ====================
-let mode = 'build';
-let player, enemies, bullets, zones, particles, spawnTimer, kills, shake, hitstop, nextId;
+let mode = 'title';
+let player, enemies, bullets, zones, particles, kills, shake, hitstop, nextId;
+let ebullets = [], pickups = [], obstacles = [], scene = null, run = null;
+enemies = []; bullets = []; zones = []; particles = []; shake = 0; hitstop = 0;
+function setMode(m) { mode = m; clearInput(); }
 
 function reset() {
+  const lv = store.lv, mhp = heroMaxHp(lv);
   player = {
-    x: ROOM.w / 2, y: ROOM.h / 2, r: 18, speed: 260,
-    vx: 0, vy: 0, facing: 0, bob: 0,
-    hp: 5, maxHp: 5, invuln: 0,
-    fireCd: 0, fireRate: 0.28, range: 1500,
+    x: ROOM.w / 2, y: ROOM.h - 90, r: 18, speed: 260,
+    vx: 0, vy: 0, facing: -Math.PI / 2, bob: 0, t: 0, flip: false, swing: 0,
+    hp: mhp, maxHp: mhp, atk: heroAtk(lv), invuln: 0,
+    fireCd: 0, fireRate: isMelee() ? 0.36 : 0.28, range: 1500,
     skillCd: [0, 0, 0], dash: null,
   };
-  enemies = []; bullets = []; zones = []; particles = [];
-  spawnTimer = 1; kills = 0; shake = 0; hitstop = 0; nextId = 1;
+  enemies = []; bullets = []; zones = []; particles = []; ebullets = []; pickups = [];
+  kills = 0; shake = 0; hitstop = 0; nextId = 1;
 }
-reset();
-
 // ==================== 입력 ====================
 const keys = new Set();
 let attackHeldKey = false;
 addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
   keys.add(k);
-  if (mode === 'over' && (k === 'r' || k === 'enter')) startBattle(true);
+  if (mode === 'town' && (k === 'e' || k === 'enter' || k === ' ')) interact();
   if (mode !== 'play') return;
   if (k === ' ' || k === 'j') attackHeldKey = true;
   if (k === '1' || k === 'k') castSkill(0);
@@ -127,13 +116,17 @@ const attackPointers = new Set();
 const stick = { active: false, id: null, cx: 0, cy: 0, dx: 0, dy: 0, max: 60 };
 
 canvas.addEventListener('pointerdown', e => {
-  if (mode !== 'play') return;
+  if (mode !== 'play' && mode !== 'town') return;
   if (e.clientX < innerWidth / 2) {
     if (!stick.active) {
       stick.active = true; stick.id = e.pointerId;
       stick.cx = e.clientX; stick.cy = e.clientY; stick.dx = stick.dy = 0;
       canvas.setPointerCapture(e.pointerId);
     }
+    return;
+  }
+  if (mode === 'town') {
+    if (nearSpot && Math.hypot(e.clientX - btn.attack.x, e.clientY - btn.attack.y) < btn.attack.r + 24) interact();
     return;
   }
   for (let i = 0; i < 3; i++) {
@@ -177,7 +170,7 @@ function resize() {
   const dpr = devicePixelRatio || 1;
   canvas.width = innerWidth * dpr; canvas.height = innerHeight * dpr;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  scale = Math.min(innerWidth / ROOM.w, innerHeight / ROOM.h);
+  scale = Math.max(innerHeight / 640, innerWidth / 1350);  // 캐릭터가 큼직하게 보이는 줌
   const ax = innerWidth - 84, ay = innerHeight - 84;
   btn.attack.x = ax; btn.attack.y = ay;
   const dist = 108, angles = [Math.PI, Math.PI * 1.25, Math.PI * 1.5];
@@ -197,10 +190,18 @@ addEventListener('pointerdown', async () => {
   } catch (_) { /* 지원 안 하는 기기는 그냥 넘어감 */ }
 }, { passive: true });
 
+// 카메라: 캐릭터를 따라가되 맵 밖은 조금만 보이게
+const cam = { x: 0, y: 0 };
 function updateCamera() {
-  const sx = (Math.random() - 0.5) * shake, sy = (Math.random() - 0.5) * shake;
-  offX = (innerWidth - ROOM.w * scale) / 2 + sx * scale;
-  offY = (innerHeight - ROOM.h * scale) / 2 + sy * scale;
+  if (!player) return;
+  const vw = innerWidth / scale, vh = innerHeight / scale, M = 90;
+  const cl = (v, lo, hi) => lo > hi ? (lo + hi) / 2 : Math.max(lo, Math.min(hi, v));
+  cam.x = cl(player.x, vw / 2 - M, ROOM.w + M - vw / 2);
+  cam.y = cl(player.y - 30, vh / 2 - M - 140, ROOM.h + M - vh / 2);
+  const k = store.settings.shake ? shake : 0;
+  const sx = (Math.random() - 0.5) * k, sy = (Math.random() - 0.5) * k;
+  offX = innerWidth / 2 - (cam.x + sx) * scale;
+  offY = innerHeight / 2 - (cam.y + sy) * scale;
 }
 
 // ==================== 아이콘 (모양별 SVG, 성질 색 그라데이션) ====================
@@ -267,7 +268,7 @@ function detailHTML(sk) {
   return `<div class="dhead">${iconSVG(sk, 50)}<div><div class="dname" style="color:${sk.color}">${sk.name}</div><div class="pills">${pillsHTML(sk)}</div></div></div>`
     + `<div class="recipe">${recipe(sk.key)}</div>`
     + `<p class="ddesc">${describe(sk)}</p>`
-    + `<div class="stats"><span>피해 <b>${s.damage}</b>${rep ? ' (반복)' : ''}</span><span>쿨타임 <b>${s.cooldown}초</b></span></div>`;
+    + `<div class="stats"><span>Lv <b>${skillState(sk.key).lv}</b> (${skillState(sk.key).exp}/${skillNeed(skillState(sk.key).lv)})</span><span>피해 <b>${s.damage}</b>${rep ? ' (반복)' : ''}</span><span>쿨타임 <b>${s.cooldown}초</b></span></div>`;
 }
 
 // 칸 3개 그리기 (장착 탭·새 스킬 화면 공용)
@@ -292,7 +293,7 @@ function renderBuild() {
   $('page-equip').classList.toggle('on', tab === 'equip');
   $('page-forge').classList.toggle('on', tab === 'forge');
   const n = store.discovered.length;
-  $('dexText').textContent = `합체 도감 ${n}/${TOTAL_FUSIONS}`;
+  $('dexText').textContent = `합체 도감 ${n}/${TOTAL_FUSIONS} · ${MATS.common.name} ${store.mats.common || 0}`;
   $('dexFill').style.width = (n / TOTAL_FUSIONS * 100) + '%';
   if (tab === 'equip') renderEquip(); else renderForge();
 }
@@ -303,7 +304,7 @@ function renderEquip() {
   for (const key of store.owned) {
     const sk = resolve(key), slot = store.loadout.indexOf(key);
     const c = el('button', 'card stone' + (key === selected ? ' on' : ''),
-      `${iconSVG(sk, 26)}<span class="cname">${sk.name}</span>${sk.base ? '' : '<span class="spark">✦</span>'}${slot >= 0 ? `<span class="badge">${slot + 1}</span>` : ''}`);
+      `${iconSVG(sk, 26)}<span class="cname">${sk.name} <small>Lv${skillState(key).lv}</small></span>${sk.base ? '' : '<span class="spark">✦</span>'}${slot >= 0 ? `<span class="badge">${slot + 1}</span>` : ''}`);
     c.style.setProperty('--c', sk.color);
     c.onclick = () => { selected = key; renderBuild(); };
     owned.appendChild(c);
@@ -317,7 +318,7 @@ function renderForge() {
   for (const key of BASE_KEYS) {
     const sk = resolve(key), role = key === pickA ? '앞' : key === pickB ? '뒤' : '';
     const c = el('button', 'mat stone' + (role ? ' on' : ''),
-      `${role ? `<span class="role">${role}</span>` : ''}${iconSVG(sk, 30)}<span class="mname">${sk.name}</span><span class="pill" style="--c:${sk.color}">${NATURES[sk.natures[0]].adj}</span>`);
+      `${role ? `<span class="role">${role}</span>` : ''}${iconSVG(sk, 30)}<span class="mname">${sk.name} <small>Lv${skillState(key).lv}</small></span><span class="pill" style="--c:${sk.color}">${NATURES[sk.natures[0]].adj}</span>`);
     c.style.setProperty('--c', sk.color);
     c.onclick = () => {
       if (key === pickA) pickA = null;
@@ -348,15 +349,28 @@ function renderForge() {
     fb.disabled = true; fb.textContent = '이미 만든 스킬';
   } else {
     const c1 = resolve(pickA).color, c2 = resolve(pickB).color;
-    res.innerHTML = `<div class="mystery"><div class="orb" style="--c1:${c1};--c2:${c2}">?</div><div><div class="dname">???</div><small>처음 보는 조합이야.<br>무엇이 태어날지는 합체해 봐야 알아!</small></div></div>`;
-    fb.disabled = false; fb.textContent = '합체!';
+    const nat = BASES[pickB].nature, miss = fuseCheck(pickA, pickB);
+    res.innerHTML = `<div class="mystery"><div class="orb" style="--c1:${c1};--c2:${c2}">?</div><div><div class="dname">???</div><small>처음 보는 조합이야.<br>`
+      + `필요: 두 스킬 Lv${FUSE_LV} · ${MATS.common.name} ×${FUSE_COMMON} · ${MATS[nat].name} ×${FUSE_NATURE}</small>`
+      + (miss.length ? `<br><small style="color:#ff8a80">${miss.join(' · ')}</small>` : '') + `</div></div>`;
+    fb.disabled = miss.length > 0; fb.textContent = miss.length ? '조건 부족' : '합체!';
   }
 }
 
+// 합체 조건: 두 스킬 Lv5 이상 + 재료 (부족한 것 목록, 비면 가능)
+function fuseCheck(a, b) {
+  const miss = [], nat = BASES[b].nature;
+  const low = [a, b].filter(k => skillState(k).lv < FUSE_LV).map(k => `${BASES[k].name} Lv${skillState(k).lv}`);
+  if (low.length) miss.push(`Lv 부족: ${low.join(', ')}`);
+  if ((store.mats.common || 0) < FUSE_COMMON) miss.push(`${MATS.common.name} ${store.mats.common || 0}/${FUSE_COMMON}`);
+  if ((store.mats[nat] || 0) < FUSE_NATURE) miss.push(`${MATS[nat].name} ${store.mats[nat] || 0}/${FUSE_NATURE}`);
+  return miss;
+}
 function fuse() {
   if (!pickA || !pickB) return;
   const key = `${pickA}+${pickB}`;
-  if (store.discovered.includes(key)) return;
+  if (store.discovered.includes(key) || fuseCheck(pickA, pickB).length) return;
+  store.mats.common -= FUSE_COMMON; store.mats[BASES[pickB].nature] -= FUSE_NATURE;
   store.discovered.push(key);
   store.owned.push(key);
   save();
@@ -377,36 +391,16 @@ function fuse() {
 function closeReveal() { $('reveal').style.display = 'none'; renderBuild(); }
 
 function openBuild() {
-  if (mode === 'play') needReset = false;
-  mode = 'build'; clearInput();
-  $('over').style.display = 'none';
-  $('openBuild').style.display = 'none';
+  setMode('build');
   $('build').style.display = 'flex';
-  $('startBtn').textContent = needReset ? '전투 시작 ▶' : '계속하기 ▶';
+  $('startBtn').textContent = '나가기 ▶';
   renderBuild();
 }
-function startBattle(fresh) {
-  if (fresh || needReset) reset();
-  needReset = false;
-  mode = 'play'; clearInput();
-  $('build').style.display = 'none';
-  $('over').style.display = 'none';
-  $('openBuild').style.display = 'block';
-}
-function showOver() {
-  mode = 'over'; needReset = true; clearInput();
-  $('overScore').textContent = `처치 ${kills}`;
-  $('openBuild').style.display = 'none';
-  setTimeout(() => { if (mode === 'over') $('over').style.display = 'flex'; }, 700);
-}
+function closeBuild() { $('build').style.display = 'none'; setMode('town'); }
 document.querySelectorAll('.tab').forEach(t => { t.onclick = () => { tab = t.dataset.tab; renderBuild(); }; });
-$('startBtn').onclick = () => startBattle(false);
-$('openBuild').onclick = openBuild;
-$('retryBtn').onclick = () => startBattle(true);
-$('rebuildBtn').onclick = openBuild;
+$('startBtn').onclick = closeBuild;
 $('fuseBtn').onclick = fuse;
 $('revealOk').onclick = closeReveal;
-openBuild();
 
 // ==================== 조준 ====================
 function nearestEnemy(x, y, maxDist, ignore) {
@@ -422,9 +416,10 @@ function nearestEnemy(x, y, maxDist, ignore) {
 // ==================== 스킬 발동 ====================
 function castSkill(i) {
   if (mode !== 'play' || player.skillCd[i] > 0 || player.dash) return;
-  const sk = loadout[i], shape = SHAPES[sk.shape], N = sk.natures;
+  const sk = loadout[i], N = sk.natures, shape = { ...SHAPES[sk.shape], damage: SHAPES[sk.shape].damage * skillMul(sk.key) };
   const pierce = N.includes('pierce');
-  player.skillCd[i] = shape.cooldown;
+  player.skillCd[i] = shape.cooldown * cdMul();
+  useSkill(sk);
   const t = nearestEnemy(player.x, player.y, player.range);
   const a = t ? Math.atan2(t.y - player.y, t.x - player.x) : player.facing;
   player.facing = a;
@@ -525,6 +520,7 @@ function hitEnemy(e, dmg, natures, kx, ky, hx, hy, fromChain) {
     } else if (n === 'impact') { km = 2.6; e.stun = 0.45; }
     else if (n === 'wind' && hx != null) pullAround(hx, hy, 130, 520, e);
   }
+  if (e.boss) { e.frozen = Math.min(e.frozen, 0.5); e.stun = Math.min(e.stun, 0.15); }
   if (e.frozen > 0) km *= 0.2;
   damageEnemy(e, dmg, kx * km, ky * km);
   if (natures.includes('shock') && !fromChain) chain(e, dmg, natures);
@@ -567,23 +563,20 @@ function explodeAt(x, y, r, dmg, natures, color) {
 }
 
 // ==================== 적 ====================
-function spawnEnemy() {
-  let x, y, tries = 0;
-  do {
-    const side = Math.floor(Math.random() * 4);
-    if (side < 2) { x = side === 0 ? 30 : ROOM.w - 30; y = 30 + Math.random() * (ROOM.h - 60); }
-    else { y = side === 2 ? 30 : ROOM.h - 30; x = 30 + Math.random() * (ROOM.w - 60); }
-    tries++;
-  } while (Math.hypot(x - player.x, y - player.y) < 300 && tries < 10);
-  enemies.push({ id: nextId++, x, y, size: 26, speed: 95 + Math.random() * 40, hp: 3, flash: 0, pop: 0, kx: 0, ky: 0, spawnT: 0.4, burn: 0, burnTick: 0, chill: 0, chillStacks: 0, frozen: 0, stun: 0 });
+function spawnEnemy(type, x, y) {
+  const d = ENEMY[type];
+  enemies.push({ id: nextId++, type, boss: type === 'boss', x, y, size: d.size, speed: d.speed * (0.9 + Math.random() * 0.2),
+    hp: d.hp, maxHp: d.hp, dmg: d.dmg, exp: d.exp, kres: type === 'boss' ? 0.12 : type === 'mushroom' ? 0.6 : 1,
+    t: Math.random() * 5, act: 1.5 + Math.random(), windup: 0, enraged: false,
+    flash: 0, pop: 0, kx: 0, ky: 0, spawnT: 0.5, burn: 0, burnTick: 0, chill: 0, chillStacks: 0, frozen: 0, stun: 0 });
 }
 
 function damageEnemy(e, amount, kx, ky, quiet) {
   e.hp -= amount; e.flash = 0.1; e.pop = 0.15;
-  e.kx += kx; e.ky += ky;
-  if (!quiet) floatText(e.x, e.y - 18, amount);
+  e.kx += kx * e.kres; e.ky += ky * e.kres;
+  if (!quiet && store.settings.numbers) floatText(e.x, e.y - 18 - e.size * 0.6, amount);
   if (e.hp <= 0 && !e.dead) {
-    e.dead = true; kills++;
+    e.dead = true; kills++; onKill(e);
     shake = Math.max(shake, 7); hitstop = Math.max(hitstop, 0.03);
     burst(e.x, e.y, '#ff6b6b', 16, 260);
     if (e.burn > 0) burst(e.x, e.y, '#ffb347', 10, 200, 'fire');
@@ -609,7 +602,7 @@ function trail(nature, x, y, spread, size) {
   });
 }
 function floatText(x, y, amount) {
-  const v = Math.round(amount * 10) / 10;
+  const v = Math.max(1, Math.round(amount));
   particles.push({ x: x + (Math.random() - 0.5) * 10, y, vx: 0, vy: -70, life: 0.6, max: 0.6, color: '#ffffff', size: 0, type: 'text', text: String(v) });
 }
 
@@ -622,6 +615,8 @@ function update(dt) {
     p.vx *= drag; p.vy *= drag;
   }
   particles = particles.filter(p => p.life > 0);
+  fade = Math.max(0, fade - dt * 2.5);
+  if (mode === 'town') { updateTown(dt); return; }
   if (mode !== 'play') return;
   if (hitstop > 0) { hitstop -= dt; return; }
 
@@ -650,6 +645,8 @@ function update(dt) {
   }
   player.x = Math.max(player.r, Math.min(ROOM.w - player.r, player.x));
   player.y = Math.max(player.r, Math.min(ROOM.h - player.r, player.y));
+  collideObstacles(player, player.r);
+  player.t += dt; player.swing = Math.max(0, player.swing - dt);
   const moving = Math.hypot(player.vx, player.vy) > 20;
   player.bob = moving ? player.bob + dt * 12 : 0;
   player.invuln = Math.max(0, player.invuln - dt);
@@ -664,9 +661,7 @@ function update(dt) {
   player.fireCd -= dt;
   if (attacking() && player.fireCd <= 0 && !player.dash) {
     player.fireCd = player.fireRate;
-    const a = player.facing + (Math.random() - 0.5) * 0.06;
-    bullets.push({ kind: 'basic', x: player.x + Math.cos(a) * 22, y: player.y + Math.sin(a) * 22, vx: Math.cos(a) * 720, vy: Math.sin(a) * 720, r: 5, damage: 1, life: 0.9 });
-    player.vx -= Math.cos(a) * 25; player.vy -= Math.sin(a) * 25;
+    basicAttack();
   }
 
   // 탄
@@ -748,11 +743,12 @@ function update(dt) {
   for (const e of enemies) {
     e.flash = Math.max(0, e.flash - dt);
     e.pop = Math.max(0, e.pop - dt);
+    e.t += dt;
     if (e.spawnT > 0) { e.spawnT -= dt; continue; }
     if (e.burn > 0 && !e.dead) {
       e.burn -= dt; e.burnTick -= dt;
       if (Math.random() < dt * 25) trail('fire', e.x, e.y - 6, e.size * 0.8, 5);
-      if (e.burnTick <= 0) { e.burnTick = 0.5; damageEnemy(e, 0.6, 0, 0, true); }
+      if (e.burnTick <= 0) { e.burnTick = 0.5; damageEnemy(e, player.atk * 0.5, 0, 0, true); }
     }
     e.chill = Math.max(0, e.chill - dt);
     if (e.chill <= 0) e.chillStacks = 0;
@@ -763,16 +759,18 @@ function update(dt) {
 
     const slow = e.frozen > 0 || e.stun > 0 ? 0 : e.chill > 0 ? 0.5 : 1;
     const dx = player.x - e.x, dy = player.y - e.y, d = Math.hypot(dx, dy) || 1;
-    e.x += (dx / d * e.speed * slow + e.kx) * dt;
-    e.y += (dy / d * e.speed * slow + e.ky) * dt;
+    let mv = [dx / d * e.speed * slow, dy / d * e.speed * slow];
+    if (e.boss) mv = bossAI(e, dt, dx, dy, d, slow);
+    else if (e.type === 'sprout') { mv = [0, 0]; sproutAI(e, dt, slow); }
+    e.x += (mv[0] + e.kx) * dt;
+    e.y += (mv[1] + e.ky) * dt;
     e.kx *= 0.85; e.ky *= 0.85;
     e.x = Math.max(e.size / 2, Math.min(ROOM.w - e.size / 2, e.x));
     e.y = Math.max(e.size / 2, Math.min(ROOM.h - e.size / 2, e.y));
+    if (!e.boss) collideObstacles(e, e.size / 2);
     if (!e.dead && e.frozen <= 0 && e.stun <= 0 && player.invuln <= 0 && d < player.r + e.size / 2) {
-      player.hp -= 1; player.invuln = 1; shake = 10;
-      player.vx -= dx / d * 300; player.vy -= dy / d * 300;
-      burst(player.x, player.y, '#7fd1ff', 10, 200);
-      if (player.hp <= 0) { bullets = []; zones = []; player.dash = null; burst(player.x, player.y, '#7fd1ff', 30, 320); showOver(); return; }
+      hurtPlayer(e.dmg, e.x, e.y);
+      if (mode !== 'play') return;
     }
   }
   for (let i = 0; i < enemies.length; i++) for (let j = i + 1; j < enemies.length; j++) {
@@ -782,65 +780,12 @@ function update(dt) {
   }
   enemies = enemies.filter(e => !e.dead);
 
-  spawnTimer -= dt;
-  if (spawnTimer <= 0) { spawnEnemy(); spawnTimer = Math.max(0.55, 1.4 - kills * 0.02); }
+  updateRoom(dt);
 }
 
 // ==================== 그리기 ====================
 // 결정적 난수 (매번 같은 바닥)
 function rng(seed) { return () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }; }
-const floor = (() => {
-  const c = document.createElement('canvas'); c.width = ROOM.w; c.height = ROOM.h;
-  const g = c.getContext('2d'), R = rng(7);
-  g.fillStyle = '#0c0f18'; g.fillRect(0, 0, ROOM.w, ROOM.h);
-  const H = 60;
-  for (let row = 0, y = 0; y < ROOM.h; row++, y += H) {
-    let x = row % 2 ? -R() * 60 : -R() * 30;
-    while (x < ROOM.w) {
-      const w = 70 + R() * 70, gap = 3;
-      const l = 11.5 + R() * 3.5, hue = 222 + R() * 12;
-      g.fillStyle = `hsl(${hue}, 12%, ${l}%)`;
-      g.fillRect(x + gap, y + gap, w - gap * 2, H - gap * 2);
-      g.fillStyle = 'rgba(255,255,255,0.05)'; g.fillRect(x + gap, y + gap, w - gap * 2, 2);
-      g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(x + gap, y + H - gap - 3, w - gap * 2, 3);
-      for (let k = 0; k < 14; k++) { g.fillStyle = R() < 0.5 ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.12)'; g.fillRect(x + gap + R() * (w - 8), y + gap + R() * (H - 8), 2, 2); }
-      if (R() < 0.12) {
-        g.strokeStyle = 'rgba(0,0,0,0.45)'; g.lineWidth = 1.2; g.beginPath();
-        let cx = x + w * (0.2 + R() * 0.6), cy = y + gap; g.moveTo(cx, cy);
-        for (let k = 0; k < 4; k++) { cx += (R() - 0.5) * 18; cy += H / 4; g.lineTo(cx, cy); }
-        g.stroke();
-      }
-      x += w;
-    }
-  }
-  // 가운데 희미한 마법진
-  const mx = ROOM.w / 2, my = ROOM.h / 2;
-  g.save(); g.translate(mx, my);
-  g.strokeStyle = 'rgba(212,175,106,0.10)'; g.fillStyle = 'rgba(212,175,106,0.10)';
-  for (const [r, w] of [[230, 3], [212, 1], [150, 2], [92, 1]]) { g.lineWidth = w; g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.stroke(); }
-  g.lineWidth = 2;
-  for (const off of [0, Math.PI]) {
-    g.beginPath();
-    for (let i = 0; i <= 3; i++) { const a = off - Math.PI / 2 + i * Math.PI * 2 / 3; g[i ? 'lineTo' : 'moveTo'](Math.cos(a) * 150, Math.sin(a) * 150); }
-    g.stroke();
-  }
-  for (let i = 0; i < 24; i++) {
-    const a = i / 24 * Math.PI * 2;
-    g.save(); g.rotate(a); g.translate(0, -221);
-    if (i % 2) g.fillRect(-1, -5, 2, 10); else { g.beginPath(); g.moveTo(0, -6); g.lineTo(4, 0); g.lineTo(0, 6); g.lineTo(-4, 0); g.fill(); }
-    g.restore();
-  }
-  g.restore();
-  // 가장자리 어둡게
-  const v = g.createRadialGradient(mx, my, 200, mx, my, 760);
-  v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.6)');
-  g.fillStyle = v; g.fillRect(0, 0, ROOM.w, ROOM.h);
-  // 돌벽
-  g.strokeStyle = '#2a2f40'; g.lineWidth = 16; g.strokeRect(8, 8, ROOM.w - 16, ROOM.h - 16);
-  g.strokeStyle = '#11141f'; g.lineWidth = 2; g.strokeRect(1, 1, ROOM.w - 2, ROOM.h - 2);
-  g.strokeStyle = 'rgba(212,175,106,0.55)'; g.lineWidth = 1.5; g.strokeRect(16.5, 16.5, ROOM.w - 33, ROOM.h - 33);
-  return c;
-})();
 
 function drawButton(b, label, active, cdRatio, color, fused, icon) {
   ctx.globalAlpha = 0.94;
@@ -875,12 +820,13 @@ function drawButton(b, label, active, cdRatio, color, fused, icon) {
 function draw() {
   ctx.fillStyle = '#080a12';
   ctx.fillRect(0, 0, innerWidth, innerHeight);
+  if (!scene || !player) return;
 
   ctx.save();
   ctx.translate(offX, offY);
   ctx.scale(scale, scale);
 
-  ctx.drawImage(floor, 0, 0);
+  drawGround();
 
   // 스킬 발밑 마법진
   for (const p of particles) if (p.type === 'sigil') {
@@ -917,41 +863,10 @@ function draw() {
     ctx.globalAlpha = 1;
   }
 
-  for (const e of enemies) {
-    const s = e.size * (e.spawnT > 0 ? 1 - e.spawnT / 0.4 : 1) * (1 + e.pop * 1.6);
-    ctx.globalAlpha = e.spawnT > 0 ? 0.5 : 1;
-    ctx.fillStyle = 'rgba(0,0,0,0.3)';
-    ctx.fillRect(e.x - s / 2 + 3, e.y - s / 2 + 5, s, s);
-    ctx.fillStyle = e.flash > 0 ? '#ffffff' : e.frozen > 0 ? '#bfefff' : e.burn > 0 ? '#f0703a' : e.chill > 0 ? '#b06a9e' : '#e5484d';
-    ctx.fillRect(e.x - s / 2, e.y - s / 2, s, s);
-    if (e.frozen > 0) { ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.strokeRect(e.x - s / 2 - 3, e.y - s / 2 - 3, s + 6, s + 6); }
-    ctx.globalAlpha = 1;
-  }
+  drawWorldSorted();
 
-  ctx.fillStyle = '#fff6c2';
-  for (const b of bullets) if (b.kind === 'basic') { ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill(); }
-
-  if (mode !== 'over') {
-    const blink = !player.dash && player.invuln > 0 && Math.floor(player.invuln * 12) % 2 === 0;
-    const hop = Math.abs(Math.sin(player.bob)) * 5;
-    ctx.fillStyle = 'rgba(0,0,0,0.35)';
-    ctx.beginPath(); ctx.ellipse(player.x, player.y + player.r * 0.8, player.r * 0.9, player.r * 0.35, 0, 0, Math.PI * 2); ctx.fill();
-    if (!blink) {
-      ctx.fillStyle = player.dash ? player.dash.color : '#3f6fb8';
-      ctx.beginPath(); ctx.arc(player.x, player.y - hop, player.r, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = '#e9c77e'; ctx.lineWidth = 2.5;
-      ctx.beginPath(); ctx.arc(player.x, player.y - hop, player.r, 0, Math.PI * 2); ctx.stroke();
-      ctx.fillStyle = '#efe6d0';
-      ctx.beginPath(); ctx.arc(player.x + Math.cos(player.facing) * 6, player.y - hop + Math.sin(player.facing) * 6 - 3, 6, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = '#c9a46a'; ctx.lineWidth = 4; ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(player.x + Math.cos(player.facing) * 10, player.y - hop + Math.sin(player.facing) * 10);
-      ctx.lineTo(player.x + Math.cos(player.facing) * 30, player.y - hop + Math.sin(player.facing) * 30);
-      ctx.stroke(); ctx.lineCap = 'butt';
-    }
-  }
-
-  // 빛나는 것들
+  // 빛나는 것들 (몸통 높이로 조금 올려 그림)
+  ctx.save(); ctx.translate(0, -28);
   ctx.globalCompositeOperation = 'lighter';
   for (const b of bullets) if (b.kind === 'skill') {
     if (b.shape === 'arrow' || b.shape === 'lance') {
@@ -978,6 +893,14 @@ function draw() {
       ctx.globalAlpha = 1 - k;
       ctx.strokeStyle = p.color; ctx.lineWidth = 6 * (1 - k) + 1;
       ctx.beginPath(); ctx.arc(p.x, p.y, p.size * (0.6 + k * 0.7), 0, Math.PI * 2); ctx.stroke();
+    } else if (p.type === 'slash') {
+      const k = 1 - p.life / p.max;
+      ctx.globalAlpha = 1 - k; ctx.strokeStyle = p.color; ctx.lineCap = 'round';
+      for (const [w, rr] of [[14 * (1 - k) + 2, 0.75], [5, 0.9]]) {
+        ctx.lineWidth = w; ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size * rr, p.a - 1.1 + k * 0.5, p.a + 1.1 + k * 0.5); ctx.stroke();
+      }
+      ctx.lineCap = 'butt';
     } else if (p.type === 'bolt') {
       ctx.globalAlpha = Math.max(0, p.life / p.max);
       for (const [w, c] of [[p.width * 2.5, p.color], [p.width * 0.6, '#ffffff']]) {
@@ -1004,31 +927,454 @@ function draw() {
   }
   ctx.globalAlpha = 1;
   ctx.restore();
-
-  if (mode === 'build') return;
-
-  // 생명: 붉은 보석
-  for (let i = 0; i < player.maxHp; i++) {
-    const x = 22 + i * 24, y = 46, full = i < player.hp;
-    ctx.beginPath(); ctx.moveTo(x, y - 10); ctx.lineTo(x + 8, y); ctx.lineTo(x, y + 10); ctx.lineTo(x - 8, y); ctx.closePath();
-    ctx.fillStyle = full ? '#e0464f' : '#22283a'; ctx.fill();
-    ctx.strokeStyle = full ? '#e9c77e' : '#4a4f62'; ctx.lineWidth = 1.5; ctx.stroke();
-    if (full) { ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.beginPath(); ctx.moveTo(x, y - 7); ctx.lineTo(x + 3, y - 2); ctx.lineTo(x, y); ctx.lineTo(x - 3, y - 2); ctx.fill(); }
+  drawLabels();
+  ctx.restore();
+  drawHud();
+}
+// ==================== HUD ====================
+function bar(x, y, w, h, k, c1, c2) {
+  ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(x - 2, y - 2, w + 4, h + 4);
+  ctx.fillStyle = '#2a2230'; ctx.fillRect(x, y, w, h);
+  const g = ctx.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, c1); g.addColorStop(1, c2);
+  ctx.fillStyle = g; ctx.fillRect(x, y, w * Math.max(0, Math.min(1, k)), h);
+  ctx.strokeStyle = '#a88a55'; ctx.lineWidth = 1; ctx.strokeRect(x - 1.5, y - 1.5, w + 3, h + 3);
+}
+function hudText(t, x, y, size, color, align) {
+  ctx.font = `700 ${size}px ${FONT}`; ctx.textAlign = align || 'left';
+  ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.8)'; ctx.strokeText(t, x, y);
+  ctx.fillStyle = color; ctx.fillText(t, x, y); ctx.textAlign = 'left';
+}
+function drawStick() {
+  if (!stick.active) return;
+  ctx.strokeStyle = 'rgba(233,199,126,0.4)'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(stick.cx, stick.cy, stick.max, 0, Math.PI * 2); ctx.stroke();
+  ctx.fillStyle = 'rgba(233,199,126,0.45)';
+  ctx.beginPath(); ctx.arc(stick.cx + stick.dx, stick.cy + stick.dy, 24, 0, Math.PI * 2); ctx.fill();
+}
+function drawHud() {
+  if (fade > 0) { ctx.fillStyle = `rgba(0,0,0,${fade})`; ctx.fillRect(0, 0, innerWidth, innerHeight); }
+  if (mode !== 'play' && mode !== 'town' && mode !== 'ending') return;
+  const h = store.hero || { name: '' };
+  hudText(`${h.name}  Lv${store.lv} · ${JOBS[store.activeJob].name}`, 16, 28, 15, '#f0d595');
+  if (store.title) hudText(`「${store.title}」`, 16, 46, 12, '#d8cfb8');
+  if (scene === 'town') {
+    hudText(`${MATS.common.name} ${store.mats.common || 0}   ${MATS.shard.name} ${store.mats.shard || 0}`, innerWidth - 14, 28, 13, '#d8cfb8', 'right');
+    hudText('경험치', 16, 66, 11, '#9c937d');
+    bar(58, 58, 140, 7, store.exp / expNeed(store.lv), '#9fe07a', '#4a9a3a');
+    if (nearSpot) {
+      drawButton(btn.attack, '들어가기', true, 0, '#efe6d0', true);
+      hudText(`${nearSpot.label} (E)`, btn.attack.x, btn.attack.y - btn.attack.r - 12, 14, '#f0d595', 'center');
+    }
+    drawStick();
+    return;
   }
-  ctx.fillStyle = '#e9c77e'; ctx.font = `700 17px ${FONT}`; ctx.textAlign = 'right';
-  ctx.fillText(`처치 ${kills}`, innerWidth - 14, 44);
-  ctx.textAlign = 'left';
-
+  // 던전
+  bar(16, 56, 150, 12, player.hp / player.maxHp, '#ff7a7a', '#b8323c');
+  hudText(`${Math.ceil(player.hp)}/${player.maxHp}`, 16, 86, 12, '#efe6d0');
+  // 방 진행 (5개 + 보스)
+  const cx = innerWidth / 2;
+  for (let i = 0; i < ROOMS.length; i++) {
+    const x = cx + (i - 2.5) * 26, y = 22, on = i === roomIdx, done = i < roomIdx;
+    ctx.fillStyle = on ? '#f0d595' : done ? '#7a9a5a' : 'rgba(0,0,0,0.5)';
+    ctx.strokeStyle = '#a88a55'; ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    if (i === ROOMS.length - 1) { ctx.moveTo(x, y - 9); ctx.lineTo(x + 9, y); ctx.lineTo(x, y + 9); ctx.lineTo(x - 9, y); ctx.closePath(); }
+    else ctx.arc(x, y, 7, 0, Math.PI * 2);
+    ctx.fill(); ctx.stroke();
+  }
+  const boss = enemies.find(e => e.boss && !e.dead);
+  if (boss) {
+    hudText('고목 수호자', cx, 50, 13, '#ffb38a', 'center');
+    bar(cx - 120, 56, 240, 9, boss.hp / boss.maxHp, '#ffb35c', '#c0451f');
+  } else if (door && door.open && !ROOMS[roomIdx].boss) hudText('길이 열렸다! 위쪽 문으로', cx, 54, 14, '#9fe07a', 'center');
+  let n = 0; if (run) for (const k in run.mats) n += run.mats[k];
+  hudText(`얻은 재료 ${n}`, innerWidth - 14, 28, 13, '#d8cfb8', 'right');
   if (mode === 'play') {
     drawButton(btn.attack, '공격', attacking(), 0, '#efe6d0', true);
-    loadout.forEach((sk, i) => drawButton(btn.skills[i], sk.name, false, player.skillCd[i] / SHAPES[sk.shape].cooldown, sk.color, !sk.base, iconImg(sk)));
-    if (stick.active) {
-      ctx.strokeStyle = 'rgba(233,199,126,0.4)'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(stick.cx, stick.cy, stick.max, 0, Math.PI * 2); ctx.stroke();
-      ctx.fillStyle = 'rgba(233,199,126,0.45)';
-      ctx.beginPath(); ctx.arc(stick.cx + stick.dx, stick.cy + stick.dy, 24, 0, Math.PI * 2); ctx.fill();
+    loadout.forEach((sk, i) => drawButton(btn.skills[i], sk.name, false, player.skillCd[i] / (SHAPES[sk.shape].cooldown * cdMul()), sk.color, !sk.base, iconImg(sk)));
+    drawStick();
+  }
+}
+
+// ==================== 직업·성장 ====================
+const NAT_KEYS = ['fire', 'ice', 'shock', 'wind', 'impact', 'pierce'];
+let fade = 0, ground = null, spots = [], nearSpot = null, door = null, roomIdx = 0, wave = 0, waves = [];
+
+function isMelee() { return !!JOBS[store.activeJob].melee; }
+function skillMul(key) {
+  let m = player.atk * skillPower(skillState(key).lv);
+  const aj = store.activeJob;
+  if (!JOBS[aj].from && jobState(aj).branch5 === 'train') m *= 1 + TRAIN_BONUS[5];
+  if (aj === 'elementalist') m *= 1.15;
+  return m;
+}
+function cdMul() { return store.activeJob === 'mage' ? 0.9 : 1; }
+function useSkill(sk) {
+  const s = skillState(sk.key);
+  if (s.lv >= MAX_SKILL_LV) return;
+  if (++s.exp >= skillNeed(s.lv)) {
+    s.exp = 0; s.lv++;
+    if (run) run.skillUps[sk.key] = { name: sk.name, lv: s.lv };
+    particles.push({ x: player.x, y: player.y - 70, vx: 0, vy: -40, life: 1.2, max: 1.2, color: '#f0d595', size: 0, type: 'text', text: `${sk.name} Lv${s.lv}!` });
+  }
+}
+function gainExp(n) {
+  store.exp += n;
+  while (store.lv < MAX_LV && store.exp >= expNeed(store.lv)) { store.exp -= expNeed(store.lv); store.lv++; }
+}
+function gainJobExp(k, n) {
+  const j = jobState(k);
+  if (!j.lv) j.lv = 1;
+  j.exp += n;
+  while (j.lv < MAX_JOB_LV && j.exp >= jobExpNeed(j.lv) && masteryUsed() < masteryCap(store.lv)) { j.exp -= jobExpNeed(j.lv); j.lv++; }
+}
+function chooseBranch(k, choice) {
+  const j = jobState(k);
+  if (j.lv < 5 || j.branch5) return false;
+  j.branch5 = choice;
+  if (choice === 'promote') { const pj = jobState(JOBS[k].promote); if (!pj.lv) pj.lv = 1; }
+  save(); return true;
+}
+function setActiveJob(k) {
+  if (!JOBS[k] || JOBS[k].locked) return;
+  if (JOBS[k].from && jobState(JOBS[k].from).branch5 !== 'promote') return;
+  const j = jobState(k); if (!j.lv) j.lv = 1;
+  store.activeJob = k; save();
+  if (player) { player.fireRate = isMelee() ? 0.36 : 0.28; }
+}
+function startNewGame(hero) {
+  Object.assign(store, freshStore());
+  store.hero = hero; store.activeJob = hero.job;
+  jobState(hero.job).lv = 1;
+  store.loadout = hero.job === 'mage' ? ['fireball', 'lightning', 'icelance'] : ['dash', 'tornado', 'arrow'];
+  refreshLoadout(); save(); enterTown();
+}
+function continueGame() { refreshLoadout(); enterTown(); }
+
+// ==================== 공격·피해 ====================
+function basicAttack() {
+  const a = player.facing;
+  if (isMelee()) {
+    const R = 100, dmg = player.atk * (store.activeJob === 'spellblade' ? 1.25 : 1);
+    player.swing = 0.22; let hit = false;
+    for (const e of enemies) {
+      if (e.dead || e.spawnT > 0) continue;
+      const dx = e.x - player.x, dy = e.y - player.y, d = Math.hypot(dx, dy);
+      if (d > R + e.size / 2) continue;
+      const da = Math.abs(((Math.atan2(dy, dx) - a) % (Math.PI * 2) + Math.PI * 3) % (Math.PI * 2) - Math.PI);
+      if (da > 1.15 && d > e.size / 2 + 12) continue;
+      damageEnemy(e, dmg, dx / (d || 1) * 320, dy / (d || 1) * 320);
+      burst(e.x, e.y, '#ffffff', 6, 180); hit = true;
+    }
+    if (hit) { hitstop = Math.max(hitstop, 0.045); shake = Math.max(shake, 4); }
+    particles.push({ type: 'slash', x: player.x, y: player.y, a, life: 0.16, max: 0.16, vx: 0, vy: 0, color: store.activeJob === 'spellblade' ? '#ff9fd0' : '#ffffff', size: R });
+    player.vx += Math.cos(a) * 60; player.vy += Math.sin(a) * 60;
+  } else {
+    const b = a + (Math.random() - 0.5) * 0.06;
+    bullets.push({ kind: 'basic', x: player.x + Math.cos(b) * 22, y: player.y + Math.sin(b) * 22, vx: Math.cos(b) * 720, vy: Math.sin(b) * 720, r: 6, damage: player.atk, life: 0.9 });
+    player.vx -= Math.cos(b) * 25; player.vy -= Math.sin(b) * 25;
+  }
+}
+function hurtPlayer(dmg, fx, fy) {
+  if (player.invuln > 0 || player.dash || mode !== 'play') return;
+  if (store.activeJob === 'knight') dmg *= 0.9;
+  player.hp -= dmg; player.invuln = 0.8; shake = 10;
+  const dx = player.x - fx, dy = player.y - fy, d = Math.hypot(dx, dy) || 1;
+  player.vx += dx / d * 300; player.vy += dy / d * 300;
+  burst(player.x, player.y - 30, '#ff6b6b', 10, 200);
+  if (player.hp <= 0) {
+    player.hp = 0; bullets = []; zones = []; ebullets = []; player.dash = null;
+    burst(player.x, player.y - 30, '#ff6b6b', 30, 320); endRun(false);
+  }
+}
+function collideObstacles(o, r) {
+  for (const ob of obstacles) {
+    if (ob.r) {
+      const dx = o.x - ob.x, dy = o.y - ob.y, d = Math.hypot(dx, dy), m = ob.r + r;
+      if (d < m && d > 0.01) { o.x = ob.x + dx / d * m; o.y = ob.y + dy / d * m; }
+    } else if (ob.box) {
+      const [x1, y1, x2, y2] = ob.box;
+      if (o.x > x1 - r && o.x < x2 + r && o.y > y1 - r && o.y < y2 + r) {
+        const pl = o.x - (x1 - r), pr = x2 + r - o.x, pt = o.y - (y1 - r), pb = y2 + r - o.y, m = Math.min(pl, pr, pt, pb);
+        if (m === pl) o.x = x1 - r; else if (m === pr) o.x = x2 + r; else if (m === pt) o.y = y1 - r; else o.y = y2 + r;
+      }
     }
   }
+}
+
+// ==================== 적 AI ====================
+const ENEMY = {
+  slime:    { hp: 36,   speed: 115, size: 30,  dmg: 12, exp: 6 },
+  mushroom: { hp: 90,   speed: 72,  size: 40,  dmg: 18, exp: 12 },
+  sprout:   { hp: 55,   speed: 0,   size: 36,  dmg: 10, exp: 10 },
+  boss:     { hp: 1400, speed: 70,  size: 110, dmg: 25, exp: 220 },
+};
+function shootSeed(x, y, a, sp, dmg, big) { ebullets.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: big ? 11 : 8, dmg, life: 4 }); }
+function sproutAI(e, dt, slow) {
+  if (slow === 0) { e.windup = 0; return; }
+  e.act -= dt;
+  e.windup = e.act < 0.5 ? 1 - e.act / 0.5 : 0;
+  if (e.act <= 0) { e.act = 2.2; e.windup = 0; shootSeed(e.x, e.y, Math.atan2(player.y - e.y, player.x - e.x), 300, 10); }
+}
+function bossAI(e, dt, dx, dy, d, slow) {
+  e.enraged = e.hp < e.maxHp / 2;
+  if (slow === 0) return [0, 0];
+  if (e.charge) {
+    e.charge.t -= dt; trail('impact', e.x, e.y, 60, 8);
+    if (e.charge.t > 0) return [e.charge.vx, e.charge.vy];
+    e.charge = null;
+  }
+  if (e.windup > 0) {
+    e.windup += dt * 1.3;
+    if (e.windup >= 1) { e.windup = 0; bossAttack(e, dx, dy, d); }
+    return [0, 0];
+  }
+  e.act -= dt * (e.enraged ? 1.5 : 1);
+  if (e.act <= 0) { e.act = 2.4; e.n = ((e.n || 0) + 1) % 3; e.windup = 0.01; }
+  return [dx / d * e.speed * slow, dy / d * e.speed * slow];
+}
+function bossAttack(e, dx, dy, d) {
+  if (e.n === 1) {
+    const n = e.enraged ? 18 : 12;
+    for (let i = 0; i < n; i++) shootSeed(e.x, e.y, i / n * Math.PI * 2 + e.t, 250, 14, true);
+    shake = Math.max(shake, 8);
+  } else if (e.n === 2) {
+    e.charge = { t: 0.55, vx: dx / d * 640, vy: dy / d * 640 }; shake = Math.max(shake, 6);
+  } else {
+    for (let i = 0; i < (e.enraged ? 4 : 3); i++) spawnEnemy('slime', e.x + (Math.random() - 0.5) * 220, e.y + 50 + Math.random() * 60);
+  }
+  burst(e.x, e.y - 60, '#9fe07a', 20, 260);
+}
+function onKill(e) {
+  if (!run) return;
+  run.exp += e.exp;
+  const R = Math.random;
+  if (e.boss) {
+    for (const o of enemies) if (!o.dead && o !== e) { o.dead = true; burst(o.x, o.y, '#9fe07a', 10, 200); }
+    for (let i = 0; i < 3; i++) drop(e.x + (i - 1) * 40, e.y, 'shard');
+    for (let i = 0; i < 6; i++) drop(e.x + (R() - 0.5) * 180, e.y + (R() - 0.5) * 100, 'common');
+    for (const k of NAT_KEYS) drop(e.x + (R() - 0.5) * 220, e.y + (R() - 0.5) * 120, k);
+    hitstop = 0.25; shake = 20; run.endT = 2.2;
+  } else {
+    if (R() < 0.6) drop(e.x, e.y, 'common');
+    if (R() < 0.18) drop(e.x + 12, e.y, NAT_KEYS[(R() * 6) | 0]);
+  }
+}
+function drop(x, y, kind) { pickups.push({ x, y, kind, t: Math.random() * 3 }); }
+
+// ==================== 장면: 마을 ====================
+function forestRing(R, w, h) {
+  const list = [];
+  for (let x = -60; x < w + 100; x += 60 + R() * 30) {
+    list.push({ kind: 'tree', x, y: -10 - R() * 20, v: (R() * 3) | 0 });
+    list.push({ kind: 'tree', x: x + 30, y: -90 - R() * 20, v: (R() * 3) | 0 });
+    list.push({ kind: R() < 0.7 ? 'bush' : 'rock', x: x + 20, y: h + 25 + R() * 25, v: (R() * 2) | 0 });
+  }
+  for (let y = 30; y < h + 60; y += 70 + R() * 30) {
+    list.push({ kind: 'tree', x: -40 - R() * 30, y, v: (R() * 3) | 0 });
+    list.push({ kind: 'tree', x: w + 40 + R() * 30, y, v: (R() * 3) | 0 });
+  }
+  return list;
+}
+function enterTown() {
+  if (typeof hideScreens === 'function') hideScreens();
+  $('build').style.display = 'none';
+  ROOM = { w: 1600, h: 1000 }; scene = 'town'; run = null; door = null;
+  reset(); player.x = 800; player.y = 680;
+  const R = rng(11);
+  obstacles = forestRing(R, ROOM.w, ROOM.h);
+  for (const [x, y] of [[130, 900], [1470, 890], [170, 600], [1430, 600]]) obstacles.push({ kind: 'tree', x, y, v: (R() * 3) | 0, r: 26 });
+  for (let i = 0; i < 18; i++) {
+    const x = 80 + R() * (ROOM.w - 160), y = 480 + R() * 480;
+    if (Math.abs(x - 800) < 140 || Math.hypot(x - 800, y - 660) < 220) continue;
+    obstacles.push({ kind: R() < 0.4 ? 'bush' : 'flower', x, y, v: (R() * 4) | 0 });
+  }
+  spots = [
+    { kind: 'forge', label: '공방', x: 380, y: 380, act: openBuild },
+    { kind: 'gate', label: '숲 던전 1단계', x: 800, y: 290, act: startDungeon },
+    { kind: 'shrine', label: '직업 사원', x: 1220, y: 380, act: () => openShrine() },
+  ];
+  for (const s of spots) obstacles.push({ kind: 'building', b: s, x: s.x, y: s.y, box: [s.x - 105, s.y - 80, s.x + 105, s.y - 5] });
+  const o = 200;
+  ground = buildGround(ROOM.w + o * 2, ROOM.h + o * 2, 5, {
+    plaza: { x: 800 + o, y: 660 + o, r: 140 },
+    paths: [[800 + o, 660 + o, 380 + o, 430 + o, 70], [800 + o, 660 + o, 1220 + o, 430 + o, 70], [800 + o, 660 + o, 800 + o, 340 + o, 80]],
+  });
+  fade = 1; setMode('town');
+}
+function updateTown(dt) {
+  const inp = readInput();
+  player.vx += (inp.x * player.speed - player.vx) * Math.min(1, 12 * dt);
+  player.vy += (inp.y * player.speed - player.vy) * Math.min(1, 12 * dt);
+  player.x = Math.max(player.r, Math.min(ROOM.w - player.r, player.x + player.vx * dt));
+  player.y = Math.max(player.r, Math.min(ROOM.h - player.r, player.y + player.vy * dt));
+  collideObstacles(player, player.r);
+  player.t += dt;
+  if (Math.hypot(player.vx, player.vy) > 20) player.facing = Math.atan2(player.vy, player.vx);
+  nearSpot = spots.find(s => Math.hypot(player.x - s.x, player.y - (s.y + 40)) < 120) || null;
+}
+function interact() { if (mode === 'town' && nearSpot) { const s = nearSpot; nearSpot = null; s.act(); } }
+
+// ==================== 장면: 숲 던전 1단계 ====================
+const ROOMS = [
+  { waves: [['slime', 4]], trees: 4, rocks: 3 },
+  { waves: [['slime', 5], ['slime', 3, 'mushroom', 1]], trees: 6, rocks: 2 },
+  { waves: [['sprout', 2, 'slime', 4], ['mushroom', 2, 'slime', 3]], trees: 5, rocks: 4 },
+  { waves: [['mushroom', 3, 'sprout', 2], ['slime', 6, 'mushroom', 1]], trees: 7, rocks: 3 },
+  { waves: [['sprout', 3, 'mushroom', 2, 'slime', 3], ['slime', 5, 'mushroom', 2]], trees: 6, rocks: 4 },
+  { boss: true, waves: [['boss', 1]], trees: 4, rocks: 0 },
+];
+function startDungeon() {
+  ROOM = { w: 1400, h: 900 }; scene = 'dungeon';
+  reset();
+  run = { room: 1, exp: 0, mats: {}, skillUps: {}, jobKey: store.activeJob, endT: 0 };
+  loadRoom(0); setMode('play');
+}
+function loadRoom(i) {
+  roomIdx = i; run.room = i + 1;
+  const def = ROOMS[i], R = rng(100 + i * 17);
+  player.x = ROOM.w / 2; player.y = ROOM.h - 70; player.vx = player.vy = 0; player.dash = null; player.invuln = 1;
+  for (const p of pickups) run.mats[p.kind] = (run.mats[p.kind] || 0) + 1;  // 못 주운 재료는 자동으로 챙김
+  enemies = []; bullets = []; zones = []; ebullets = []; pickups = [];
+  obstacles = forestRing(R, ROOM.w, ROOM.h);
+  for (let k = 0; k < def.trees + def.rocks; k++) {
+    let x, y, tries = 0;
+    do { x = 140 + R() * (ROOM.w - 280); y = 230 + R() * (ROOM.h - 420); tries++; }
+    while (tries < 30 && (Math.abs(x - ROOM.w / 2) < 130 || obstacles.some(o => o.r && Math.hypot(o.x - x, o.y - y) < 170)));
+    obstacles.push(k < def.trees ? { kind: 'tree', x, y, v: (R() * 3) | 0, r: 24 } : { kind: 'rock', x, y, v: (R() * 2) | 0, r: 26 });
+  }
+  for (let k = 0; k < 10; k++) obstacles.push({ kind: R() < 0.5 ? 'bush' : 'flower', x: 60 + R() * (ROOM.w - 120), y: 140 + R() * (ROOM.h - 220), v: (R() * 4) | 0 });
+  door = { x: ROOM.w / 2, y: 60, open: false };
+  ground = buildGround(ROOM.w + 400, ROOM.h + 400, 50 + i, { dark: true, paths: [[ROOM.w / 2 + 200, ROOM.h + 200, ROOM.w / 2 + 200, 250, 90]] });
+  waves = def.waves; wave = 0; spawnWave();
+  fade = 1;
+}
+function spawnWave() {
+  const list = waves[wave], R = rng(500 + roomIdx * 31 + wave * 7);
+  for (let j = 0; j < list.length; j += 2) for (let n = 0; n < list[j + 1]; n++) {
+    const type = list[j]; let x, y, tries = 0;
+    if (type === 'boss') { x = ROOM.w / 2; y = 330; }
+    else do { x = 120 + R() * (ROOM.w - 240); y = 150 + R() * (ROOM.h - 450); tries++; }
+    while (tries < 30 && obstacles.some(o => o.r && Math.hypot(o.x - x, o.y - y) < o.r + 40));
+    spawnEnemy(type, x, y);
+  }
+}
+function updateRoom(dt) {
+  for (const b of ebullets) {
+    b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
+    if (b.life <= 0 || b.x < -50 || b.y < -50 || b.x > ROOM.w + 50 || b.y > ROOM.h + 50) b.life = 0;
+    else if (obstacles.some(o => o.r && Math.hypot(o.x - b.x, o.y - b.y) < o.r)) { b.life = 0; burst(b.x, b.y, '#9b7a4a', 5, 100); }
+    else if (Math.hypot(b.x - player.x, b.y - player.y) < b.r + player.r) { b.life = 0; hurtPlayer(b.dmg, b.x, b.y); if (mode !== 'play') return; }
+  }
+  ebullets = ebullets.filter(b => b.life > 0);
+  for (const p of pickups) {
+    p.t += dt;
+    const dx = player.x - p.x, dy = player.y - p.y, d = Math.hypot(dx, dy) || 1;
+    if (d < 170 || run.endT) { const sp = run.endT ? 900 : 520; p.x += dx / d * sp * dt; p.y += dy / d * sp * dt; }
+    if (d < 30) { p.got = true; run.mats[p.kind] = (run.mats[p.kind] || 0) + 1; burst(p.x, p.y - 20, MATS[p.kind].color, 8, 140); }
+  }
+  pickups = pickups.filter(p => !p.got);
+  if (run.endT) { run.endT -= dt; if (run.endT <= 0) endRun(true); return; }
+  if (!door.open && enemies.length === 0 && !ROOMS[roomIdx].boss) {
+    if (wave + 1 < waves.length) { wave++; spawnWave(); }
+    else { door.open = true; burst(door.x, door.y, '#9fe07a', 24, 260); shake = Math.max(shake, 6); }
+  }
+  if (door.open && Math.abs(player.x - door.x) < 70 && player.y < door.y + 60) loadRoom(roomIdx + 1);
+}
+function endRun(won) {
+  if (!run || mode !== 'play') return;
+  for (const p of pickups) run.mats[p.kind] = (run.mats[p.kind] || 0) + 1;
+  pickups = [];
+  const jk = run.jobKey;
+  const r = { cleared: won, rooms: run.room, exp: run.exp, lvBefore: store.lv, jobKey: jk, jobLvBefore: jobState(jk).lv,
+    mats: {}, lost: {}, title: null, skillUps: Object.values(run.skillUps) };
+  for (const k in run.mats) {
+    const n = run.mats[k], lost = won ? 0 : Math.floor(n / 2);
+    r.mats[k] = n - lost; if (lost) r.lost[k] = lost;
+    store.mats[k] = (store.mats[k] || 0) + n - lost;
+  }
+  gainExp(run.exp); r.lvAfter = store.lv;
+  r.jobExp = Math.round(run.exp * 0.5); gainJobExp(jk, r.jobExp); r.jobLvAfter = jobState(jk).lv;
+  if (won) {
+    store.cleared++;
+    if (!store.titles.includes(BOSS_TITLE)) { store.titles.push(BOSS_TITLE); store.title = BOSS_TITLE; r.title = BOSS_TITLE; }
+  }
+  save(); run = null; setMode('ending');
+  setTimeout(() => showResult(r), won ? 200 : 900);
+}
+
+// ==================== 장면 그리기 ====================
+function drawGround() {
+  ctx.fillStyle = scene === 'town' ? '#2c5228' : '#1a3320';
+  ctx.fillRect(-700, -700, ROOM.w + 1400, ROOM.h + 1400);
+  if (ground) ctx.drawImage(ground, -200, -200);
+  ctx.fillStyle = 'rgba(6,18,10,0.5)';
+  ctx.fillRect(-700, -700, ROOM.w + 1400, 700); ctx.fillRect(-700, ROOM.h, ROOM.w + 1400, 700);
+  ctx.fillRect(-700, 0, 700, ROOM.h); ctx.fillRect(ROOM.w, 0, 700, ROOM.h);
+}
+function drawWorldSorted() {
+  const t = performance.now() / 1000, list = [];
+  const vx1 = cam.x - innerWidth / scale / 2 - 160, vx2 = cam.x + innerWidth / scale / 2 + 160;
+  const vy1 = cam.y - innerHeight / scale / 2 - 60, vy2 = cam.y + innerHeight / scale / 2 + 260;
+  for (const o of obstacles) if (o.x > vx1 && o.x < vx2 && o.y > vy1 && o.y < vy2) list.push(o);
+  for (const e of enemies) list.push({ kind: 'enemy', e, y: e.y });
+  for (const p of pickups) list.push({ kind: 'pickup', p, y: p.y });
+  if (door) list.push({ kind: 'door', y: door.y });
+  if (player.hp > 0 || mode !== 'ending') list.push({ kind: 'hero', y: player.y });
+  list.sort((a, b) => a.y - b.y);
+  // 그림자
+  ctx.fillStyle = 'rgba(0,0,0,0.3)';
+  ctx.beginPath();
+  for (const e of enemies) { ctx.moveTo(e.x + e.size * 0.6, e.y); ctx.ellipse(e.x, e.y, e.size * 0.6, e.size * 0.22, 0, 0, Math.PI * 2); }
+  ctx.moveTo(player.x + 20, player.y); ctx.ellipse(player.x, player.y, 20, 7, 0, 0, Math.PI * 2);
+  ctx.fill();
+  const moving = Math.hypot(player.vx, player.vy) > 20;
+  player.flip = Math.cos(player.facing) < -0.1 ? true : Math.cos(player.facing) > 0.1 ? false : player.flip;
+  for (const o of list) {
+    switch (o.kind) {
+      case 'tree': drawTree(ctx, o.x, o.y, o.v, t); break;
+      case 'rock': drawRock(ctx, o.x, o.y, o.v); break;
+      case 'bush': drawBush(ctx, o.x, o.y, o.v); break;
+      case 'flower': drawFlower(ctx, o.x, o.y, o.v); break;
+      case 'building': drawBuilding(ctx, o.b.x, o.b.y, o.b.kind, t); break;
+      case 'pickup': drawPickup(ctx, o.p.x, o.p.y, o.p.kind, o.p.t); break;
+      case 'door': drawDoor(ctx, door.x, door.y, door.open, t); break;
+      case 'enemy': {
+        const e = o.e, a = { t: e.t, flash: e.flash, frozen: e.frozen, burn: e.burn, chill: e.chill,
+          spawnK: e.spawnT > 0 ? 1 - e.spawnT / 0.5 : 1, windup: e.windup, enraged: e.enraged };
+        const sc = 1 + e.pop * 1.2;
+        ctx.save(); ctx.translate(e.x, e.y); ctx.scale(sc, 2 - sc);
+        if (e.boss) drawBoss(ctx, 0, 0, a); else drawEnemy(ctx, 0, 0, e.type, a);
+        ctx.restore();
+        break;
+      }
+      case 'hero': {
+        const blink = !player.dash && player.invuln > 0 && Math.floor(player.invuln * 12) % 2 === 0;
+        if (!blink) drawHero(ctx, player.x, player.y, store.hero, store.activeJob,
+          { t: player.t, moving, flip: player.flip, attack: player.swing > 0 ? 1 - player.swing / 0.22 : 0, hurt: player.invuln > 0.6 });
+        break;
+      }
+    }
+  }
+  // 적 씨앗탄·기본 마법탄
+  for (const b of ebullets) {
+    ctx.fillStyle = '#3a2a14'; ctx.fillRect(b.x - b.r, b.y - 24 - b.r, b.r * 2, b.r * 2);
+    ctx.fillStyle = '#c9e06a'; ctx.fillRect(b.x - b.r + 3, b.y - 24 - b.r + 3, b.r * 2 - 6, b.r * 2 - 6);
+  }
+  ctx.fillStyle = '#fff6c2';
+  for (const b of bullets) if (b.kind === 'basic') { ctx.beginPath(); ctx.arc(b.x, b.y - 28, b.r, 0, Math.PI * 2); ctx.fill(); }
+}
+function drawLabels() {
+  if (scene !== 'town') return;
+  const t = performance.now() / 1000;
+  ctx.font = `700 22px ${FONT}`; ctx.textAlign = 'center';
+  for (const s of spots) {
+    const y = s.y - 245;
+    ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(0,0,0,0.7)'; ctx.strokeText(s.label, s.x, y);
+    ctx.fillStyle = s === nearSpot ? '#ffe9a8' : '#f0d595'; ctx.fillText(s.label, s.x, y);
+    if (s === nearSpot) drawNpcSpark(ctx, s.x, s.y + 40, t);
+  }
+  ctx.textAlign = 'left';
 }
 
 // ==================== 루프 ====================
@@ -1044,4 +1390,5 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 // 테스트용
-Object.defineProperty(window, '__game', { get: () => ({ mode, player, enemies, bullets, zones, kills, btn, store, loadout, resolve, BASE_KEYS }) });
+Object.defineProperty(window, '__game', { get: () => ({ mode, scene, run, roomIdx, door, player, enemies, bullets, zones, ebullets, pickups, kills, btn, store, loadout, resolve, BASE_KEYS, startDungeon, loadRoom, enterTown, endRun, damageEnemy }) });
+addEventListener('DOMContentLoaded', () => openTitle());
