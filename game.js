@@ -202,46 +202,102 @@ function updateCamera() {
   offY = (innerHeight - ROOM.h * scale) / 2 + sy * scale;
 }
 
+// ==================== 아이콘 (모양별 SVG, 성질 색 그라데이션) ====================
+const ICONS = {
+  arrow:   '<path d="M5 19L19 5M11 5h8v8M5 19h4M5 19v-4"/>',
+  ball:    '<circle cx="14" cy="10" r="6" fill="F"/><path d="M8.5 15.5L4 20M10.5 18l-3 3M6 13.5l-3 2"/>',
+  bolt:    '<path d="M13 2L5 14h6l-1 8 9-13h-6z" fill="F"/>',
+  lance:   '<path d="M3 21L14 10"/><path d="M14 10l-1.5-4.5L21 3l-2.5 8.5z" fill="F"/>',
+  tornado: '<path d="M3 5h18M5 9h14M7 13h10M9 17h6M11 21h2"/>',
+  dash:    '<path d="M3 12h11M3 7h6M3 17h6M14 6l6 6-6 6"/>',
+  storm:   '<path d="M7 14a4 4 0 0 1-.5-7.97A5.5 5.5 0 0 1 17 7a3.5 3.5 0 0 1 0 7z"/><path d="M12.5 14l-2 4h3l-2 4" stroke-width="2"/>',
+};
+let gidN = 0;
+function iconSVG(sk, size) {
+  const id = 'ig' + (gidN++);
+  const c1 = NATURES[sk.natures[0]].color, c2 = NATURES[sk.natures[sk.natures.length - 1]].color;
+  return `<svg class="ico" xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24">`
+    + `<defs><linearGradient id="${id}" x1="0" y1="1" x2="1" y2="0"><stop offset="0.15" stop-color="${c1}"/><stop offset="0.85" stop-color="${c2}"/></linearGradient></defs>`
+    + `<g fill="none" stroke="url(#${id})" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">${ICONS[sk.shape].replaceAll('"F"', `"url(#${id})"`)}</g></svg>`;
+}
+const iconImgs = {};
+function iconImg(sk) {
+  if (!iconImgs[sk.key]) {
+    const im = new Image();
+    im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(iconSVG(sk, 96));
+    iconImgs[sk.key] = im;
+  }
+  return iconImgs[sk.key];
+}
+
 // ==================== 공방 화면 (장착·합체) ====================
-let tab = 'forge', selSlot = 0, pickA = null, pickB = null, needReset = true;
+let tab = 'forge', selected = store.loadout[0], pickA = null, pickB = null, needReset = true, revealKey = null;
 
 function el(tag, cls, html) { const d = document.createElement(tag); if (cls) d.className = cls; if (html != null) d.innerHTML = html; return d; }
-function skillCard(sk, extra) {
-  return `<div class="name" style="color:${sk.color}">${sk.name}${sk.special ? ' <span style="font-size:12px;color:#ffd36b">★ 특별 합체</span>' : ''}</div>`
-    + `<div>${describe(sk)}</div>`
-    + `<div class="stat">피해 ${SHAPES[sk.shape].damage}${sk.shape === 'tornado' || sk.shape === 'storm' ? '(반복)' : ''} · 쿨타임 ${SHAPES[sk.shape].cooldown}초${extra || ''}</div>`;
+function pillsHTML(sk) {
+  let h = '';
+  if (sk.special) h += '<span class="pill gold">★ 특별 합체</span>';
+  else if (!sk.base) h += '<span class="pill gold">✦ 합체</span>';
+  return h + sk.natures.map(n => `<span class="pill" style="--c:${NATURES[n].color}">${NATURES[n].adj}</span>`).join('');
+}
+function recipe(key) { const [a, b] = key.split('+'); return b ? `${BASES[a].name} + ${BASES[b].name}` : '기본 스킬'; }
+function detailHTML(sk) {
+  const s = SHAPES[sk.shape], rep = sk.shape === 'tornado' || sk.shape === 'storm';
+  return `<div class="dhead">${iconSVG(sk, 50)}<div><div class="dname" style="color:${sk.color}">${sk.name}</div><div class="pills">${pillsHTML(sk)}</div></div></div>`
+    + `<div class="recipe">${recipe(sk.key)}</div>`
+    + `<p class="ddesc">${describe(sk)}</p>`
+    + `<div class="stats"><span>피해 <b>${s.damage}</b>${rep ? ' (반복)' : ''}</span><span>쿨타임 <b>${s.cooldown}초</b></span></div>`;
+}
+
+// 칸 3개 그리기 (장착 탭·새 스킬 화면 공용)
+function renderSlots(box, highlightKey, onPick) {
+  box.innerHTML = '';
+  loadout.forEach((sk, i) => {
+    const b = el('button', 'lslot' + (sk.key === highlightKey ? ' on' : ''), `<span class="num">${i + 1}번</span>${iconSVG(sk, 26)}<span class="lname">${sk.name}</span>`);
+    b.onclick = () => onPick(i);
+    box.appendChild(b);
+  });
+}
+// 이미 다른 칸에 있는 스킬이면 서로 자리 바꾸기
+function equip(key, i) {
+  const j = store.loadout.indexOf(key);
+  if (j >= 0 && j !== i) store.loadout[j] = store.loadout[i];
+  store.loadout[i] = key;
+  save(); refreshLoadout();
 }
 
 function renderBuild() {
   document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.dataset.tab === tab));
   $('page-equip').classList.toggle('on', tab === 'equip');
   $('page-forge').classList.toggle('on', tab === 'forge');
-  $('dex').textContent = `합체 도감 ${store.discovered.length} / ${TOTAL_FUSIONS}`;
+  const n = store.discovered.length;
+  $('dexText').textContent = `합체 도감 ${n}/${TOTAL_FUSIONS}`;
+  $('dexFill').style.width = (n / TOTAL_FUSIONS * 100) + '%';
+  if (tab === 'equip') renderEquip(); else renderForge();
+}
 
-  // 장착
-  const slots = $('slots'); slots.innerHTML = '';
-  loadout.forEach((sk, i) => {
-    const b = el('button', 'slot' + (i === selSlot ? ' on' : ''), `<b>스킬 ${i + 1}</b>${sk.name}`);
-    b.style.borderLeft = `6px solid ${sk.color}`;
-    b.onclick = () => { selSlot = i; renderBuild(); };
-    slots.appendChild(b);
-  });
+function renderEquip() {
   const owned = $('owned'); owned.innerHTML = '';
+  $('ownedCount').textContent = store.owned.length;
   for (const key of store.owned) {
-    const sk = resolve(key);
-    const c = el('button', 'chip' + (key.includes('+') ? ' fused' : '') + (store.loadout[selSlot] === key ? ' on' : ''), sk.name);
-    c.style.color = sk.color;
-    c.onclick = () => { store.loadout[selSlot] = key; save(); refreshLoadout(); renderBuild(); };
+    const sk = resolve(key), slot = store.loadout.indexOf(key);
+    const c = el('button', 'card' + (key === selected ? ' on' : ''),
+      `${iconSVG(sk, 26)}<span class="cname">${sk.name}</span>${sk.base ? '' : '<span class="spark">✦</span>'}${slot >= 0 ? `<span class="badge">${slot + 1}</span>` : ''}`);
+    c.style.setProperty('--c', sk.color);
+    c.onclick = () => { selected = key; renderBuild(); };
     owned.appendChild(c);
   }
-  $('equipDesc').innerHTML = skillCard(loadout[selSlot], ` · ${selSlot + 1}번 버튼`);
+  $('equipDesc').innerHTML = detailHTML(resolve(selected));
+  renderSlots($('slots'), selected, i => { equip(selected, i); renderBuild(); });
+}
 
-  // 합체
+function renderForge() {
   const bases = $('bases'); bases.innerHTML = '';
   for (const key of BASE_KEYS) {
-    const sk = resolve(key);
-    const c = el('button', 'chip' + (key === pickA || key === pickB ? ' on' : ''), sk.name);
-    c.style.color = sk.color;
+    const sk = resolve(key), role = key === pickA ? '앞' : key === pickB ? '뒤' : '';
+    const c = el('button', 'mat' + (role ? ' on' : ''),
+      `${role ? `<span class="role">${role}</span>` : ''}${iconSVG(sk, 30)}<span class="mname">${sk.name}</span><span class="pill" style="--c:${sk.color}">${NATURES[sk.natures[0]].adj}</span>`);
+    c.style.setProperty('--c', sk.color);
     c.onclick = () => {
       if (key === pickA) pickA = null;
       else if (key === pickB) pickB = null;
@@ -252,24 +308,26 @@ function renderBuild() {
     };
     bases.appendChild(c);
   }
-  const setBox = (id, k, ph) => {
-    const box = $(id);
-    box.textContent = k ? BASES[k].name : ph;
-    box.classList.toggle('filled', !!k);
-    box.style.color = k ? resolve(k).color : '#8a7fb0';
-    box.onclick = () => { if (id === 'boxA') pickA = null; else pickB = null; renderBuild(); };
+  const socket = (id, k, ph) => {
+    const s = $(id);
+    s.classList.toggle('filled', !!k);
+    if (k) { const sk = resolve(k); s.style.setProperty('--c', sk.color); s.innerHTML = `${iconSVG(sk, 26)}<span style="color:${sk.color}">${sk.name}</span>`; }
+    else s.innerHTML = `<span class="ph">${ph}</span>`;
+    s.onclick = () => { if (id === 'boxA') pickA = null; else pickB = null; renderBuild(); };
   };
-  setBox('boxA', pickA, '앞 (모양)'); setBox('boxB', pickB, '뒤 (성질)');
-  const fuseKey = pickA && pickB ? `${pickA}+${pickB}` : null;
-  const fb = $('fuseBtn');
-  if (!fuseKey) {
-    $('forgeDesc').innerHTML = '<div class="name">합체할 스킬 2개를 골라 줘</div><div>앞 스킬의 <b>모양</b>에 뒤 스킬의 <b>성질</b>이 입혀져.<br>순서를 바꾸면 다른 스킬이 태어나. 숨겨진 특별 합체도 있어!</div>';
-    fb.disabled = true; fb.textContent = '합체!';
-  } else if (store.discovered.includes(fuseKey)) {
-    $('forgeDesc').innerHTML = skillCard(resolve(fuseKey), ' · 이미 만든 스킬');
-    fb.disabled = true; fb.textContent = '이미 가진 스킬';
+  socket('boxA', pickA, '앞 · 모양'); socket('boxB', pickB, '뒤 · 성질');
+
+  const res = $('result'), fb = $('fuseBtn');
+  const key = pickA && pickB ? `${pickA}+${pickB}` : null;
+  if (!key) {
+    res.innerHTML = '<div class="hint">재료 스킬 2개를 골라 줘<small>앞 스킬의 <b>모양</b>에 뒤 스킬의 <b>성질</b>이 입혀져.<br>순서를 바꾸면 다른 스킬이 태어나. 숨은 특별 합체도 있어!</small></div>';
+    fb.disabled = true; fb.textContent = '합체';
+  } else if (store.discovered.includes(key)) {
+    res.innerHTML = detailHTML(resolve(key));
+    fb.disabled = true; fb.textContent = '이미 만든 스킬';
   } else {
-    $('forgeDesc').innerHTML = '<div class="name">???</div><div>처음 만드는 조합이야. 뭐가 태어날지는 합체해 봐야 알아!</div>';
+    const c1 = resolve(pickA).color, c2 = resolve(pickB).color;
+    res.innerHTML = `<div class="mystery"><div class="orb" style="--c1:${c1};--c2:${c2}">?</div><div><div class="dname">???</div><small>처음 보는 조합이야.<br>무엇이 태어날지는 합체해 봐야 알아!</small></div></div>`;
     fb.disabled = false; fb.textContent = '합체!';
   }
 }
@@ -280,19 +338,22 @@ function fuse() {
   if (store.discovered.includes(key)) return;
   store.discovered.push(key);
   store.owned.push(key);
-  // 빈 느낌이 없도록: 방금 만든 스킬을 지금 고른 칸에 바로 장착
-  store.loadout[selSlot] = key;
-  save(); refreshLoadout();
+  save();
+  selected = revealKey = key;
   const sk = resolve(key);
-  $('revealTag').textContent = sk.special ? '★ 특별 합체 발견! ★' : '새 스킬 탄생!';
+  $('revealTag').textContent = sk.special ? '★ 특별 합체 발견 ★' : '새 스킬 탄생';
+  $('revealIcon').innerHTML = iconSVG(sk, 64);
+  $('revealIcon').style.setProperty('--c', sk.color);
   $('revealName').textContent = sk.name;
   $('revealName').style.color = sk.color;
-  $('revealName').style.textShadow = `0 0 24px ${sk.color}`;
-  $('revealDesc').innerHTML = `${BASES[pickA].name} + ${BASES[pickB].name}<br>${describe(sk)}<br><span style="color:#8a7fb0">스킬 ${selSlot + 1}번 칸에 장착했어</span>`;
+  $('revealRecipe').textContent = recipe(key);
+  $('revealDesc').textContent = describe(sk);
+  renderSlots($('revealSlots'), null, i => { equip(revealKey, i); closeReveal(); });
   $('reveal').style.display = 'flex';
   pickA = pickB = null;
   renderBuild();
 }
+function closeReveal() { $('reveal').style.display = 'none'; renderBuild(); }
 
 function openBuild() {
   if (mode === 'play') needReset = false;
@@ -323,7 +384,7 @@ $('openBuild').onclick = openBuild;
 $('retryBtn').onclick = () => startBattle(true);
 $('rebuildBtn').onclick = openBuild;
 $('fuseBtn').onclick = fuse;
-$('revealOk').onclick = () => { $('reveal').style.display = 'none'; };
+$('revealOk').onclick = closeReveal;
 openBuild();
 
 // ==================== 조준 ====================
@@ -704,25 +765,26 @@ function update(dt) {
 }
 
 // ==================== 그리기 ====================
-function drawButton(b, label, active, cdRatio, color, fused) {
-  ctx.globalAlpha = 0.9;
-  ctx.fillStyle = active ? 'rgba(255,255,255,0.28)' : 'rgba(255,255,255,0.12)';
+function drawButton(b, label, active, cdRatio, color, fused, icon) {
+  ctx.globalAlpha = 0.92;
+  ctx.fillStyle = active ? 'rgba(255,255,255,0.26)' : 'rgba(20,16,30,0.55)';
   ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = color; ctx.lineWidth = fused ? 4 : 3;
+  ctx.strokeStyle = color; ctx.lineWidth = fused ? 3.5 : 2.5;
   ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.stroke();
+  ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  if (icon && icon.complete && icon.naturalWidth) {
+    const s = b.r * 0.95;
+    ctx.drawImage(icon, b.x - s / 2, b.y - s / 2 - b.r * 0.16, s, s);
+    ctx.font = `800 ${Math.max(9, Math.round(b.r * 0.27))}px sans-serif`;
+    ctx.fillText(label, b.x, b.y + b.r * 0.56);
+  } else {
+    ctx.font = `bold ${Math.round(b.r * 0.34)}px sans-serif`;
+    ctx.fillText(label, b.x, b.y);
+  }
   if (cdRatio > 0) {
-    ctx.fillStyle = 'rgba(0,0,0,0.55)';
+    ctx.fillStyle = 'rgba(0,0,0,0.6)';
     ctx.beginPath(); ctx.moveTo(b.x, b.y);
     ctx.arc(b.x, b.y, b.r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * cdRatio); ctx.closePath(); ctx.fill();
-  }
-  ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  const words = label.split(' ');
-  if (words.length > 1) {
-    ctx.font = `bold ${Math.round(b.r * 0.3)}px sans-serif`;
-    ctx.fillText(words[0], b.x, b.y - b.r * 0.2); ctx.fillText(words.slice(1).join(' '), b.x, b.y + b.r * 0.22);
-  } else {
-    ctx.font = `bold ${Math.round(b.r * (label.length > 3 ? 0.3 : 0.36))}px sans-serif`;
-    ctx.fillText(label, b.x, b.y);
   }
   ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
   ctx.globalAlpha = 1;
@@ -859,7 +921,7 @@ function draw() {
 
   if (mode === 'play') {
     drawButton(btn.attack, '공격', attacking(), 0, '#e8e2ff');
-    loadout.forEach((sk, i) => drawButton(btn.skills[i], sk.name, false, player.skillCd[i] / SHAPES[sk.shape].cooldown, sk.color, !sk.base));
+    loadout.forEach((sk, i) => drawButton(btn.skills[i], sk.name, false, player.skillCd[i] / SHAPES[sk.shape].cooldown, sk.color, !sk.base, iconImg(sk)));
     if (stick.active) {
       ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.arc(stick.cx, stick.cy, stick.max, 0, Math.PI * 2); ctx.stroke();

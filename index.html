@@ -5,66 +5,123 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>RPG 시제품 v0.1</title>
 <style>
-  html, body { margin: 0; height: 100%; background: #15131c; overflow: hidden; touch-action: none;
-               font-family: system-ui, -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; }
+  :root { --bg: #121019; --panel: rgba(255,255,255,0.035); --line: rgba(255,255,255,0.08); --line2: rgba(255,255,255,0.16);
+          --text: #ece8ff; --sub: #8d84ad; --gold: #ffd36b; --accent: #ff8a3d; }
+  html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; touch-action: none;
+               font-family: system-ui, -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; color: var(--text); }
   canvas { display: block; width: 100vw; height: 100vh; }
-  button { font-family: inherit; cursor: pointer; }
-  #hud { position: fixed; top: 8px; left: 10px; color: #8a7fb0; font-size: 12px; pointer-events: none; }
+  button { font-family: inherit; cursor: pointer; color: inherit; -webkit-tap-highlight-color: transparent; }
+  #hud { position: fixed; top: 8px; left: 10px; color: var(--sub); font-size: 12px; pointer-events: none; }
   #rotate { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; z-index: 50;
-            flex-direction: column; gap: 14px; background: #15131c; color: #e8e2ff; font-size: 18px; text-align: center; }
+            flex-direction: column; gap: 14px; background: var(--bg); font-size: 18px; text-align: center; }
   #rotate .icon { font-size: 48px; }
-
   #openBuild { position: fixed; top: 8px; left: 50%; transform: translateX(-50%); padding: 6px 16px; display: none;
-               background: rgba(255,255,255,0.1); color: #e8e2ff; border: 2px solid #8a7fb0; border-radius: 8px;
-               font-size: 13px; font-weight: 700; }
+               background: rgba(255,255,255,0.08); border: 1px solid var(--line2); border-radius: 999px; font-size: 13px; font-weight: 700; }
 
-  .overlay { position: fixed; inset: 0; display: none; background: rgba(15,13,22,0.95); color: #e8e2ff; z-index: 10; }
+  .overlay { position: fixed; inset: 0; display: none; z-index: 10;
+             background: radial-gradient(ellipse at 50% 0%, #241c38 0%, #121019 60%); }
 
-  /* 공방 (합체·장착) */
-  #build { flex-direction: column; padding: 8px 14px 10px; box-sizing: border-box; gap: 8px; }
-  #build header { display: flex; align-items: center; gap: 8px; }
-  .tab { padding: 7px 16px; background: transparent; color: #8a7fb0; border: 2px solid #3a3346; border-radius: 10px; font-size: 14px; font-weight: 800; }
-  .tab.on { color: #1a1020; background: #e8e2ff; border-color: #e8e2ff; }
-  #dex { margin-left: auto; font-size: 12px; color: #8a7fb0; }
-  .start { padding: 8px 20px; background: #ff8a3d; color: #1a1020; border: 0; border-radius: 10px; font-size: 15px; font-weight: 800; }
-  .page { flex: 1; min-height: 0; display: none; gap: 12px; }
+  /* ---------- 공방 ---------- */
+  #build { flex-direction: column; padding: 10px 14px 12px; box-sizing: border-box; gap: 10px; }
+  .bar { display: flex; align-items: center; gap: 12px; }
+  .seg { display: flex; padding: 3px; background: rgba(0,0,0,0.35); border: 1px solid var(--line); border-radius: 999px; }
+  .tab { padding: 6px 18px; background: none; border: 0; border-radius: 999px; font-size: 14px; font-weight: 800; color: var(--sub); }
+  .tab.on { background: var(--text); color: #18121f; }
+  .dex { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--sub); }
+  .track { width: 90px; height: 6px; border-radius: 3px; background: rgba(255,255,255,0.08); overflow: hidden; }
+  #dexFill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--gold)); }
+  .start { margin-left: auto; padding: 9px 20px; background: linear-gradient(180deg, #ffa25c, #ff7a2a); color: #1a1020;
+           border: 0; border-radius: 999px; font-size: 14px; font-weight: 900; box-shadow: 0 4px 16px rgba(255,122,42,0.3); }
+
+  .page { flex: 1; min-height: 0; display: none; gap: 10px; }
   .page.on { display: flex; }
-  .col { display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 0; }
-  .label { font-size: 12px; color: #8a7fb0; }
-  .chips { display: flex; flex-wrap: wrap; gap: 6px; align-content: flex-start; overflow-y: auto; }
-  .chip { padding: 7px 10px; background: rgba(255,255,255,0.06); color: #e8e2ff; border: 2px solid #3a3346;
-          border-radius: 10px; font-size: 13px; font-weight: 700; }
-  .chip.on { background: rgba(255,255,255,0.18); border-color: #e8e2ff; }
-  .chip.fused::after { content: ' ✦'; color: #ffd36b; }
-  .slots { display: flex; gap: 6px; }
-  .slot { flex: 1; text-align: left; padding: 6px 10px; background: rgba(255,255,255,0.06); color: #e8e2ff;
-          border: 2px solid #3a3346; border-radius: 10px; font-size: 13px; font-weight: 700; min-width: 0; }
-  .slot b { display: block; font-size: 11px; color: #8a7fb0; font-weight: 600; }
-  .slot.on { border-color: #e8e2ff; background: rgba(255,255,255,0.14); }
-  .card { padding: 8px 10px; background: rgba(255,255,255,0.05); border-radius: 10px; font-size: 13px; line-height: 1.45; overflow-y: auto; }
-  .card .name { font-size: 16px; font-weight: 800; }
-  .card .stat { color: #8a7fb0; font-size: 12px; margin-top: 2px; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 10px;
+           display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 0; box-sizing: border-box; }
+  .ptitle { font-size: 12px; font-weight: 700; color: var(--sub); letter-spacing: 0.5px; }
+  .ptitle span { color: var(--text); margin-left: 4px; }
 
-  /* 합체 탭 */
-  .forge { display: flex; align-items: center; gap: 8px; }
-  .forge .box { flex: 1; min-height: 44px; display: flex; align-items: center; justify-content: center; padding: 4px;
-                border: 2px dashed #5a5070; border-radius: 12px; font-size: 14px; font-weight: 800; text-align: center; }
-  .forge .box.filled { border-style: solid; }
-  .forge .plus { font-size: 20px; color: #8a7fb0; }
-  #fuseBtn { padding: 10px; background: linear-gradient(90deg, #ff8a3d, #ffd36b); color: #1a1020; border: 0; border-radius: 12px; font-size: 16px; font-weight: 900; }
-  #fuseBtn:disabled { opacity: 0.35; }
+  .ico { flex: none; display: block; }
+  .pills { display: flex; flex-wrap: wrap; gap: 4px; }
+  .pill { font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 999px; color: var(--c, #fff);
+          background: color-mix(in srgb, var(--c, #fff) 14%, transparent); border: 1px solid color-mix(in srgb, var(--c, #fff) 35%, transparent); }
+  .pill.gold { --c: var(--gold); }
 
-  /* 새 스킬 탄생 */
-  #reveal { flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; z-index: 20; background: rgba(10,8,16,0.9); }
-  #reveal .tag { font-size: 14px; font-weight: 800; letter-spacing: 2px; color: #ffd36b; }
-  #reveal .big { font-size: 34px; font-weight: 900; animation: pop 0.5s ease-out; }
-  #reveal .desc { max-width: 520px; font-size: 14px; line-height: 1.5; color: #cfc8e8; padding: 0 16px; }
-  @keyframes pop { 0% { transform: scale(0.3); opacity: 0; } 70% { transform: scale(1.15); opacity: 1; } 100% { transform: scale(1); } }
+  /* 재료 (합체 탭 왼쪽) */
+  .mats { flex: 1; }
+  .grid6 { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: 1fr; gap: 8px; min-height: 0; }
+  .mat { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+         background: rgba(255,255,255,0.03); border: 1px solid var(--line); border-radius: 14px; padding: 6px; min-height: 0; }
+  .mat .mname { font-size: 14px; font-weight: 800; }
+  .mat.on { border-color: var(--c); background: color-mix(in srgb, var(--c) 12%, transparent); box-shadow: 0 0 18px color-mix(in srgb, var(--c) 25%, transparent); }
+  .role { position: absolute; top: 5px; left: 6px; font-size: 10px; font-weight: 900; padding: 1px 6px; border-radius: 6px; background: var(--text); color: #18121f; }
+
+  /* 제단 (합체 탭 오른쪽) */
+  .altar { flex: 1.05; align-items: stretch; }
+  .sockets { display: flex; align-items: center; gap: 8px; }
+  .socket { flex: 1; height: 58px; display: flex; align-items: center; justify-content: center; gap: 8px;
+            background: rgba(0,0,0,0.25); border: 1.5px dashed var(--line2); border-radius: 14px; font-size: 14px; font-weight: 800; }
+  .socket.filled { border-style: solid; border-color: var(--c); }
+  .socket .ph { color: var(--sub); font-size: 12px; font-weight: 600; }
+  .op { color: var(--sub); font-size: 18px; font-weight: 300; }
+  .result { flex: 1; min-height: 0; overflow-y: auto; background: rgba(0,0,0,0.25); border-radius: 14px; padding: 10px 12px; }
+  .hint { height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; gap: 4px; font-weight: 800; }
+  .hint small { color: var(--sub); font-weight: 500; line-height: 1.5; }
+  .mystery { height: 100%; display: flex; align-items: center; gap: 14px; }
+  .orb { flex: none; width: 56px; height: 56px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+         font-size: 26px; font-weight: 900; color: #fff; background: radial-gradient(circle at 35% 30%, #fff 0%, var(--c1) 35%, var(--c2) 75%);
+         box-shadow: 0 0 24px var(--c2); animation: breathe 1.6s ease-in-out infinite; }
+  @keyframes breathe { 50% { transform: scale(1.08); box-shadow: 0 0 36px var(--c1); } }
+  .mystery small { color: var(--sub); line-height: 1.5; }
+  #fuseBtn { height: 44px; border: 0; border-radius: 14px; font-size: 16px; font-weight: 900; color: #1a1020;
+             background: linear-gradient(90deg, #ff8a3d, #ffd36b); box-shadow: 0 4px 18px rgba(255,170,70,0.3); }
+  #fuseBtn:disabled { background: rgba(255,255,255,0.08); color: var(--sub); box-shadow: none; }
+
+  /* 스킬 상세 */
+  .dhead { display: flex; align-items: center; gap: 12px; }
+  .dname { font-size: 19px; font-weight: 900; margin-bottom: 4px; }
+  .recipe { font-size: 12px; color: var(--sub); margin-top: 6px; }
+  .ddesc { margin: 6px 0 0; font-size: 13px; line-height: 1.55; color: #cfc8e8; }
+  .stats { display: flex; gap: 14px; margin-top: 6px; font-size: 12px; color: var(--sub); }
+  .stats b { color: var(--text); }
+
+  /* 장착 탭 */
+  .owned { flex: 1.2; }
+  .cards { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 6px; align-content: start; }
+  .card { position: relative; display: flex; align-items: center; gap: 8px; padding: 7px 9px; text-align: left;
+          background: rgba(255,255,255,0.03); border: 1px solid var(--line); border-radius: 12px; font-size: 13px; font-weight: 800; }
+  .card .cname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .card.on { border-color: var(--c); background: color-mix(in srgb, var(--c) 12%, transparent); }
+  .badge { position: absolute; top: -5px; right: -5px; width: 18px; height: 18px; border-radius: 50%; font-size: 11px; font-weight: 900;
+           display: flex; align-items: center; justify-content: center; background: var(--text); color: #18121f; }
+  .spark { margin-left: auto; color: var(--gold); font-size: 11px; }
+  .detail { flex: 1; }
+  .detail .info { flex: 1; min-height: 0; overflow-y: auto; }
+  .loadout { display: flex; gap: 6px; }
+  .lslot { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 7px 4px;
+           background: rgba(0,0,0,0.25); border: 1px solid var(--line); border-radius: 12px; }
+  .lslot .num { font-size: 10px; font-weight: 800; color: var(--sub); }
+  .lslot .lname { font-size: 11px; font-weight: 800; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lslot.on { border-color: var(--text); background: rgba(255,255,255,0.1); }
+  .lslot:active, .card:active, .mat:active { transform: scale(0.97); }
+
+  /* ---------- 새 스킬 탄생 ---------- */
+  #reveal { align-items: center; justify-content: center; z-index: 20; background: rgba(8,6,14,0.88); }
+  .rcard { width: min(440px, 92vw); max-height: 96vh; overflow-y: auto; box-sizing: border-box; padding: 14px 16px;
+           display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center;
+           background: linear-gradient(180deg, #221a33, #16121f); border: 1px solid var(--line2); border-radius: 20px; }
+  .rcard .tag { font-size: 12px; font-weight: 900; letter-spacing: 2px; color: var(--gold); }
+  #revealIcon { animation: pop 0.55s ease-out; filter: drop-shadow(0 0 14px var(--c)); }
+  #revealName { font-size: 26px; font-weight: 900; animation: pop 0.55s ease-out; }
+  #revealDesc { font-size: 13px; line-height: 1.5; color: #cfc8e8; }
+  .rcard .loadout { width: 100%; margin-top: 4px; }
+  .rcard .ptitle { margin-top: 2px; }
+  @keyframes pop { 0% { transform: scale(0.3); opacity: 0; } 70% { transform: scale(1.12); opacity: 1; } 100% { transform: scale(1); } }
 
   #over { flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; }
   #over h2 { margin: 0; font-size: 30px; }
   #over .btns { display: flex; gap: 10px; }
-  .ghost { padding: 9px 22px; background: transparent; color: #e8e2ff; border: 2px solid #8a7fb0; border-radius: 10px; font-size: 15px; font-weight: 700; }
+  .ghost { padding: 8px 20px; background: transparent; border: 1px solid var(--line2); border-radius: 999px; font-size: 14px; font-weight: 700; }
+  #over .start { margin: 0; }
 </style>
 </head>
 <body>
@@ -73,45 +130,55 @@
 <button id="openBuild">⚙ 공방</button>
 
 <div id="build" class="overlay">
-  <header>
-    <button class="tab" data-tab="equip">장착</button>
-    <button class="tab" data-tab="forge">합체</button>
-    <span id="dex"></span>
+  <div class="bar">
+    <div class="seg">
+      <button class="tab" data-tab="equip">장착</button>
+      <button class="tab" data-tab="forge">합체</button>
+    </div>
+    <div class="dex"><span id="dexText"></span><div class="track"><div id="dexFill"></div></div></div>
     <button class="start" id="startBtn">전투 시작 ▶</button>
-  </header>
-
-  <!-- 장착: 스킬 칸 3개에 내 스킬 끼우기 -->
-  <div class="page" id="page-equip">
-    <div class="col" style="flex:1.3">
-      <div class="label">스킬 칸 (눌러서 고른 뒤, 아래 스킬을 누르면 장착)</div>
-      <div class="slots" id="slots"></div>
-      <div class="label">내 스킬 (✦ = 합체로 만든 스킬)</div>
-      <div class="chips" id="owned"></div>
-    </div>
-    <div class="col" style="flex:1"><div class="card" id="equipDesc" style="flex:1"></div></div>
   </div>
 
-  <!-- 합체: 기본 스킬 두 개를 합쳐 새 스킬 만들기 -->
-  <div class="page" id="page-forge">
-    <div class="col" style="flex:1">
-      <div class="label">기본 스킬을 순서대로 2개 고르기 (앞 스킬의 모양 + 뒤 스킬의 성질)</div>
-      <div class="chips" id="bases"></div>
+  <section class="page" id="page-forge">
+    <div class="panel mats">
+      <div class="ptitle">재료 스킬 — 순서대로 2개</div>
+      <div class="grid6" id="bases"></div>
     </div>
-    <div class="col" style="flex:1.2">
-      <div class="forge">
-        <div class="box" id="boxA">앞</div><span class="plus">+</span><div class="box" id="boxB">뒤</div>
+    <div class="panel altar">
+      <div class="sockets">
+        <button class="socket" id="boxA"></button>
+        <div class="op">+</div>
+        <button class="socket" id="boxB"></button>
       </div>
-      <div class="card" id="forgeDesc" style="flex:1"></div>
-      <button id="fuseBtn">합체!</button>
+      <div class="result" id="result"></div>
+      <button id="fuseBtn">합체</button>
     </div>
-  </div>
+  </section>
+
+  <section class="page" id="page-equip">
+    <div class="panel owned">
+      <div class="ptitle">내 스킬<span id="ownedCount"></span></div>
+      <div class="cards" id="owned"></div>
+    </div>
+    <div class="panel detail">
+      <div class="info" id="equipDesc"></div>
+      <div class="ptitle">넣을 칸을 눌러 줘</div>
+      <div class="loadout" id="slots"></div>
+    </div>
+  </section>
 </div>
 
 <div id="reveal" class="overlay">
-  <div class="tag" id="revealTag">새 스킬 탄생!</div>
-  <div class="big" id="revealName"></div>
-  <div class="desc" id="revealDesc"></div>
-  <button class="start" id="revealOk">좋아!</button>
+  <div class="rcard">
+    <div class="tag" id="revealTag"></div>
+    <div id="revealIcon"></div>
+    <div id="revealName"></div>
+    <div class="recipe" id="revealRecipe"></div>
+    <div id="revealDesc"></div>
+    <div class="ptitle">어느 칸에 넣을까?</div>
+    <div class="loadout" id="revealSlots"></div>
+    <button class="ghost" id="revealOk">나중에</button>
+  </div>
 </div>
 
 <div id="over" class="overlay">
@@ -124,6 +191,6 @@
 </div>
 
 <div id="rotate"><div class="icon">⟳</div><div>폰을 가로로 돌려 주세요</div></div>
-<script src="game.js?v=6.0"></script>
+<script src="game.js?v=6.1"></script>
 </body>
 </html>
