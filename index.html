@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>RPG 시제품 v0.1</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #15131c; overflow: hidden; touch-action: none; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+  #hud { position: fixed; top: 8px; left: 10px; color: #cfc8e8; font: 13px/1.4 sans-serif; pointer-events: none; }
+  #rotate { position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
+            flex-direction: column; gap: 14px; background: #15131c; color: #e8e2ff; font: 18px/1.5 sans-serif; text-align: center; }
+  #rotate .icon { font-size: 48px; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud">v0.1 · 1단계: 이동 (PC: WASD/방향키 · 모바일: 왼쪽 화면 드래그)</div>
+<div id="rotate"><div class="icon">⟳</div><div>폰을 가로로 돌려 주세요</div></div>
+<script src="game.js"></script>
+</body>
+</html>
