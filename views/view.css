@@ -1,0 +1,18 @@
+html, body { margin: 0; height: 100%; overflow: hidden; background: #07080e; touch-action: none; user-select: none;
+             font-family: system-ui, -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; color: #efe6d0; }
+canvas { display: block; width: 100vw; height: 100vh; }
+#touch { position: fixed; inset: 0; z-index: 1; }
+nav { position: fixed; top: 8px; left: 50%; transform: translateX(-50%); z-index: 5; display: flex; gap: 4px;
+      background: rgba(0,0,0,0.45); border: 1px solid rgba(212,175,106,0.35); border-radius: 999px; padding: 3px; }
+nav a { padding: 5px 12px; border-radius: 999px; color: #9c937d; text-decoration: none; font-size: 13px; font-weight: 700; white-space: nowrap; }
+nav a.on { background: #d4af6a; color: #1d1408; }
+#info { position: fixed; left: 12px; bottom: 10px; z-index: 5; font-size: 12px; color: rgba(239,230,208,0.55); pointer-events: none; }
+#skill { position: fixed; right: 26px; bottom: 26px; z-index: 5; width: 84px; height: 84px; border-radius: 50%;
+         border: 2px solid #d4af6a; background: radial-gradient(circle at 50% 35%, #4a2a1a, #1a0f0c); color: #ffd9a0;
+         font-size: 15px; font-weight: 800; box-shadow: 0 0 18px rgba(255,140,60,0.35); }
+#skill:active { transform: scale(0.94); }
+.stick-base, .stick-knob { position: fixed; z-index: 4; border-radius: 50%; transform: translate(-50%, -50%); pointer-events: none; display: none; }
+.stick-base { width: 120px; height: 120px; border: 2px solid rgba(212,175,106,0.45); }
+.stick-knob { width: 48px; height: 48px; background: rgba(212,175,106,0.5); }
+#rotate { position: fixed; inset: 0; z-index: 50; display: none; align-items: center; justify-content: center; flex-direction: column;
+          gap: 12px; background: #07080e; font-size: 18px; }

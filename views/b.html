@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>시점 시험판 ② 쿼터뷰</title>
+<link rel="stylesheet" href="view.css?v=1">
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="touch"></div>
+<nav><a href="a.html">① 3/4 시점</a><a class="on" href="b.html">② 쿼터뷰</a><a href="c.html">③ 3D</a></nav>
+<button id="skill">불덩이</button>
+<div id="info">왼쪽 끌기·WASD 이동 · 버튼·Space 불덩이</div>
+<div id="rotate"><div style="font-size:44px">⟳</div><div>폰을 가로로 돌려 주세요</div></div>
+<script type="module">
+import { ROOM, createWorld, createInput, landscapeHelpers } from './common.js?v=1';
+import { shadow, drawWizard, drawSlime, glowBall, sparkDot, boomRing, rng } from './draw2d.js?v=1';
+
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const world = createWorld();
+// 화면 방향 → 바닥 방향: 마름모 바닥이라 화면 '위'는 바닥의 대각선
+const input = createInput(() => world.cast(), (sx, sy) => ({ x: sy + sx / 2 * 1.15, z: sy - sx / 2 * 1.15 }));
+landscapeHelpers();
+
+const IX = 0.72, IY = 0.41;   // 마름모 타일 가로·세로 비율
+const WALL = 2.6;
+let U = 40, camX = 0, camY = 0;
+function raw(x, z, h = 0) { return [(x - z) * U * IX, (x + z) * U * IY - h * U * 0.92]; }
+function proj(x, z, h = 0) { const [a, b] = raw(x, z, h); return [a + camX, b + camY]; }
+
+function resize() {
+  const dpr = devicePixelRatio || 1;
+  cv.width = innerWidth * dpr; cv.height = innerHeight * dpr;
+  U = innerHeight / 8.2;   // 쿼터뷰는 보통 캐릭터를 따라다니는 카메라
+}
+addEventListener('resize', resize);
+
+const R = rng(5), shade = [];
+for (let z = 0; z < ROOM.d; z++) { shade.push([]); for (let x = 0; x < ROOM.w; x++) shade[z].push([17 + R() * 7, R() < 0.1]); }
+const bricks = []; for (let i = 0; i < 400; i++) bricks.push(20 + R() * 8);
+
+function quad(pts, fill) { ctx.fillStyle = fill; ctx.beginPath(); ctx.moveTo(...pts[0]); for (const p of pts.slice(1)) ctx.lineTo(...p); ctx.closePath(); ctx.fill(); }
+
+function drawRoom() {
+  // 바닥 마름모 타일
+  for (let z = 0; z < ROOM.d; z++) for (let x = 0; x < ROOM.w; x++) {
+    const [l, crack] = shade[z][x];
+    const pts = [proj(x, z), proj(x + 1, z), proj(x + 1, z + 1), proj(x, z + 1)];
+    quad(pts, `hsl(32, 10%, ${l}%)`);
+    ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 1.5; ctx.stroke();
+    if (crack) { ctx.strokeStyle = 'rgba(0,0,0,0.4)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(...proj(x + 0.2, z + 0.3)); ctx.lineTo(...proj(x + 0.7, z + 0.6)); ctx.stroke(); }
+  }
+  // 뒷벽 두 면 (z=0 면, x=0 면)
+  let bi = 0;
+  const wallFace = (a, b, light) => {
+    const [x1, z1] = a, [x2, z2] = b;
+    quad([proj(x1, z1), proj(x2, z2), proj(x2, z2, WALL), proj(x1, z1, WALL)], light ? '#3a3129' : '#2a231d');
+    const rows = 6;
+    for (let r = 0; r < rows; r++) {
+      const off = r % 2 ? 0.5 : 0, n = Math.hypot(x2 - x1, z2 - z1);
+      for (let s = -off; s < n; s += 1) {
+        const t1 = Math.max(0, s) / n, t2 = Math.min(n, s + 1) / n, h1 = r / rows * WALL, h2 = (r + 1) / rows * WALL;
+        const L = bricks[bi++ % bricks.length] - (light ? 0 : 5);
+        quad([proj(x1 + (x2 - x1) * t1, z1 + (z2 - z1) * t1, h1 + 0.03), proj(x1 + (x2 - x1) * t2, z1 + (z2 - z1) * t2, h1 + 0.03),
+              proj(x1 + (x2 - x1) * t2, z1 + (z2 - z1) * t2, h2 - 0.03), proj(x1 + (x2 - x1) * t1, z1 + (z2 - z1) * t1, h2 - 0.03)], `hsl(28, 12%, ${L}%)`);
+      }
+    }
+  };
+  wallFace([0, ROOM.d], [0, 0], false);
+  wallFace([0, 0], [ROOM.w, 0], true);
+  // 벽 위 갓돌
+  ctx.strokeStyle = '#5a4d40'; ctx.lineWidth = U * 0.12;
+  ctx.beginPath(); ctx.moveTo(...proj(0, ROOM.d, WALL)); ctx.lineTo(...proj(0, 0, WALL)); ctx.lineTo(...proj(ROOM.w, 0, WALL)); ctx.stroke();
+}
+
+const torches = [[5, 0], [14, 0], [0, 6]];
+
+function draw() {
+  const t = world.t, p = world.player;
+  // 카메라: 캐릭터를 부드럽게 따라감
+  const [px, py] = raw(p.x, p.z, 0.8);
+  camX += (innerWidth / 2 - px - camX) * 0.12; camY += (innerHeight / 2 - py - camY) * 0.12;
+  const s = world.shake * U * 0.6;
+  ctx.setTransform(devicePixelRatio || 1, 0, 0, devicePixelRatio || 1, 0, 0);
+  ctx.fillStyle = '#07080e'; ctx.fillRect(0, 0, innerWidth, innerHeight);
+  ctx.save(); ctx.translate((Math.random() - 0.5) * s, (Math.random() - 0.5) * s);
+  drawRoom();
+
+  for (const [tx, tz] of torches) {
+    const [sx, sy] = proj(tx + (tz === 0 ? 0 : 0.05), tz + (tz === 0 ? 0.05 : 0), 1.7), fl = 1 + Math.sin(t * 13 + tx) * 0.08 + Math.random() * 0.05;
+    ctx.globalCompositeOperation = 'lighter';
+    const g = ctx.createRadialGradient(sx, sy, 0, sx, sy, U * 3.5 * fl);
+    g.addColorStop(0, 'rgba(255,150,60,0.3)'); g.addColorStop(1, 'rgba(255,120,40,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(sx, sy, U * 3.5 * fl, 0, Math.PI * 2); ctx.fill();
+    glowBall(ctx, sx, sy - U * 0.15, U * 0.08 * fl);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = '#3a2a1a'; ctx.fillRect(sx - U * 0.05, sy, U * 0.1, U * 0.35);
+  }
+
+  ctx.globalCompositeOperation = 'lighter';
+  for (const b of world.booms) { const [sx, sy] = proj(b.x, b.z); boomRing(ctx, sx, sy, b.r * U * IX * 1.41, b.r * U * IY * 1.41, b.t / b.max); }
+  ctx.globalCompositeOperation = 'source-over';
+
+  { const [sx, sy] = proj(p.x, p.z); shadow(ctx, sx, sy, U * 0.42, U * 0.24); }
+  for (const e of world.enemies) { const [sx, sy] = proj(e.x, e.z); shadow(ctx, sx, sy, U * 0.45, U * 0.26, 0.35); }
+  for (const b of world.balls) { const [sx, sy] = proj(b.x, b.z); shadow(ctx, sx, sy, U * 0.25, U * 0.14, 0.3); }
+
+  // 화면에서 오른쪽을 보는지: 바닥 방향을 화면 방향으로 바꿔서 판단
+  const faceRight = Math.cos(p.face) - Math.sin(p.face) >= 0;
+  const list = [{ k: p.x + p.z, f: () => { const [sx, sy] = proj(p.x, p.z); drawWizard(ctx, sx, sy, U, p, faceRight, p.hurt); } }];
+  for (const e of world.enemies) list.push({ k: e.x + e.z, f: () => { const [sx, sy] = proj(e.x, e.z); drawSlime(ctx, sx, sy, U, e); } });
+  list.sort((a, b) => a.k - b.k).forEach(o => o.f());
+
+  ctx.globalCompositeOperation = 'lighter';
+  for (const b of world.balls) { const [sx, sy] = proj(b.x, b.z, b.h); glowBall(ctx, sx, sy, U * 0.18); }
+  for (const sp of world.sparks) { const [sx, sy] = proj(sp.x, sp.z, sp.h); sparkDot(ctx, sx, sy, sp.size * U, sp.color, Math.max(0, sp.life / sp.max)); }
+  for (const b of world.booms) { const k = b.t / b.max, [sx, sy] = proj(b.x, b.z, 0.7); if (k < 0.4) glowBall(ctx, sx, sy, U * 0.5 * (1 - k)); }
+  ctx.globalCompositeOperation = 'source-over';
+
+  // 앞쪽 두 면은 낮은 난간만
+  ctx.strokeStyle = '#4a4036'; ctx.lineWidth = U * 0.14;
+  ctx.beginPath(); ctx.moveTo(...proj(ROOM.w, 0)); ctx.lineTo(...proj(ROOM.w, ROOM.d)); ctx.lineTo(...proj(0, ROOM.d)); ctx.stroke();
+  ctx.restore();
+
+  const v = ctx.createRadialGradient(innerWidth / 2, innerHeight / 2, innerHeight * 0.3, innerWidth / 2, innerHeight / 2, innerWidth * 0.7);
+  v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.6)');
+  ctx.fillStyle = v; ctx.fillRect(0, 0, innerWidth, innerHeight);
+}
+
+resize();
+let last = performance.now();
+function frame(now) {
+  const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now;
+  world.update(dt, input.dir()); draw();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+window.__world = world;
+</script>
+</body>
+</html>

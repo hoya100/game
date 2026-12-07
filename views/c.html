@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>시점 시험판 ③ 3D</title>
+<link rel="stylesheet" href="view.css?v=1">
+</head>
+<body>
+<div id="touch"></div>
+<nav><a href="a.html">① 3/4 시점</a><a href="b.html">② 쿼터뷰</a><a class="on" href="c.html">③ 3D</a></nav>
+<button id="skill">불덩이</button>
+<div id="info">왼쪽 끌기·WASD 이동 · 버튼·Space 불덩이 · 3D: three.js (MIT)</div>
+<div id="rotate"><div style="font-size:44px">⟳</div><div>폰을 가로로 돌려 주세요</div></div>
+<script type="module">
+import * as THREE from './lib/three.module.js';
+import { ROOM, createWorld, createInput, landscapeHelpers } from './common.js?v=1';
+import { rng } from './draw2d.js?v=1';
+
+const world = createWorld();
+const input = createInput(() => world.cast());
+landscapeHelpers();
+
+// ---------- 렌더러·장면 ----------
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+document.body.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#07080e');
+scene.fog = new THREE.Fog('#07080e', 22, 42);
+const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 100);
+const center = new THREE.Vector3(ROOM.w / 2, 0, ROOM.d / 2);
+
+scene.add(new THREE.HemisphereLight('#7f8fbf', '#1a120c', 0.55));
+const moon = new THREE.DirectionalLight('#c8d4ff', 1.1);
+moon.position.set(ROOM.w / 2 - 6, 16, ROOM.d / 2 + 8);
+moon.target.position.copy(center);
+moon.castShadow = true;
+moon.shadow.mapSize.set(1024, 1024);
+Object.assign(moon.shadow.camera, { left: -14, right: 14, top: 10, bottom: -10, near: 1, far: 40 });
+moon.shadow.bias = -0.0015;
+scene.add(moon, moon.target);
+
+// ---------- 돌 텍스처 (코드로 그림) ----------
+function stoneTexture(cols, rows, seed, hueBase, brick) {
+  const c = document.createElement('canvas'); c.width = cols * 64; c.height = rows * 64;
+  const g = c.getContext('2d'), R = rng(seed);
+  g.fillStyle = '#0e0c0a'; g.fillRect(0, 0, c.width, c.height);
+  for (let y = 0; y < rows; y++) {
+    const off = brick && y % 2 ? 32 : 0;
+    for (let x = -1; x < cols + 1; x++) {
+      const l = 22 + R() * 10;
+      g.fillStyle = `hsl(${hueBase + R() * 10}, 10%, ${l}%)`;
+      const w = brick ? 64 : 64;
+      g.fillRect(x * w + off + 3, y * 64 + 3, w - 6, 64 - 6);
+      for (let k = 0; k < 30; k++) { g.fillStyle = R() < 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.12)'; g.fillRect(x * w + off + 3 + R() * 56, y * 64 + 3 + R() * 56, 3, 3); }
+      if (R() < 0.12) { g.strokeStyle = 'rgba(0,0,0,0.5)'; g.lineWidth = 2; g.beginPath(); g.moveTo(x * w + off + 10 + R() * 40, y * 64 + 6); g.lineTo(x * w + off + 10 + R() * 40, y * 64 + 58); g.stroke(); }
+    }
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  return t;
+}
+
+// 바닥
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(ROOM.w, ROOM.d),
+  new THREE.MeshStandardMaterial({ map: stoneTexture(ROOM.w, ROOM.d, 3, 30, false), roughness: 0.92 }));
+floor.rotation.x = -Math.PI / 2; floor.position.set(ROOM.w / 2, 0, ROOM.d / 2); floor.receiveShadow = true;
+scene.add(floor);
+
+// 벽 (뒤·옆은 높게, 앞은 낮게 — 카메라를 가리지 않게)
+const wallMat = (w, h) => new THREE.MeshStandardMaterial({ map: stoneTexture(Math.ceil(w * 1.5), Math.ceil(h * 1.5), 9, 25, true), roughness: 0.95 });
+function wall(w, h, d, x, y, z) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wallMat(Math.max(w, d), h));
+  m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; scene.add(m); return m;
+}
+wall(ROOM.w + 1, 3, 0.5, ROOM.w / 2, 1.5, -0.25);
+wall(0.5, 2, ROOM.d, -0.25, 1, ROOM.d / 2);
+wall(0.5, 2, ROOM.d, ROOM.w + 0.25, 1, ROOM.d / 2);
+wall(ROOM.w + 1, 0.4, 0.5, ROOM.w / 2, 0.2, ROOM.d + 0.25);
+
+// 횃불 (진짜 빛을 냄)
+const torches = [];
+for (const tx of [4, ROOM.w - 4]) {
+  const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.05, 0.6), new THREE.MeshStandardMaterial({ color: '#3a2a1a' }));
+  stick.position.set(tx, 1.7, 0.1); stick.rotation.x = 0.4; scene.add(stick);
+  const flame = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 8), new THREE.MeshBasicMaterial({ color: '#ffcf7a' }));
+  flame.position.set(tx, 2.05, 0.22); scene.add(flame);
+  const light = new THREE.PointLight('#ff9a40', 9, 9, 1.6); light.position.set(tx, 2.1, 0.5); scene.add(light);
+  torches.push({ light, flame, seed: tx });
+}
+
+// ---------- 캐릭터: 마법사 ----------
+const std = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.7, ...extra });
+const wizard = new THREE.Group();
+const robe = new THREE.Mesh(new THREE.ConeGeometry(0.45, 1.15, 16, 1, true), std('#2f4c99', { side: THREE.DoubleSide }));
+robe.position.y = 0.58;
+const hem = new THREE.Mesh(new THREE.TorusGeometry(0.43, 0.035, 6, 24), std('#d4af6a', { metalness: 0.6, roughness: 0.4 }));
+hem.rotation.x = Math.PI / 2; hem.position.y = 0.04;
+const head = new THREE.Mesh(new THREE.SphereGeometry(0.21, 16, 12), std('#f1d2b4'));
+head.position.y = 1.3;
+const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.04, 20), std('#1b2850'));
+brim.position.y = 1.44;
+const hat = new THREE.Mesh(new THREE.ConeGeometry(0.25, 0.62, 16), std('#1b2850'));
+hat.position.set(-0.04, 1.75, 0); hat.rotation.z = 0.25;
+const band = new THREE.Mesh(new THREE.TorusGeometry(0.235, 0.025, 6, 20), std('#d4af6a', { metalness: 0.6 }));
+band.rotation.x = Math.PI / 2; band.position.y = 1.49;
+const staff = new THREE.Group();
+const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 1.7), std('#8a6438'));
+pole.position.y = 0.85;
+const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.1), new THREE.MeshStandardMaterial({ color: '#ffb35c', emissive: '#ff8a2a', emissiveIntensity: 2.5 }));
+gem.position.y = 1.78;
+const gemLight = new THREE.PointLight('#ffa040', 2.5, 4, 2); gemLight.position.y = 1.78;
+staff.add(pole, gem, gemLight); staff.position.set(0, 0, 0.45);
+for (const m of [robe, head, brim, hat, pole]) m.castShadow = true;
+wizard.add(robe, hem, head, brim, hat, band, staff);
+wizard.scale.setScalar(1.3);
+scene.add(wizard);
+
+// ---------- 적: 슬라임 ----------
+const slimeGeo = new THREE.SphereGeometry(0.48, 20, 14, 0, Math.PI * 2, 0, Math.PI / 2);
+const eyeGeo = new THREE.SphereGeometry(0.05, 8, 6), eyeMat = new THREE.MeshBasicMaterial({ color: '#2a0a10' });
+const slimes = new Map();
+function slimeFor(e) {
+  let s = slimes.get(e.id);
+  if (!s) {
+    const mat = new THREE.MeshPhysicalMaterial({ color: '#d83a45', roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.2, emissive: '#ffffff', emissiveIntensity: 0 });
+    const body = new THREE.Mesh(slimeGeo, mat); body.castShadow = true;
+    const g = new THREE.Group(); g.add(body);
+    for (const sx of [-0.15, 0.15]) { const eye = new THREE.Mesh(eyeGeo, eyeMat); eye.position.set(sx, 0.28, 0.36); g.add(eye); }
+    scene.add(g); s = { g, mat }; slimes.set(e.id, s);
+  }
+  return s;
+}
+
+// ---------- 불덩이·폭발·불꽃 ----------
+const ballGeo = new THREE.SphereGeometry(0.2, 16, 12), ballMat = new THREE.MeshBasicMaterial({ color: '#fff1c4' });
+const haloMat = new THREE.SpriteMaterial({ map: glowTex(), color: '#ff8a3a', blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
+function glowTex() {
+  const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
+  const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.3, 'rgba(255,255,255,0.6)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c);
+}
+// 빛은 몇 개만 만들어 두고 돌려씀 (폰 성능)
+const lightPool = [0, 1, 2, 3].map(() => { const l = new THREE.PointLight('#ff8a3a', 0, 7, 1.8); scene.add(l); return l; });
+const ballMeshes = [];
+function ensureBalls(n) {
+  while (ballMeshes.length < n) {
+    const core = new THREE.Mesh(ballGeo, ballMat), halo = new THREE.Sprite(haloMat);
+    halo.scale.set(1.6, 1.6, 1); scene.add(core, halo); ballMeshes.push({ core, halo });
+  }
+}
+const boomMeshes = [];
+function ensureBooms(n) {
+  while (boomMeshes.length < n) {
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 48), new THREE.MeshBasicMaterial({ color: '#ffb35c', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03;
+    const flash = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloMat.map, color: '#ffc070', blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+    scene.add(ring, flash); boomMeshes.push({ ring, flash });
+  }
+}
+const MAXS = 800;
+const sparkGeo = new THREE.BufferGeometry();
+const sPos = new Float32Array(MAXS * 3), sCol = new Float32Array(MAXS * 3);
+sparkGeo.setAttribute('position', new THREE.BufferAttribute(sPos, 3));
+sparkGeo.setAttribute('color', new THREE.BufferAttribute(sCol, 3));
+const sparkPts = new THREE.Points(sparkGeo, new THREE.PointsMaterial({ size: 0.22, map: haloMat.map, vertexColors: true, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+sparkPts.frustumCulled = false; scene.add(sparkPts);
+const tmpC = new THREE.Color();
+
+// ---------- 화면 크기 ----------
+function resize() {
+  renderer.setSize(innerWidth, innerHeight);
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  // 방 네 모서리가 모두 화면 안에 들어올 때까지 카메라를 뒤로 뺌
+  const tilt = THREE.MathUtils.degToRad(50);   // 기울기: 90°면 완전 위에서
+  const corners = [[-0.3, -0.3], [ROOM.w + 0.3, -0.3], [-0.3, ROOM.d + 0.5], [ROOM.w + 0.3, ROOM.d + 0.5]].map(([x, z]) => new THREE.Vector3(x, 0, z));
+  const top = new THREE.Vector3(ROOM.w / 2, 2.2, 0);
+  for (let dist = 8; dist < 60; dist += 0.25) {
+    camera.position.set(center.x, Math.sin(tilt) * dist, center.z + Math.cos(tilt) * dist);
+    camera.lookAt(center.x, 0, center.z + 0.3); camera.updateMatrixWorld();
+    const ok = corners.every(c => { const v = c.clone().project(camera); return Math.abs(v.x) < 0.97 && v.y > -0.97 && v.y < 0.9; })
+      && top.clone().project(camera).y < 1.0;
+    if (ok) break;
+  }
+}
+addEventListener('resize', resize); resize();
+
+// ---------- 매 프레임 ----------
+let last = performance.now();
+function frame(now) {
+  const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now;
+  world.update(dt, input.dir());
+  const t = world.t, p = world.player;
+
+  // 마법사
+  const hop = Math.abs(Math.sin(p.walk)) * 0.08;
+  wizard.position.set(p.x, hop, p.z);
+  wizard.rotation.y = -p.face + Math.PI / 2;
+  wizard.rotation.z = Math.sin(p.walk) * 0.04;
+  staff.position.y = p.cast > 0 ? 0.15 : 0;
+  gemLight.intensity = 2.5 + (p.cast > 0 ? 6 : 0);
+  wizard.visible = !(p.hurt > 0 && Math.floor(p.hurt * 14) % 2 === 0);
+
+  // 슬라임
+  const alive = new Set();
+  for (const e of world.enemies) {
+    const s = slimeFor(e); alive.add(e.id);
+    const sq = Math.sin(e.hop) * 0.12, sp = e.spawn > 0 ? Math.max(0.01, 1 - e.spawn / 0.5) : 1;
+    s.g.position.set(e.x, 0, e.z);
+    s.g.scale.set((1 + sq) * sp * 1.15, (1 - sq) * 1.4 * sp, (1 + sq) * sp * 1.15);
+    s.g.rotation.y = Math.atan2(p.x - e.x, p.z - e.z);
+    s.mat.emissiveIntensity = e.flash > 0 ? 1.5 : 0;
+  }
+  for (const [id, s] of slimes) if (!alive.has(id)) { scene.remove(s.g); s.mat.dispose(); slimes.delete(id); }
+
+  // 빛 나눠 주기: 불덩이 → 폭발 순
+  let li = 0;
+  for (const l of lightPool) l.intensity = 0;
+  ensureBalls(world.balls.length);
+  ballMeshes.forEach((m, i) => {
+    const b = world.balls[i]; m.core.visible = m.halo.visible = !!b;
+    if (!b) return;
+    m.core.position.set(b.x, b.h, b.z); m.halo.position.copy(m.core.position);
+    if (li < lightPool.length) { const l = lightPool[li++]; l.position.set(b.x, b.h, b.z); l.intensity = 14; l.color.set('#ff9a40'); }
+  });
+  ensureBooms(world.booms.length);
+  boomMeshes.forEach((m, i) => {
+    const b = world.booms[i]; m.ring.visible = m.flash.visible = !!b;
+    if (!b) return;
+    const k = b.t / b.max, r = b.r * (0.4 + k * 0.8);
+    m.ring.position.set(b.x, 0.03, b.z); m.ring.scale.set(r, r, 1); m.ring.material.opacity = 1 - k;
+    m.flash.position.set(b.x, 0.7, b.z); const fs = 4 * (1 - k) + 0.1; m.flash.scale.set(fs, fs, 1); m.flash.material.opacity = Math.max(0, 1 - k * 2);
+    if (li < lightPool.length) { const l = lightPool[li++]; l.position.set(b.x, 0.8, b.z); l.intensity = 60 * (1 - k); l.color.set('#ffa050'); }
+  });
+
+  // 불꽃 입자
+  const n = Math.min(MAXS, world.sparks.length);
+  for (let i = 0; i < n; i++) {
+    const s = world.sparks[i], a = Math.max(0, s.life / s.max);
+    sPos[i * 3] = s.x; sPos[i * 3 + 1] = s.h; sPos[i * 3 + 2] = s.z;
+    tmpC.set(s.color).multiplyScalar(a); sCol[i * 3] = tmpC.r; sCol[i * 3 + 1] = tmpC.g; sCol[i * 3 + 2] = tmpC.b;
+  }
+  sparkGeo.setDrawRange(0, n);
+  sparkGeo.attributes.position.needsUpdate = true; sparkGeo.attributes.color.needsUpdate = true;
+
+  // 횃불 일렁임
+  for (const tc of torches) { const f = 1 + Math.sin(t * 13 + tc.seed) * 0.1 + Math.random() * 0.08; tc.light.intensity = 9 * f; tc.flame.scale.setScalar(f); }
+
+  // 화면 흔들림
+  const sh = world.shake * 0.5;
+  camera.position.x += (Math.random() - 0.5) * sh; camera.position.z += (Math.random() - 0.5) * sh;
+  renderer.render(scene, camera);
+  resizeShakeReset();
+  requestAnimationFrame(frame);
+}
+let baseCam = camera.position.clone();
+function resizeShakeReset() { camera.position.copy(baseCam); }
+addEventListener('resize', () => { baseCam = camera.position.clone(); });
+requestAnimationFrame(frame);
+window.__world = world;
+</script>
+</body>
+</html>

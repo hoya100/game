@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>시점 시험판 ① 3/4 시점</title>
+<link rel="stylesheet" href="view.css?v=1">
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="touch"></div>
+<nav><a class="on" href="a.html">① 3/4 시점</a><a href="b.html">② 쿼터뷰</a><a href="c.html">③ 3D</a></nav>
+<button id="skill">불덩이</button>
+<div id="info">왼쪽 끌기·WASD 이동 · 버튼·Space 불덩이</div>
+<div id="rotate"><div style="font-size:44px">⟳</div><div>폰을 가로로 돌려 주세요</div></div>
+<script type="module">
+import { ROOM, createWorld, createInput, landscapeHelpers } from './common.js?v=1';
+import { shadow, drawWizard, drawSlime, glowBall, sparkDot, boomRing, rng } from './draw2d.js?v=1';
+
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const world = createWorld();
+const input = createInput(() => world.cast());
+landscapeHelpers();
+
+const K = 0.6;        // 바닥을 얼마나 눕혀 보이게 할지 (1이면 완전 위에서, 작을수록 비스듬히)
+const WALL = 2.4;     // 뒷벽 높이
+let U = 40, ox = 0, oy = 0, floorImg = null;
+
+function proj(x, z, h = 0) { return [ox + x * U, oy + z * K * U - h * U * 0.92]; }
+
+function resize() {
+  const dpr = devicePixelRatio || 1;
+  cv.width = innerWidth * dpr; cv.height = innerHeight * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  U = Math.min(innerWidth / (ROOM.w + 1), innerHeight / (ROOM.d * K + WALL + 1.1));
+  ox = (innerWidth - ROOM.w * U) / 2;
+  oy = (innerHeight - (ROOM.d * K + WALL) * U) / 2 + WALL * U + U * 0.25;
+  floorImg = buildFloor(dpr);
+}
+addEventListener('resize', resize);
+
+// 바닥·벽은 한 번만 그려 두기
+function buildFloor(dpr) {
+  const c = document.createElement('canvas'); c.width = innerWidth * dpr; c.height = innerHeight * dpr;
+  const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const R = rng(3);
+  // 돌바닥
+  for (let z = 0; z < ROOM.d; z++) for (let x = 0; x < ROOM.w; x++) {
+    const [sx, sy] = proj(x, z), l = 17 + R() * 7, tw = U, th = U * K;
+    g.fillStyle = `hsl(${30 + R() * 10}, 10%, ${l}%)`; g.fillRect(sx + 1, sy + 1, tw - 2, th - 2);
+    g.fillStyle = 'rgba(255,255,255,0.06)'; g.fillRect(sx + 1, sy + 1, tw - 2, 2);
+    g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(sx + 1, sy + th - 3, tw - 2, 2);
+    if (R() < 0.1) { g.strokeStyle = 'rgba(0,0,0,0.4)'; g.lineWidth = 1; g.beginPath(); g.moveTo(sx + tw * R(), sy + 2); g.lineTo(sx + tw * R(), sy + th - 2); g.stroke(); }
+  }
+  // 뒷벽 (앞면이 보임)
+  const [wx, wy] = proj(0, 0, 0), wallTop = wy - WALL * U;
+  g.fillStyle = '#2b2520'; g.fillRect(wx - U * 0.5, wallTop, ROOM.w * U + U, WALL * U);
+  const bh = U * 0.4;
+  for (let r = 0, y = wallTop; y < wy - 1; r++, y += bh) {
+    let x = wx - U * 0.5 - (r % 2) * U * 0.5;
+    while (x < wx + ROOM.w * U + U * 0.5) {
+      const bw = U * (0.8 + R() * 0.5);
+      g.fillStyle = `hsl(28, 12%, ${20 + R() * 8}%)`;
+      g.fillRect(Math.max(x + 1, wx - U * 0.5), y + 1, bw - 2, bh - 2);
+      x += bw;
+    }
+  }
+  const sh = g.createLinearGradient(0, wallTop, 0, wy);
+  sh.addColorStop(0, 'rgba(0,0,0,0.5)'); sh.addColorStop(1, 'rgba(0,0,0,0.15)');
+  g.fillStyle = sh; g.fillRect(wx - U * 0.5, wallTop, ROOM.w * U + U, WALL * U);
+  g.fillStyle = '#4a4036'; g.fillRect(wx - U * 0.6, wallTop - U * 0.2, ROOM.w * U + U * 1.2, U * 0.2);
+  // 벽 아래 그림자
+  const fs = g.createLinearGradient(0, wy, 0, wy + U * 0.8);
+  fs.addColorStop(0, 'rgba(0,0,0,0.55)'); fs.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = fs; g.fillRect(wx, wy, ROOM.w * U, U * 0.8);
+  // 옆벽 (두께만)
+  g.fillStyle = '#1c1814';
+  g.fillRect(wx - U * 0.5, wy, U * 0.5, ROOM.d * K * U + U * 0.3);
+  g.fillRect(wx + ROOM.w * U, wy, U * 0.5, ROOM.d * K * U + U * 0.3);
+  return c;
+}
+
+const torches = [[4, 0], [ROOM.w - 4, 0]];
+
+function draw() {
+  const t = world.t, s = world.shake * U * 0.6;
+  ctx.setTransform(devicePixelRatio || 1, 0, 0, devicePixelRatio || 1, 0, 0);
+  ctx.fillStyle = '#07080e'; ctx.fillRect(0, 0, innerWidth, innerHeight);
+  ctx.save();
+  ctx.translate((Math.random() - 0.5) * s, (Math.random() - 0.5) * s);
+  ctx.drawImage(floorImg, 0, 0, innerWidth, innerHeight);
+
+  // 횃불
+  for (const [tx, tz] of torches) {
+    const [sx, sy] = proj(tx, tz, 1.5), fl = 1 + Math.sin(t * 13 + tx) * 0.08 + Math.random() * 0.05;
+    ctx.globalCompositeOperation = 'lighter';
+    const g = ctx.createRadialGradient(sx, sy, 0, sx, sy, U * 4 * fl);
+    g.addColorStop(0, 'rgba(255,150,60,0.32)'); g.addColorStop(1, 'rgba(255,120,40,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(sx, sy, U * 4 * fl, 0, Math.PI * 2); ctx.fill();
+    glowBall(ctx, sx, sy - U * 0.15, U * 0.08 * fl);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = '#3a2a1a'; ctx.fillRect(sx - U * 0.05, sy, U * 0.1, U * 0.35);
+  }
+
+  // 폭발 바닥 고리
+  ctx.globalCompositeOperation = 'lighter';
+  for (const b of world.booms) { const [sx, sy] = proj(b.x, b.z); boomRing(ctx, sx, sy, b.r * U, b.r * U * K, b.t / b.max); }
+  ctx.globalCompositeOperation = 'source-over';
+
+  // 그림자 먼저
+  const p = world.player;
+  { const [sx, sy] = proj(p.x, p.z); shadow(ctx, sx, sy, U * 0.42, U * 0.42 * K); }
+  for (const e of world.enemies) { const [sx, sy] = proj(e.x, e.z); shadow(ctx, sx, sy, U * 0.45, U * 0.45 * K, 0.35); }
+  for (const b of world.balls) { const [sx, sy] = proj(b.x, b.z); shadow(ctx, sx, sy, U * 0.25, U * 0.25 * K, 0.3); }
+
+  // 앞뒤 순서대로 (z가 작을수록 뒤)
+  const list = [{ z: p.z, f: () => { const [sx, sy] = proj(p.x, p.z); drawWizard(ctx, sx, sy, U, p, Math.cos(p.face) >= 0, p.hurt); } }];
+  for (const e of world.enemies) list.push({ z: e.z, f: () => { const [sx, sy] = proj(e.x, e.z); drawSlime(ctx, sx, sy, U, e); } });
+  list.sort((a, b) => a.z - b.z).forEach(o => o.f());
+
+  // 빛나는 것들
+  ctx.globalCompositeOperation = 'lighter';
+  for (const b of world.balls) { const [sx, sy] = proj(b.x, b.z, b.h); glowBall(ctx, sx, sy, U * 0.18); }
+  for (const sp of world.sparks) { const [sx, sy] = proj(sp.x, sp.z, sp.h); sparkDot(ctx, sx, sy, sp.size * U, sp.color, Math.max(0, sp.life / sp.max)); }
+  for (const b of world.booms) {
+    const k = b.t / b.max, [sx, sy] = proj(b.x, b.z, 0.7);
+    if (k < 0.4) glowBall(ctx, sx, sy, U * 0.5 * (1 - k));
+  }
+  ctx.globalCompositeOperation = 'source-over';
+
+  // 앞 난간
+  const [fx, fy] = proj(0, ROOM.d);
+  ctx.fillStyle = '#1c1814'; ctx.fillRect(fx - U * 0.5, fy, ROOM.w * U + U, U * 0.3);
+  ctx.fillStyle = '#4a4036'; ctx.fillRect(fx - U * 0.5, fy, ROOM.w * U + U, U * 0.07);
+  ctx.restore();
+
+  // 가장자리 어둡게
+  const v = ctx.createRadialGradient(innerWidth / 2, innerHeight / 2, innerHeight * 0.3, innerWidth / 2, innerHeight / 2, innerWidth * 0.7);
+  v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.55)');
+  ctx.fillStyle = v; ctx.fillRect(0, 0, innerWidth, innerHeight);
+}
+
+resize();
+let last = performance.now();
+function frame(now) {
+  const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now;
+  world.update(dt, input.dir()); draw();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+window.__world = world;
+</script>
+</body>
+</html>
