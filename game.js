@@ -5,7 +5,8 @@ const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 const $ = id => document.getElementById(id);
 
-const ROOM = { w: 1280, h: 720 };  // 가로 화면 기준 (16:9)
+const ROOM = { w: 1280, h: 720 };
+const FONT = '"Gowun Batang", "Nanum Myeongjo", "AppleMyungjo", serif';  // 가로 화면 기준 (16:9)
 
 // ==================== 성질 (맞으면 무슨 일이 생기나) ====================
 const NATURES = {
@@ -213,12 +214,32 @@ const ICONS = {
   storm:   '<path d="M12 1.8l8.8 5.1v10.2L12 22.2l-8.8-5.1V6.9Z" fill="F" fill-opacity="0.15"/><path d="M12 6.5L13.3 10.7L17.5 12L13.3 13.3L12 17.5L10.7 13.3L6.5 12L10.7 10.7Z" fill="F"/>',
 };
 let gidN = 0;
+// 룬 눈금 (원 둘레 12개, 4방향은 마름모)
+const RUNE_TICKS = (() => {
+  let d = '';
+  for (let i = 0; i < 12; i++) {
+    const a = i / 12 * Math.PI * 2 - Math.PI / 2, c = Math.cos(a), sn = Math.sin(a);
+    if (i % 3 === 0) {
+      const x = 12 + c * 10.6, y = 12 + sn * 10.6, px = -sn * 0.9, py = c * 0.9;
+      d += `M${(x + c * 1.3).toFixed(2)} ${(y + sn * 1.3).toFixed(2)}L${(x + px).toFixed(2)} ${(y + py).toFixed(2)}L${(x - c * 1.3).toFixed(2)} ${(y - sn * 1.3).toFixed(2)}L${(x - px).toFixed(2)} ${(y - py).toFixed(2)}Z`;
+    } else {
+      d += `M${(12 + c * 9.9).toFixed(2)} ${(12 + sn * 9.9).toFixed(2)}L${(12 + c * 11.1).toFixed(2)} ${(12 + sn * 11.1).toFixed(2)}`;
+    }
+  }
+  return d;
+})();
 function iconSVG(sk, size) {
   const id = 'ig' + (gidN++);
   const c1 = NATURES[sk.natures[0]].color, c2 = NATURES[sk.natures[sk.natures.length - 1]].color;
+  const gold = sk.base ? '#b8955a' : '#e9c77e';
   return `<svg class="ico" xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24">`
-    + `<defs><linearGradient id="${id}" x1="0" y1="1" x2="1" y2="0"><stop offset="0.15" stop-color="${c1}"/><stop offset="0.85" stop-color="${c2}"/></linearGradient></defs>`
-    + `<g fill="none" stroke="url(#${id})" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">${ICONS[sk.shape].replaceAll('"F"', `"url(#${id})"`)}</g></svg>`;
+    + `<defs><linearGradient id="${id}" x1="0" y1="1" x2="1" y2="0"><stop offset="0.15" stop-color="${c1}"/><stop offset="0.85" stop-color="${c2}"/></linearGradient>`
+    + `<radialGradient id="${id}r"><stop offset="0" stop-color="${c2}" stop-opacity="0.28"/><stop offset="1" stop-color="${c2}" stop-opacity="0"/></radialGradient></defs>`
+    + `<circle cx="12" cy="12" r="9.6" fill="url(#${id}r)"/>`
+    + `<g fill="none" stroke="${gold}" stroke-linecap="round">`
+    + `<circle cx="12" cy="12" r="11.2" stroke-width="0.7"/><circle cx="12" cy="12" r="9.2" stroke-width="0.45" stroke-dasharray="0.8 1.2"/>`
+    + `<path d="${RUNE_TICKS}" stroke-width="0.6" fill="${gold}"/></g>`
+    + `<g transform="translate(12 12) scale(0.6) translate(-12 -12)" fill="none" stroke="url(#${id})" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">${ICONS[sk.shape].replaceAll('"F"', `"url(#${id})"`)}</g></svg>`;
 }
 const iconImgs = {};
 function iconImg(sk) {
@@ -281,7 +302,7 @@ function renderEquip() {
   $('ownedCount').textContent = store.owned.length;
   for (const key of store.owned) {
     const sk = resolve(key), slot = store.loadout.indexOf(key);
-    const c = el('button', 'card' + (key === selected ? ' on' : ''),
+    const c = el('button', 'card stone' + (key === selected ? ' on' : ''),
       `${iconSVG(sk, 26)}<span class="cname">${sk.name}</span>${sk.base ? '' : '<span class="spark">✦</span>'}${slot >= 0 ? `<span class="badge">${slot + 1}</span>` : ''}`);
     c.style.setProperty('--c', sk.color);
     c.onclick = () => { selected = key; renderBuild(); };
@@ -295,7 +316,7 @@ function renderForge() {
   const bases = $('bases'); bases.innerHTML = '';
   for (const key of BASE_KEYS) {
     const sk = resolve(key), role = key === pickA ? '앞' : key === pickB ? '뒤' : '';
-    const c = el('button', 'mat' + (role ? ' on' : ''),
+    const c = el('button', 'mat stone' + (role ? ' on' : ''),
       `${role ? `<span class="role">${role}</span>` : ''}${iconSVG(sk, 30)}<span class="mname">${sk.name}</span><span class="pill" style="--c:${sk.color}">${NATURES[sk.natures[0]].adj}</span>`);
     c.style.setProperty('--c', sk.color);
     c.onclick = () => {
@@ -469,6 +490,7 @@ function castSkill(i) {
     }
   }
   burst(sx, sy, color, 8, 140, N[N.length - 1]);
+  particles.push({ type: 'sigil', x: player.x, y: player.y + 4, vx: 0, vy: 0, life: 0.45, max: 0.45, color, size: 46 });
 }
 
 function distToSegment(px, py, ax, ay, bx, by) {
@@ -765,20 +787,80 @@ function update(dt) {
 }
 
 // ==================== 그리기 ====================
+// 결정적 난수 (매번 같은 바닥)
+function rng(seed) { return () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }; }
+const floor = (() => {
+  const c = document.createElement('canvas'); c.width = ROOM.w; c.height = ROOM.h;
+  const g = c.getContext('2d'), R = rng(7);
+  g.fillStyle = '#0c0f18'; g.fillRect(0, 0, ROOM.w, ROOM.h);
+  const H = 60;
+  for (let row = 0, y = 0; y < ROOM.h; row++, y += H) {
+    let x = row % 2 ? -R() * 60 : -R() * 30;
+    while (x < ROOM.w) {
+      const w = 70 + R() * 70, gap = 3;
+      const l = 11.5 + R() * 3.5, hue = 222 + R() * 12;
+      g.fillStyle = `hsl(${hue}, 12%, ${l}%)`;
+      g.fillRect(x + gap, y + gap, w - gap * 2, H - gap * 2);
+      g.fillStyle = 'rgba(255,255,255,0.05)'; g.fillRect(x + gap, y + gap, w - gap * 2, 2);
+      g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(x + gap, y + H - gap - 3, w - gap * 2, 3);
+      for (let k = 0; k < 14; k++) { g.fillStyle = R() < 0.5 ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.12)'; g.fillRect(x + gap + R() * (w - 8), y + gap + R() * (H - 8), 2, 2); }
+      if (R() < 0.12) {
+        g.strokeStyle = 'rgba(0,0,0,0.45)'; g.lineWidth = 1.2; g.beginPath();
+        let cx = x + w * (0.2 + R() * 0.6), cy = y + gap; g.moveTo(cx, cy);
+        for (let k = 0; k < 4; k++) { cx += (R() - 0.5) * 18; cy += H / 4; g.lineTo(cx, cy); }
+        g.stroke();
+      }
+      x += w;
+    }
+  }
+  // 가운데 희미한 마법진
+  const mx = ROOM.w / 2, my = ROOM.h / 2;
+  g.save(); g.translate(mx, my);
+  g.strokeStyle = 'rgba(212,175,106,0.10)'; g.fillStyle = 'rgba(212,175,106,0.10)';
+  for (const [r, w] of [[230, 3], [212, 1], [150, 2], [92, 1]]) { g.lineWidth = w; g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.stroke(); }
+  g.lineWidth = 2;
+  for (const off of [0, Math.PI]) {
+    g.beginPath();
+    for (let i = 0; i <= 3; i++) { const a = off - Math.PI / 2 + i * Math.PI * 2 / 3; g[i ? 'lineTo' : 'moveTo'](Math.cos(a) * 150, Math.sin(a) * 150); }
+    g.stroke();
+  }
+  for (let i = 0; i < 24; i++) {
+    const a = i / 24 * Math.PI * 2;
+    g.save(); g.rotate(a); g.translate(0, -221);
+    if (i % 2) g.fillRect(-1, -5, 2, 10); else { g.beginPath(); g.moveTo(0, -6); g.lineTo(4, 0); g.lineTo(0, 6); g.lineTo(-4, 0); g.fill(); }
+    g.restore();
+  }
+  g.restore();
+  // 가장자리 어둡게
+  const v = g.createRadialGradient(mx, my, 200, mx, my, 760);
+  v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.6)');
+  g.fillStyle = v; g.fillRect(0, 0, ROOM.w, ROOM.h);
+  // 돌벽
+  g.strokeStyle = '#2a2f40'; g.lineWidth = 16; g.strokeRect(8, 8, ROOM.w - 16, ROOM.h - 16);
+  g.strokeStyle = '#11141f'; g.lineWidth = 2; g.strokeRect(1, 1, ROOM.w - 2, ROOM.h - 2);
+  g.strokeStyle = 'rgba(212,175,106,0.55)'; g.lineWidth = 1.5; g.strokeRect(16.5, 16.5, ROOM.w - 33, ROOM.h - 33);
+  return c;
+})();
+
 function drawButton(b, label, active, cdRatio, color, fused, icon) {
-  ctx.globalAlpha = 0.92;
-  ctx.fillStyle = active ? 'rgba(255,255,255,0.26)' : 'rgba(20,16,30,0.55)';
+  ctx.globalAlpha = 0.94;
+  const g = ctx.createRadialGradient(b.x, b.y - b.r * 0.3, b.r * 0.1, b.x, b.y, b.r);
+  g.addColorStop(0, active ? '#3a4466' : '#232a40'); g.addColorStop(1, active ? '#1c2236' : '#0f1322');
+  ctx.fillStyle = g;
   ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = color; ctx.lineWidth = fused ? 3.5 : 2.5;
+  ctx.strokeStyle = fused ? '#e9c77e' : '#a88a55'; ctx.lineWidth = 2;
   ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.stroke();
-  ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.strokeStyle = color; ctx.lineWidth = 1.5; ctx.globalAlpha = 0.6;
+  ctx.beginPath(); ctx.arc(b.x, b.y, b.r - 4, 0, Math.PI * 2); ctx.stroke();
+  ctx.globalAlpha = 0.94;
+  ctx.fillStyle = '#efe6d0'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   if (icon && icon.complete && icon.naturalWidth) {
-    const s = b.r * 0.95;
-    ctx.drawImage(icon, b.x - s / 2, b.y - s / 2 - b.r * 0.16, s, s);
-    ctx.font = `800 ${Math.max(9, Math.round(b.r * 0.27))}px sans-serif`;
-    ctx.fillText(label, b.x, b.y + b.r * 0.56);
+    const s = b.r * 1.08;
+    ctx.drawImage(icon, b.x - s / 2, b.y - s / 2 - b.r * 0.14, s, s);
+    ctx.font = `700 ${Math.max(9, Math.round(b.r * 0.26))}px ${FONT}`;
+    ctx.fillText(label, b.x, b.y + b.r * 0.6);
   } else {
-    ctx.font = `bold ${Math.round(b.r * 0.34)}px sans-serif`;
+    ctx.font = `700 ${Math.round(b.r * 0.36)}px ${FONT}`;
     ctx.fillText(label, b.x, b.y);
   }
   if (cdRatio > 0) {
@@ -791,20 +873,30 @@ function drawButton(b, label, active, cdRatio, color, fused, icon) {
 }
 
 function draw() {
-  ctx.fillStyle = '#15131c';
+  ctx.fillStyle = '#080a12';
   ctx.fillRect(0, 0, innerWidth, innerHeight);
 
   ctx.save();
   ctx.translate(offX, offY);
   ctx.scale(scale, scale);
 
-  ctx.fillStyle = '#24202f';
-  ctx.fillRect(0, 0, ROOM.w, ROOM.h);
-  ctx.strokeStyle = '#2d2839'; ctx.lineWidth = 1;
-  for (let x = 0; x <= ROOM.w; x += 64) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, ROOM.h); ctx.stroke(); }
-  for (let y = 0; y <= ROOM.h; y += 64) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(ROOM.w, y); ctx.stroke(); }
-  ctx.strokeStyle = '#6b5f8f'; ctx.lineWidth = 6;
-  ctx.strokeRect(3, 3, ROOM.w - 6, ROOM.h - 6);
+  ctx.drawImage(floor, 0, 0);
+
+  // 스킬 발밑 마법진
+  for (const p of particles) if (p.type === 'sigil') {
+    const k = 1 - p.life / p.max;
+    ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(k * 1.2);
+    ctx.globalAlpha = (1 - k) * 0.9; ctx.strokeStyle = p.color; ctx.fillStyle = p.color;
+    const r = p.size * (0.7 + k * 0.5);
+    ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke();
+    ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(0, 0, r * 0.8, 0, Math.PI * 2); ctx.stroke();
+    ctx.lineWidth = 1.5; ctx.beginPath();
+    for (let i = 0; i <= 4; i++) { const a = -Math.PI / 2 + i * Math.PI * 4 / 5; ctx[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r * 0.8, Math.sin(a) * r * 0.8); }
+    ctx.closePath(); ctx.stroke();
+    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; ctx.fillRect(Math.cos(a) * r * 0.9 - 1.5, Math.sin(a) * r * 0.9 - 1.5, 3, 3); }
+    ctx.restore();
+  }
+  ctx.globalAlpha = 1;
 
   // 회오리·뇌운 바닥 표시
   for (const z of zones) {
@@ -845,9 +937,13 @@ function draw() {
     ctx.fillStyle = 'rgba(0,0,0,0.35)';
     ctx.beginPath(); ctx.ellipse(player.x, player.y + player.r * 0.8, player.r * 0.9, player.r * 0.35, 0, 0, Math.PI * 2); ctx.fill();
     if (!blink) {
-      ctx.fillStyle = player.dash ? player.dash.color : '#7fd1ff';
+      ctx.fillStyle = player.dash ? player.dash.color : '#3f6fb8';
       ctx.beginPath(); ctx.arc(player.x, player.y - hop, player.r, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = '#e8e2ff'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+      ctx.strokeStyle = '#e9c77e'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(player.x, player.y - hop, player.r, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = '#efe6d0';
+      ctx.beginPath(); ctx.arc(player.x + Math.cos(player.facing) * 6, player.y - hop + Math.sin(player.facing) * 6 - 3, 6, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#c9a46a'; ctx.lineWidth = 4; ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(player.x + Math.cos(player.facing) * 10, player.y - hop + Math.sin(player.facing) * 10);
       ctx.lineTo(player.x + Math.cos(player.facing) * 30, player.y - hop + Math.sin(player.facing) * 30);
@@ -897,7 +993,7 @@ function draw() {
     if (p.type === 'text') {
       ctx.globalAlpha = Math.min(1, p.life / p.max * 1.5);
       ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#000000'; ctx.lineWidth = 3;
-      ctx.font = 'bold 18px sans-serif'; ctx.textAlign = 'center';
+      ctx.font = `700 19px ${FONT}`; ctx.textAlign = 'center';
       ctx.strokeText(p.text, p.x, p.y); ctx.fillText(p.text, p.x, p.y);
       ctx.textAlign = 'left';
     } else if (!p.type) {
@@ -911,21 +1007,25 @@ function draw() {
 
   if (mode === 'build') return;
 
+  // 생명: 붉은 보석
   for (let i = 0; i < player.maxHp; i++) {
-    ctx.fillStyle = i < player.hp ? '#ff6b6b' : '#3a3346';
-    ctx.fillRect(12 + i * 22, 30, 16, 16);
+    const x = 22 + i * 24, y = 46, full = i < player.hp;
+    ctx.beginPath(); ctx.moveTo(x, y - 10); ctx.lineTo(x + 8, y); ctx.lineTo(x, y + 10); ctx.lineTo(x - 8, y); ctx.closePath();
+    ctx.fillStyle = full ? '#e0464f' : '#22283a'; ctx.fill();
+    ctx.strokeStyle = full ? '#e9c77e' : '#4a4f62'; ctx.lineWidth = 1.5; ctx.stroke();
+    if (full) { ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.beginPath(); ctx.moveTo(x, y - 7); ctx.lineTo(x + 3, y - 2); ctx.lineTo(x, y); ctx.lineTo(x - 3, y - 2); ctx.fill(); }
   }
-  ctx.fillStyle = '#e8e2ff'; ctx.font = 'bold 16px sans-serif'; ctx.textAlign = 'right';
+  ctx.fillStyle = '#e9c77e'; ctx.font = `700 17px ${FONT}`; ctx.textAlign = 'right';
   ctx.fillText(`처치 ${kills}`, innerWidth - 14, 44);
   ctx.textAlign = 'left';
 
   if (mode === 'play') {
-    drawButton(btn.attack, '공격', attacking(), 0, '#e8e2ff');
+    drawButton(btn.attack, '공격', attacking(), 0, '#efe6d0', true);
     loadout.forEach((sk, i) => drawButton(btn.skills[i], sk.name, false, player.skillCd[i] / SHAPES[sk.shape].cooldown, sk.color, !sk.base, iconImg(sk)));
     if (stick.active) {
-      ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(233,199,126,0.4)'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(stick.cx, stick.cy, stick.max, 0, Math.PI * 2); ctx.stroke();
-      ctx.fillStyle = 'rgba(255,255,255,0.5)';
+      ctx.fillStyle = 'rgba(233,199,126,0.45)';
       ctx.beginPath(); ctx.arc(stick.cx + stick.dx, stick.cy + stick.dy, 24, 0, Math.PI * 2); ctx.fill();
     }
   }
