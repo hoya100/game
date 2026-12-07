@@ -204,13 +204,13 @@ function updateCamera() {
 
 // ==================== 아이콘 (모양별 SVG, 성질 색 그라데이션) ====================
 const ICONS = {
-  arrow:   '<path d="M5 19L19 5M11 5h8v8M5 19h4M5 19v-4"/>',
-  ball:    '<circle cx="14" cy="10" r="6" fill="F"/><path d="M8.5 15.5L4 20M10.5 18l-3 3M6 13.5l-3 2"/>',
-  bolt:    '<path d="M13 2L5 14h6l-1 8 9-13h-6z" fill="F"/>',
-  lance:   '<path d="M3 21L14 10"/><path d="M14 10l-1.5-4.5L21 3l-2.5 8.5z" fill="F"/>',
-  tornado: '<path d="M3 5h18M5 9h14M7 13h10M9 17h6M11 21h2"/>',
-  dash:    '<path d="M3 12h11M3 7h6M3 17h6M14 6l6 6-6 6"/>',
-  storm:   '<path d="M7 14a4 4 0 0 1-.5-7.97A5.5 5.5 0 0 1 17 7a3.5 3.5 0 0 1 0 7z"/><path d="M12.5 14l-2 4h3l-2 4" stroke-width="2"/>',
+  arrow:   '<path d="M12 2.5L20 20.5L12 16.5L4 20.5Z" fill="F" fill-opacity="0.28"/><path d="M12 8v6"/>',
+  ball:    '<circle cx="12" cy="12" r="9" fill="F" fill-opacity="0.18"/><circle cx="12" cy="12" r="4" fill="F"/>',
+  bolt:    '<path d="M12 2L14.3 9.7L22 12L14.3 14.3L12 22L9.7 14.3L2 12L9.7 9.7Z" fill="F" fill-opacity="0.35"/>',
+  lance:   '<path d="M12 1.5L17.5 12L12 22.5L6.5 12Z" fill="F" fill-opacity="0.22"/><path d="M12 6v12"/>',
+  tornado: '<path d="M12 3a9 9 0 1 1-9 9"/><path d="M12 7a5 5 0 1 1-5 5"/><circle cx="12" cy="12" r="1.6" fill="F"/>',
+  dash:    '<path d="M3.5 5l7 7-7 7M12.5 5l7 7-7 7"/>',
+  storm:   '<path d="M12 1.8l8.8 5.1v10.2L12 22.2l-8.8-5.1V6.9Z" fill="F" fill-opacity="0.15"/><path d="M12 6.5L13.3 10.7L17.5 12L13.3 13.3L12 17.5L10.7 13.3L6.5 12L10.7 10.7Z" fill="F"/>',
 };
 let gidN = 0;
 function iconSVG(sk, size) {
