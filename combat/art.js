@@ -79,6 +79,16 @@ const ART = (() => {
     if (p.empower) { g.strokeStyle = '#ffd36a'; g.lineWidth = 2; g.strokeRect(p.x - s / 2 - 4, p.y - s / 2 - 4, s + 8, s + 8); }
   }
 
+  function shatter(g, p, t) {   // 죽음: 파란 네모가 회색 조각으로 부서져 흩어짐
+    const s = p.size / 4, k = Math.min(1, t / 0.9);
+    for (let i = 0; i < 16; i++) {
+      const gx = i % 4, gy = (i / 4) | 0, a = Math.atan2(gy - 1.5, gx - 1.5) + (i * 0.7 % 1) * 0.6, d = k * (14 + (i * 37 % 19));
+      const x = p.x - p.size / 2 + gx * s + Math.cos(a) * d, y = p.y - p.size / 2 + gy * s + Math.sin(a) * d + k * k * 10;
+      g.fillStyle = t < 0.12 ? '#fff' : `rgb(${61 + (110 - 61) * k | 0},${123 + (110 - 123) * k | 0},${255 + (120 - 255) * k | 0})`;
+      g.globalAlpha = 1 - k * 0.5; g.fillRect(x, y, s - 1, s - 1);
+    }
+    g.globalAlpha = 1;
+  }
   function enemy(g, e) {
     g.fillStyle = 'rgba(0,0,0,0.35)'; g.beginPath(); g.arc(e.x + 3, e.y + 5, e.r, 0, 7); g.fill();
     if (e.kind === 'boss' && e.phase === 2) { g.fillStyle = 'rgba(255,60,40,0.25)'; g.beginPath(); g.arc(e.x, e.y, e.r + 8 + Math.sin(performance.now() / 120) * 3, 0, 7); g.fill(); }
@@ -141,7 +151,7 @@ const ART = (() => {
     g.fillStyle = 'rgba(230,220,200,0.85)'; g.font = '13px serif'; g.textAlign = 'left'; g.fillText('이름 없는 파수꾼', x, y - 6);
   }
   function ending(g, w, h, kind, t) {   // 잔잔한 끝 화면: 천천히 어두워지고 글자가 서서히 떠오름
-    const dark = Math.min(1, t / 2.2), txt = Math.max(0, Math.min(1, (t - 0.7) / 1.6));
+    t = Math.max(0, t); const dark = Math.min(1, t / 2.2), txt = Math.max(0, Math.min(1, (t - 0.7) / 1.6));
     g.fillStyle = `rgba(0,0,0,${0.55 * dark})`; g.fillRect(0, 0, w, h);
     const bandH = 70; g.fillStyle = `rgba(0,0,0,${0.6 * txt})`; g.fillRect(0, h / 2 - bandH / 2, w, bandH);
     g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -211,5 +221,5 @@ const ART = (() => {
     g.textAlign = 'center'; g.fillText(f.text, f.x, f.y); g.globalAlpha = 1;
   }
 
-  return { room, torch, darkness, player, enemy, telegraph, shot, slash, wave, skillIcon, pshot, nova, zap, charge, slam, hazRing, ringTell, bossBar, ending, ring, spark, edge, dodgeTrail, popText };
+  return { room, torch, darkness, player, shatter, enemy, telegraph, shot, slash, wave, skillIcon, pshot, nova, zap, charge, slam, hazRing, ringTell, bossBar, ending, ring, spark, edge, dodgeTrail, popText };
 })();

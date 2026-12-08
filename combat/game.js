@@ -60,7 +60,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyJ') press('attack');
   if (e.code === 'KeyL') press('ult');
   if (e.code === 'KeyU') press('skill0'); if (e.code === 'KeyI') press('skill1'); if (e.code === 'KeyO') press('skill2');
-  if (S.dead && S.endT > 1.8 && e.code === 'Enter') reset();
+  if (S.dead && S.endT > 2.4 && e.code === 'Enter') reset();
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
 function buttons() {   // 화면 좌표(CSS px)
@@ -77,7 +77,7 @@ function buttons() {   // 화면 좌표(CSS px)
 cv.addEventListener('pointerdown', e => {
   e.preventDefault();
   if (S.paused) return;
-  if (S.dead) { if (S.endT > 1.8) { reset(); openLoadout(); } return; }
+  if (S.dead) { if (S.endT > 2.4) { reset(); openLoadout(); } return; }
   const b = buttons().find(b => Math.hypot(e.clientX - b.x, e.clientY - b.y) < b.r * 1.15);
   if (b) { press(b.id); return; }
   if (e.clientX < vw * 0.5 && stick.id === null) { stick.id = e.pointerId; stick.sx = e.clientX; stick.sy = e.clientY; stick.dx = stick.dy = 0; }
@@ -184,7 +184,8 @@ function hitPlayer(dmg, dir) {
   p.hp -= dmg; p.hurt = CFG.hurtInvuln; S.stats.hits++;
   moveBody(p, Math.cos(dir) * 24, Math.sin(dir) * 24, p.size / 2);
   S.edge = { kind: 'hurt', t: 0.4, max: 0.4 }; S.hitstop = CFG.feel.hurtStop; S.shake = CFG.feel.shakeHurt;
-  if (p.hp <= 0) { p.hp = 0; S.dead = true; S.over = 'dead'; S.shake = 0; S.hitstop = 0; S.edge = null; S.slowLeft = 0; }
+  if (p.hp <= 0) { p.hp = 0; S.dead = true; S.over = 'dead'; S.shake = 0; S.hitstop = 0; S.edge = null; S.slowLeft = 0;
+    try { navigator.vibrate && navigator.vibrate([90, 70, 260]); } catch (e) {} }   // 폰 진동(안드로이드 등 지원 기기만)
   return true;
 }
 
@@ -387,7 +388,7 @@ function draw() {
   for (const t of S.trails) ART.dodgeTrail(g, t);
   for (const e of S.enemies) { if (e.state === 'spawn') g.globalAlpha = 0.35; ART.enemy(g, e); g.globalAlpha = 1; }
   if (S.p.casting > 0) ART.charge(g, S.p, 1 - S.p.casting / CFG.ult.cast);
-  ART.player(g, S.p);
+  if (S.over === 'dead') ART.shatter(g, S.p, S.endT); else ART.player(g, S.p);
   for (const b of S.pshots) ART.pshot(g, b);
   for (const b of S.shots) ART.shot(g, b);
   for (const f of S.fx) ART[f.type](g, f);
@@ -447,7 +448,11 @@ function drawHud() {
   }
   const boss = S.enemies.find(e => e.kind === 'boss' && e.state !== 'spawn');
   if (boss && !S.dead) ART.bossBar(g, vw, vh, boss);
-  if (S.dead) ART.ending(g, vw, vh, S.over, S.endT);   // 흔들림 없이 천천히 어두워지는 끝 화면
+  if (S.over === 'dead' && S.endT < 0.6) {   // 죽는 순간: 붉은 번쩍임 + 멈춘 화면 (흔들림 없음)
+    const k = S.endT / 0.6; ART.edge(g, vw, vh, 'hurt', 1.6 * (1 - k));
+    if (S.endT < 0.18) { g.fillStyle = `rgba(150,0,0,${0.35 * (1 - S.endT / 0.18)})`; g.fillRect(0, 0, vw, vh); }
+  }
+  if (S.dead) ART.ending(g, vw, vh, S.over, S.over === 'dead' ? S.endT - 0.6 : S.endT);   // 흔들림 없이 천천히 어두워지는 끝 화면
 }
 
 let last = performance.now();
