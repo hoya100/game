@@ -73,6 +73,7 @@ const SHAPES = {
   charge: { name: '정령 돌진', cd: 4.5, dmg: 22 , desc: '짐승 정령이 앞으로 꿰뚫음' },          // 짐승 모양 정령이 앞으로 꿰뚫고 달려감
 };
 const ELEMENTS = {
+  none:  { name: '', color: '#c9cfdc', desc: '' },   // 마법사가 아닌 직업: 성질 없음
   fire:  { name: '화염', color: '#ff7a3a', desc: '2초 동안 불탐' },
   ice:   { name: '냉기', color: '#7fd4ff', desc: '2초 동안 느려짐' },
   bolt:  { name: '번개', color: '#ffe45a', desc: '옆 적에게 튐' },

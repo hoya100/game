@@ -6,7 +6,7 @@ function jobLv(id) { let xp = PROG.xp[id] || 0, lv = 1; while (lv < JOB_CFG.maxL
 function jobXpFrac(id) { let xp = PROG.xp[id] || 0, lv = 1; while (lv < JOB_CFG.maxLv && xp >= JOB_CFG.xpPer(lv)) { xp -= JOB_CFG.xpPer(lv); lv++; } return lv >= JOB_CFG.maxLv ? 1 : xp / JOB_CFG.xpPer(lv); }
 // 부품이 지금 직업에서 열리는 레벨 (그 직업 것이 아니면 null)
 function partLv(kind, key) {
-  if (kind === 'el') return ELEM_LV[key];
+  if (kind === 'el') return PROG.job === 'mage' ? ELEM_LV[key] : null;   // 성질은 마법사만
   const sh = curJob().shapes; for (const l in sh) if (sh[l] === key) return +l; return null;
 }
 function partOpen(kind, key) { const l = partLv(kind, key); return l != null && curLv() >= l; }
@@ -14,7 +14,7 @@ const jobShapes = () => Object.values(curJob().shapes);
 function useJobLoadout() {   // 직업마다 따로 저장한 구성으로 바꿈
   const j = PROG.job || 'knight', s1 = JOBS[j].shapes[1];
   if (!LOADOUTS[j]) {   // 처음엔 쓸 수 있는 것을 서로 다르게 채움 (모양 Lv1, 직업 스킬 Lv1)
-    const d = [[s1, 'fire'], [s1, 'fire', j + ':1'], [s1, 'fire']];
+    const el = j === 'mage' ? 'fire' : 'none', d = [[s1, el], [s1, el, j + ':1'], [s1, el]];
     LOADOUTS[j] = { skills: d.map(x => x.slice()), ult: d.map(x => x.slice()), ultName: '' };
   }
   LOADOUT = LOADOUTS[j]; sanitizeLoadout();
@@ -24,7 +24,7 @@ function sanitizeLoadout() {   // 잠겼거나 다른 직업 것은 그 직업 �
   const s1 = curJob().shapes[1];
   for (const list of [LOADOUT.skills, LOADOUT.ult]) for (const s of list) {
     if (s[2] && !uniqueOpen(s[2])) s.length = 2;
-    if (!partOpen('el', s[1])) s[1] = 'fire';
+    if (!partOpen('el', s[1])) s[1] = defEl();
     if (!s[2] && !partOpen('shape', s[0])) s[0] = s1;
   }
 }
@@ -33,7 +33,7 @@ const curJob = () => JOBS[PROG.job || 'knight'], curLv = () => PROG.job ? jobLv(
 const T = (job, lv, opt) => PROG.job === job && (PROG.train[job] || {})[lv] === opt && jobLv(job) >= lv;
 const nextHitMul = () => T('knight', 5, 'a') ? 2 : CFG.just.nextHit, atkDmgMul = () => T('knight', 5, 'b') ? 1.3 : 1;
 const maxHp = () => Math.round(CFG.player.hp * (curJob().hpMul || 1)) + (T('knight', 10, 'a') ? 30 : 0), ultCut = () => T('knight', 10, 'b') ? 30 : CFG.just.ultCut;
-const rangedMul = () => T('mage', 5, 'a') ? 1.4 : 1, skillDmgMul = () => T('mage', 5, 'b') ? 1.25 : 1;
+const rangedMul = () => T('mage', 5, 'a') ? 1.4 : 1, skillDmgMul = () => T('mage', 5, 'b') ? 1.25 : PROG.job === 'mage' ? 1 : 1.2;   // 성질 없는 직업은 스킬 위력 +20%
 const ultCast = () => T('mage', 10, 'a') ? 0.4 : CFG.ult.cast, rangedCount = () => T('mage', 10, 'b') ? 2 : 1;
 const critChance = A => T('rogue', 5, 'a') ? 0.4 : (A.crit || 0), moveMul = () => T('rogue', 5, 'b') ? 1.2 : 1;
 const iframeMul = () => T('rogue', 10, 'a') ? 1.5 : 1, atkCdMul = () => T('rogue', 10, 'b') ? 0.7 : 1;
@@ -53,7 +53,7 @@ function gainXp(kind) {
   const after = jobLv(PROG.job);
   for (let lv = before + 1; lv <= after; lv++) {
     const J = curJob(); if (J.shapes[lv]) S.runNew.push(SHAPES[J.shapes[lv]].name);
-    for (const k in ELEM_LV) if (ELEM_LV[k] === lv) S.runNew.push(ELEMENTS[k].name);
+    if (PROG.job === 'mage') for (const k in ELEM_LV) if (ELEM_LV[k] === lv) S.runNew.push(ELEMENTS[k].name);
     if (J.skills[lv]) S.runNew.push(J.skills[lv].name);
   }
   if (after > before) S.runLvUp = after;
@@ -77,14 +77,17 @@ function startRunJob() {   // 던전 시작 때 직업 패시브 적용
 
 }
 
-const skillName = (shape, el) => ELEMENTS[el].name + ' ' + SHAPES[shape].name;
+const skillName = (shape, el) => (el === 'none' ? '' : ELEMENTS[el].name + ' ') + SHAPES[shape].name;
+const defEl = () => PROG.job === 'mage' ? 'fire' : 'none';
 const moveName = s => s[2] ? uniqueDef(s[2]).name : SHAPES[s[0]].name;
 function ultParts() {   // 앞 두 재료의 동작(모양 또는 직업 스킬)이 차례로, 성질은 셋 다
   const s = LOADOUT.ult;
-  return { moves: [s[0], s[1]], names: [moveName(s[0]), moveName(s[1])], icon: slotIcon(s[1]), els: s.map(x => x[1]) };
+  // 마법사: 두 동작 + 세 성질. 다른 직업: 성질이 없으니 세 동작이 차례로.
+  const m = PROG.job === 'mage' ? [s[0], s[1]] : [s[0], s[1], s[2]];
+  return { moves: m, names: m.map(moveName), icon: slotIcon(s[1]), els: s.map(x => x[1]) };
 }
 function ultSuggest() {   // 추천 이름 (유저가 바꿀 수 있음)
-  const u = ultParts(), e = [...new Set(u.els)].map(k => ELEMENTS[k].name);
+  const u = ultParts(), e = [...new Set(u.els)].map(k => ELEMENTS[k].name).filter(Boolean); if (!e.length) e.push('거대한');
   return [e.join('') + ' ' + u.names[1], e[0] + '의 ' + u.names[0] + ' ' + u.names[1], '이름 없는 ' + u.names[1]];
 }
 
@@ -99,7 +102,7 @@ function castSkill(i) {
 function releaseUlt() {
   const u = ultParts();
   fireMove(u.moves[0], u.els);
-  S.ultQueue.push({ t: SKILL_CFG.ultGap, move: u.moves[1], els: u.els });
+  u.moves.slice(1).forEach((m, i) => S.ultQueue.push({ t: SKILL_CFG.ultGap * (i + 1), move: m, els: u.els }));
 }
 function fireMove(s, els) {   // 궁극기 한 동작: 직업 스킬이면 큰 버전, 아니면 큰 모양
   if (s[2]) doAction(uniqueDef(s[2]).act, els, SKILL_CFG.ultMul, true); else fireShape(s[0], els, SKILL_CFG.ultMul, true);

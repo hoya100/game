@@ -17,7 +17,7 @@ function skillChoices() {   // 지금 직업에서 쓸 수 있는 스킬: 기초
 const choiceKey = s => s[2] ? 'u:' + s[2] : 's:' + s[0];
 function lockedHint() {
   const sh = jobShapes().filter(k => !partOpen('shape', k)).map(k => `${SHAPES[k].name} Lv${partLv('shape', k)}`);
-  const el = Object.keys(ELEMENTS).filter(k => !partOpen('el', k)).map(k => `${ELEMENTS[k].name} Lv${partLv('el', k)}`);
+  const el = Object.keys(ELEMENTS).filter(k => partLv('el', k) != null && !partOpen('el', k)).map(k => `${ELEMENTS[k].name} Lv${partLv('el', k)}`);
   const j = PROG.job || 'knight', us = Object.keys(JOBS[j].skills).filter(l => !uniqueOpen(j + ':' + l)).map(l => `${JOBS[j].skills[l].name} Lv${l}`);
   const all = [...sh, ...us, ...el];
   return all.length ? `<div class="lo-hint">앞으로 열림: ${all.join(' · ')}</div>` : '';
@@ -51,7 +51,7 @@ function renderLoadout() {
     <button class="lo-go">완료</button>`;
   else h = `
     <div class="lo-head"><button class="lo-back">← 뒤로</button><b class="lo-title">궁극기 만들기</b></div>
-    <div class="lo-rule">① ${u.names[0]} → ② ${u.names[1]} 순서로 크게 터지고, ${u.els.map(k => `<em style="color:${ELEMENTS[k].color}">${ELEMENTS[k].name}</em>`).join(' + ')} 효과가 모두 붙어요 (위력 ×${SKILL_CFG.ultMul})</div>
+    <div class="lo-rule">${u.names.map((n, i) => '①②③'[i] + ' ' + n).join(' → ')} 순서로 크게 터져요${u.els.some(k => k !== 'none') ? ', ' + u.els.filter(k => k !== 'none').map(k => `<em style="color:${ELEMENTS[k].color}">${ELEMENTS[k].name}</em>`).join(' + ') + ' 효과가 모두 붙어요' : ''} (위력 ×${SKILL_CFG.ultMul})</div>
     <div class="lo-row">${ul.map((s, i) => `<button class="lo-slot${i === loUlt ? ' on' : ''}" data-ui="${i}" style="--c:${ELEMENTS[s[1]].color}"><span class="lo-num">재료 ${i + 1}</span><span data-ic="${slotIcon(s)},${s[1]},22"></span><b>${slotName(s)}</b></button>`).join('')}</div>
     <div class="lo-cap">재료 ${loUlt + 1}에 넣을 것</div>
     ${picker(ul[loUlt])}
