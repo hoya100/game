@@ -58,7 +58,8 @@ const ELEMENTS = {
 };
 const SKILL_CFG = { burnTick: 0.5, burnDmg: 4, burnTime: 2, slowTime: 2, slowMul: 0.5, chainRange: 170, chainMul: 0.6, windKnock: 3,
   ultMul: 3, ultGap: 0.35 };   // 궁극기: 앞 두 스킬의 모양을 순서대로, 세 스킬의 성질을 모두 더해 위력 ×3
-const DEFAULT_LOADOUT = { skills: [['bolt', 'fire'], ['nova', 'ice'], ['lance', 'bolt']], ultName: '' };
+// 장착 스킬 3개와 궁극기는 따로. 궁극기는 기초 스킬 3개를 재료로 따로 만든다(장착 스킬과 무관)
+const DEFAULT_LOADOUT = { skills: [['bolt', 'fire'], ['nova', 'ice'], ['lance', 'bolt']], ult: [['nova', 'fire'], ['fan', 'bolt'], ['bolt', 'wind']], ultName: '' };
 // 내 스킬 구성 (브라우저에 저장)
-let LOADOUT = (() => { try { const v = JSON.parse(localStorage.getItem('combat_loadout_v1')); if (v && v.skills && v.skills.length === 3) return v; } catch (e) {} return JSON.parse(JSON.stringify(DEFAULT_LOADOUT)); })();
+let LOADOUT = (() => { try { const v = JSON.parse(localStorage.getItem('combat_loadout_v1')); if (v && v.skills && v.skills.length === 3) { if (!v.ult) v.ult = DEFAULT_LOADOUT.ult.map(x => [...x]); return v; } } catch (e) {} return JSON.parse(JSON.stringify(DEFAULT_LOADOUT)); })();
 function saveLoadout() { try { localStorage.setItem('combat_loadout_v1', JSON.stringify(LOADOUT)); } catch (e) {} }

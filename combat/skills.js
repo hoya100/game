@@ -1,9 +1,9 @@
 // 스킬: 모양(움직임) × 성질(색·추가 효과) 부품을 조합해 자동으로 만든다.
-// 궁극기 = 장착한 스킬 3개를 섞음: 앞 두 스킬의 모양이 순서대로 터지고, 세 스킬의 성질이 모두 붙는다.
+// 궁극기 = 장착 스킬과 별개로, 재료 스킬 3개를 섞어 따로 만든다: 앞 두 재료의 모양이 순서대로 터지고, 세 재료의 성질이 모두 붙는다.
 'use strict';
 const skillName = (shape, el) => ELEMENTS[el].name + ' ' + SHAPES[shape].name;
 function ultParts() {
-  const s = LOADOUT.skills;
+  const s = LOADOUT.ult;
   return { shapes: [s[0][0], s[1][0]], els: s.map(x => x[1]) };
 }
 function ultSuggest() {   // 추천 이름 (유저가 바꿀 수 있음)
