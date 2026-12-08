@@ -73,3 +73,6 @@ function renderShrine() {
   SH.querySelectorAll('[data-job]').forEach(b => b.onclick = () => { PROG.job = b.dataset.job; if (PROG.xp[PROG.job] === undefined) PROG.xp[PROG.job] = 0; saveProg(); renderShrine(); });
 }
 function openShrine() { S.paused = true; renderShrine(); SH.style.display = 'flex'; }
+
+// 모든 스크립트가 읽힌 뒤 게임 시작 (먼저 시작하면 다른 파일의 함수가 아직 없어서 검은 화면이 됨)
+reset(); requestAnimationFrame(frame);

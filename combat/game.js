@@ -499,5 +499,5 @@ function frame(now) {
   if (S.paused) {} else if (!S.dead) update(rdt); else S.endT += rdt;
   draw(); requestAnimationFrame(frame);
 }
-reset(); requestAnimationFrame(frame);
+// 시작은 screens.js 맨 끝에서 (모든 파일이 읽힌 뒤)
 window.__proto = { get S() { return S; }, press, reset, update, threatSoon, startDungeon: () => reset('dungeon'), spawnBoss: () => { reset('dungeon'); S.enemies = []; S.wave = CFG.waves.length; S.bossSpawned = true; spawnBoss(); } };
