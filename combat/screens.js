@@ -46,18 +46,16 @@ function renderLoadout() {
   let h;
   const ic = (m, el, z) => m ? `<span data-ic="${slotIcon(m)},${el},${z}"></span>` : `<span class="fz-empty sm">?</span>`;
   if (!loMode) h = `
-    <div class="lo-head">${title}<span class="lo-cap">스킬은 재료 두 개를 합쳐 만들어요. 바꿀 칸을 누르세요.</span></div>
-    <div class="mn-sec">전투 스킬 <small>전투 중 스킬 버튼 1·2·3</small></div>
+    <div class="lo-head">${title}</div>
+    <div class="mn-sec">전투 스킬</div>
     <div class="lo-row">${sk.map((s, i) => `<button class="mn-card" data-slot="${i}" style="--c:${ELEMENTS[s[1]].color}">
-      <span class="mn-tag">버튼 ${i + 1}</span>
-      <span class="mn-ics">${ic(s, s[1], 30)}<i>+</i>${ic(linkMove(s), s[1], 30)}</span>
-      <b>${slotName(s)}</b><small>${s[3] ? slotDesc(s) : '② 칸이 비어 있어요. 합치면 더 강해져요'}</small>
-      <span class="mn-foot">쿨 ${slotCd(s).toFixed(1)}초 <em>바꾸기 ›</em></span></button>`).join('')}</div>
-    <div class="mn-sec">궁극기 <small>재료 3개로 따로 만들어요 · 쿨이 길고 저스트 회피로 줄어요</small></div>
+      <span class="mn-tag">${i + 1}</span>
+      <span class="mn-ics">${ic(s, s[1], 34)}<i>+</i>${ic(linkMove(s), s[1], 34)}</span>
+      <b>${slotName(s)}</b><small>${s[3] ? slotDesc(s) : '② 칸을 채우면 합체돼요'}</small><small class="mn-cd">쿨 ${slotCd(s).toFixed(1)}초</small></button>`).join('')}</div>
+    <div class="mn-sec">궁극기</div>
     <button class="mn-card mn-ult" data-ultopen style="--c:${ELEMENTS[u.els[0]].color}">
-      <span class="mn-ics">${ul.map(m => ic(m, m[1], 26)).join('<i>+</i>')}<i>=</i><span data-ult></span></span>
-      <span class="lo-ct"><b>${LOADOUT.ultName || '이름 없는 궁극기'}</b><small>${ul.map(slotName).join(' + ')}</small></span>
-      <span class="mn-foot"><em>바꾸기 ›</em></span></button>
+      <span class="mn-ics">${ul.map(m => ic(m, m[1], 28)).join('<i>+</i>')}<i>=</i><span data-ult></span></span>
+      <b>${LOADOUT.ultName || '이름 없는 궁극기'}</b></button>
     <button class="lo-go">저장하고 나가기</button>`;
   else if (loMode[0] === 'skills') { const s = sk[loMode[1]], L = linkMove(s), job = !!s[2], c = ELEMENTS[s[1]].color;
     const slotB = (i, m, lab) => `<button class="fz-slot${i === loPart ? ' on' : ''}" data-part="${i}" style="--c:${c}">
