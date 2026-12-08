@@ -134,6 +134,15 @@ const JOBS = {
                        10: [{ id: 'a', name: '재생', desc: '골렘이 3초 만에 돌아온다' }, { id: 'b', name: '바위', desc: '골렘 체력 2배' }] } },
 };
 const SUMMON = { golemHp: 60, golemDmg: 7, golemCd: 1.1, golemSpeed: 55, respawn: 8, taunt: 260, markTime: 3, markMul: 1.25 };
-const JOB_CFG = { maxLv: 10, xpPer: lv => 25 * lv, killXp: { charger: 8, shooter: 8, boss: 80 } };
+// 전직: Lv5·10·15 갈림길마다 단련 둘 또는 전직. 전직을 고른 수만큼 단계가 오른다(1단계 = 직업다운 특기, 2단계 = 스킬 위력 +15%, 3단계 = 궁극기 위력 ×4)
+const ADV = {
+  knight:   { name: '마검사',   desc: '검에 성질을 싣는다(화염·냉기·번개·바람)' },
+  mage:     { name: '원소술사', desc: '합체 ② 위력 +40%, 한 번에 두 번 더 터진다' },
+  rogue:    { name: '암살자',   desc: '치명타 확률 +30%' },
+  summoner: { name: '정령술사', desc: '정령 하나 더, 골렘 체력 +50%' },
+};
+const ADV_TIER = { 2: '스킬 위력 +15%', 3: '궁극기 위력 ×4' };
+const TRAIN15 = [{ id: 'a', name: '불굴', desc: '최대 체력 +40' }, { id: 'b', name: '숙달', desc: '쿨타임 -15%' }];
+const JOB_CFG = { maxLv: 15, xpPer: lv => 25 * lv, killXp: { charger: 8, shooter: 8, boss: 80 } };
 let PROG = (() => { try { const v = JSON.parse(localStorage.getItem('combat_prog_v2')); if (v && v.xp) { v.train = v.train || {}; return v; } } catch (e) {} return { job: null, xp: {}, train: {} }; })();   // 처음엔 직업 없음 → 시작할 때 고름
 function saveProg() { try { localStorage.setItem('combat_prog_v2', JSON.stringify(PROG)); } catch (e) {} }

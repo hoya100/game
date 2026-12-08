@@ -45,7 +45,7 @@ function reset(mode = 'town') {
   if (mode === 'dungeon') { sanitizeLoadout(); startRunJob(); nextWave(); }
 }
 function endLines() {   // 끝 화면에 숙련 결과
-  const out = [`${curJob().name} 숙련 +${S.runXp}` + (S.runLvUp ? `  ·  Lv ${S.runLvUp}` : '')];
+  const out = [`${jobTitle()} 숙련 +${S.runXp}` + (S.runLvUp ? `  ·  Lv ${S.runLvUp}` : '')];
   if (S.runNew.length) out.push('새 부품: ' + S.runNew.join(', '));
   return out;
 }

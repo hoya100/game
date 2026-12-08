@@ -42,7 +42,7 @@ function picker(cur, link) {   // 스킬 카드 + (열렸으면) 성질. link: �
     ${lockedHint()}`;
 }
 function renderLoadout() {
-  const sk = LOADOUT.skills, ul = LOADOUT.ult, u = ultParts(), title = `<b class="lo-title">공방 · ${curJob().name}</b>`;
+  const sk = LOADOUT.skills, ul = LOADOUT.ult, u = ultParts(), title = `<b class="lo-title">공방 · ${jobTitle()}</b>`;
   let h;
   const ic = (m, el, z) => m ? `<span data-ic="${slotIcon(m)},${el},${z}"></span>` : `<span class="fz-empty sm">?</span>`;
   if (!loMode) { const F = loFocus, isU = F === 3, fs = isU ? null : sk[F];
@@ -50,13 +50,13 @@ function renderLoadout() {
     const info = isU
       ? `<div class="ds-h">${LOADOUT.ultName || '이름 없는 궁극기'}</div><div class="ds-sub">궁극기</div><hr>
          <div class="ds-desc">${u.names.map((n, i) => '①②③'[i] + ' ' + n).join(' → ')} 순서로 크게 터진다.</div>
-         <table class="ds-st"><tr><td>재료</td><td>${ul.map(slotName).join(' · ')}</td></tr><tr><td>위력</td><td>×${SKILL_CFG.ultMul}</td></tr><tr><td>쿨타임</td><td>길다 · 저스트 회피로 줄어듦</td></tr></table>`
+         <table class="ds-st"><tr><td>재료</td><td>${ul.map(slotName).join(' · ')}</td></tr><tr><td>위력</td><td>×${ultMulNow()}</td></tr><tr><td>쿨타임</td><td>길다 · 저스트 회피로 줄어듦</td></tr></table>`
       : `<div class="ds-h">${slotName(fs)}</div><div class="ds-sub">스킬 ${F + 1}</div><hr>
          <div class="ds-desc">${fs[3] ? slotDesc(fs) : slotDesc(fs) + '<br><span class="ds-dim">② 칸을 채우면 합체된다.</span>'}</div>
          <table class="ds-st"><tr><td>① 길</td><td>${moveName(fs)}</td></tr><tr><td>② 터짐</td><td>${fs[3] ? moveName(linkMove(fs)) : '—'}</td></tr>
          ${fs[1] !== 'none' ? `<tr><td>성질</td><td>${ELEMENTS[fs[1]].name}</td></tr>` : ''}<tr><td>쿨타임</td><td>${slotCd(fs).toFixed(1)}초</td></tr></table>`;
     h = `<div class="ds">
-      <div class="ds-left"><div class="ds-title">${curJob().name} · 기술</div>
+      <div class="ds-left"><div class="ds-title">${jobTitle()} · 기술</div>
         ${sk.map((s, i) => row(i, ic(s, s[1], 30) + ic(linkMove(s), s[1], 30), slotName(s))).join('')}
         <div class="ds-sep"></div>${row(3, '<span data-ult></span>', LOADOUT.ultName || '이름 없는 궁극기')}
       </div>
@@ -79,7 +79,7 @@ function renderLoadout() {
     <button class="lo-go">완료</button>`; }
   else h = `
     <div class="lo-head"><button class="lo-back">← 뒤로</button><b class="lo-title">궁극기 만들기</b></div>
-    <div class="lo-rule">${u.names.map((n, i) => '①②③'[i] + ' ' + n).join(' → ')} 순서로 크게 터진다${u.els.some(k => k !== 'none') ? ', ' + u.els.filter(k => k !== 'none').map(k => `<em style="color:${ELEMENTS[k].color}">${ELEMENTS[k].name}</em>`).join(' + ') + ' 효과가 모두 붙는다' : ''} (위력 ×${SKILL_CFG.ultMul})</div>
+    <div class="lo-rule">${u.names.map((n, i) => '①②③'[i] + ' ' + n).join(' → ')} 순서로 크게 터진다${u.els.some(k => k !== 'none') ? ', ' + u.els.filter(k => k !== 'none').map(k => `<em style="color:${ELEMENTS[k].color}">${ELEMENTS[k].name}</em>`).join(' + ') + ' 효과가 모두 붙는다' : ''} (위력 ×${ultMulNow()})</div>
     <div class="lo-row">${ul.map((s, i) => `<button class="lo-slot${i === loUlt ? ' on' : ''}" data-ui="${i}" style="--c:${ELEMENTS[s[1]].color}"><span class="lo-num">재료 ${i + 1}</span><span data-ic="${slotIcon(s)},${s[1]},22"></span><b>${slotName(s)}</b></button>`).join('')}</div>
     <div class="lo-cap">재료 ${loUlt + 1}에 넣을 것</div>
     ${picker(ul[loUlt])}
@@ -126,13 +126,13 @@ function renderShrine() {
   SH.innerHTML = `<div class="sh-head">${head}</div>
   <div class="sh-cards">${Object.keys(JOBS).map(id => { const J = JOBS[id], lv = jobLv(id), on = PROG.job === id, used = PROG.xp[id] !== undefined, tr = PROG.train[id] || {};
     return `<div class="sh-card${on ? ' on' : ''}" style="--c:${J.color}">
-      <div class="sh-name"><b>${J.name}</b><small>${J.fam}</small><span>Lv ${lv}</span></div>
+      <div class="sh-name"><b>${[5, 10, 15].some(l => tr[l] === 'c' && lv >= l) ? ADV[id].name : J.name}</b><small>${J.fam}</small><span>Lv ${lv}</span></div>
       <div class="sh-bar"><i style="width:${Math.round(jobXpFrac(id) * 100)}%"></i></div>
       <div class="sh-row"><em>공격</em>${J.atkDesc}</div>
       <div class="sh-row"><em>패시브</em>${J.passive}</div>
       <div class="sh-row"><em>모양</em>${Object.keys(J.shapes).map(l => `<span class="${used && lv >= +l ? 'got' : 'no'}">Lv${l} ${SHAPES[J.shapes[l]].name}</span>`).join(' · ')}</div>
       <div class="sh-row"><em>스킬</em>${Object.keys(J.skills).map(l => `<span class="${used && lv >= +l ? 'got' : 'no'}">Lv${l} ${J.skills[l].name}</span>`).join(' · ')}</div>
-      ${shFirst ? '' : [5, 10].map(l => `<div class="sh-tr"><em>Lv${l} 단련</em>${J.train[l].map(o =>
+      ${shFirst || !on ? '' : [5, 10, 15].map(l => `<div class="sh-tr"><em>Lv${l}</em>${[...(J.train[l] || TRAIN15), (n => ({ id: 'c', name: n === 1 ? '전직: ' + ADV[id].name : '전직 ' + n + '단계', desc: n === 1 ? ADV[id].desc : ADV_TIER[n] }))([5, 10, 15].filter(k => k < l && tr[k] === 'c').length + 1)].map(o =>
         `<button class="lo-opt${tr[l] === o.id ? ' on' : ''}" data-tr="${id},${l},${o.id}" ${lv < l || !used ? 'disabled' : ''}><b>${o.name}</b><small>${o.desc}</small></button>`).join('')}</div>`).join('')}
       <button class="lo-opt sh-pick${on ? ' on' : ''}" data-job="${id}" ${on ? 'disabled' : ''}>${on ? '사용 중' : '이 직업으로'}</button>
     </div>`; }).join('')}</div>`;

@@ -1,7 +1,7 @@
 // 직업 고유 동작 스킬 (기사·마법사·도적·소환사). 공방에서 고른 성질(els)이 붙는다.
 'use strict';
-const sumPow = () => T('summoner', 5, 'b') ? 1.4 : 1, sumExtra = () => T('summoner', 5, 'a') ? 1 : 0;
-const golemMaxHp = () => SUMMON.golemHp * (T('summoner', 10, 'b') ? 2 : 1);
+const sumPow = () => T('summoner', 5, 'b') ? 1.4 : 1, sumExtra = () => (T('summoner', 5, 'a') ? 1 : 0) + (advIs('summoner') ? 1 : 0);
+const golemMaxHp = () => SUMMON.golemHp * (T('summoner', 10, 'b') ? 2 : 1) * (advIs('summoner') ? 1.5 : 1);
 const marked = e => S.mark && S.mark.e === e && S.mark.t > 0;
 const summonTarget = (x, y, r) => (S.mark && S.mark.t > 0 && S.mark.e.hp > 0 && S.enemies.includes(S.mark.e)) ? S.mark.e : nearestFrom(x, y, r);
 // 합체: 오래 가는 직업 스킬은 ②를 최대 max번까지만
