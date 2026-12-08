@@ -194,6 +194,7 @@ const ART = (() => {
     if (shape === 'nova') { g.beginPath(); g.arc(0, 0, s * 0.55, 0, 7); g.stroke(); g.beginPath(); g.arc(0, 0, s * 0.16, 0, 7); g.fill(); }
     if (shape.startsWith('J:')) { g.font = `bold ${Math.round(s * 0.9)}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(shape.slice(2), 0, s * 0.05); g.textBaseline = 'alphabetic'; }
     if (shape === 'spirit') { g.beginPath(); g.arc(-s * 0.1, s * 0.05, s * 0.32, 0, 7); g.fill(); g.beginPath(); g.arc(s * 0.45, -s * 0.4, s * 0.12, 0, 7); g.fill(); g.beginPath(); g.arc(-s * 0.55, -s * 0.45, s * 0.09, 0, 7); g.fill(); }
+    if (shape === 'totem') { g.fillRect(-s * 0.08, -s * 0.1, s * 0.16, s * 0.7); g.fillRect(-s * 0.32, -s * 0.6, s * 0.64, s * 0.5); }
     if (shape === 'lance') { g.beginPath(); g.moveTo(-s * 0.65, 0); g.lineTo(0, -s * 0.22); g.lineTo(s * 0.7, 0); g.lineTo(0, s * 0.22); g.closePath(); g.fill(); }
     if (els.length > 1) els.forEach((k, i) => { const a = -Math.PI / 2 + i * 2 * Math.PI / els.length; g.fillStyle = ELEMENTS[k].color; g.beginPath(); g.arc(Math.cos(a) * s * 0.85, Math.sin(a) * s * 0.85, s * 0.13, 0, 7); g.fill(); });
     g.lineWidth = 1.5; g.strokeStyle = 'rgba(255,255,255,0.35)'; g.beginPath(); g.arc(0, 0, s, 0, 7); g.stroke();
@@ -219,6 +220,11 @@ const ART = (() => {
   function guard(g, p, G) {   // 방패: 정면 호 / 자세: 둘레 원
     g.strokeStyle = G.omni ? 'rgba(255,220,140,0.6)' : (G.age < 0.3 ? '#ffe9a8' : 'rgba(255,220,140,0.7)'); g.lineWidth = 5;
     g.beginPath(); if (G.omni) g.arc(p.x, p.y, 26, 0, 7); else g.arc(p.x, p.y, 24, G.dir - 0.9, G.dir + 0.9); g.stroke();
+  }
+  function totem(g, t) {   // 토템: 작은 기둥 + 범위 원
+    const c = ELEMENTS[t.els[0]].color;
+    g.strokeStyle = c; g.globalAlpha = 0.35; g.lineWidth = 1.5; g.beginPath(); g.arc(t.x, t.y, t.r, 0, 7); g.stroke(); g.globalAlpha = 1;
+    g.fillStyle = '#5b4a3a'; g.fillRect(t.x - 4, t.y - 4, 8, 18); g.fillStyle = c; g.fillRect(t.x - 9, t.y - 18, 18, 14);
   }
   function rune(g, r) {   // 내 마법진(파란색, 보스 예고의 빨강과 구분)
     const k = 1 - r.t / r.max, c = ELEMENTS[r.els[0]].color;
@@ -273,5 +279,5 @@ const ART = (() => {
     g.textAlign = 'center'; g.fillText(f.text, f.x, f.y); g.globalAlpha = 1;
   }
 
-  return { room, torch, darkness, player, shatter, spotLabel, spirit, summon, clone, guard, rune, cooldown, enemy, telegraph, shot, slash, wave, skillIcon, pshot, nova, zap, charge, slam, hazRing, ringTell, bossBar, ending, ring, spark, edge, dodgeTrail, popText };
+  return { room, torch, darkness, player, shatter, spotLabel, spirit, summon, totem, clone, guard, rune, cooldown, enemy, telegraph, shot, slash, wave, skillIcon, pshot, nova, zap, charge, slam, hazRing, ringTell, bossBar, ending, ring, spark, edge, dodgeTrail, popText };
 })();

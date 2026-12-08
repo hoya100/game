@@ -34,7 +34,7 @@ function reset(mode = 'town') {
   const P = CFG.player;
   setMap(mode === 'town' ? TOWN_MAP : ROOM_MAP);
   S = {
-    mode, paused: false, spirits: [], summons: [], runes: [], clone: null, stealth: 0, runXp: 0, runNew: [], runLvUp: 0, skillCd: [0, 0, 0], pshots: [], ultQueue: [],
+    mode, paused: false, spirits: [], summons: [], runes: [], totems: [], clone: null, stealth: 0, runXp: 0, runNew: [], runLvUp: 0, skillCd: [0, 0, 0], pshots: [], ultQueue: [],
     t: 0, timeScale: 1, slowLeft: 0, wave: 0, dead: false, over: null, endT: 0, slams: [], rings: [], hitstop: 0, shake: 0, edge: null, ultPulse: 0,
     p: { x: W / 2, y: H - TILE * 2.5, size: P.size, hp: maxHp(), maxHp: maxHp(), face: -Math.PI / 2, stamina: CFG.dodge.staminaMax,
          dodgeCd: 0, dodging: 0, dodgeAge: 9, dodgeDir: 0, justUsed: false, invuln: 0, hurt: 0, atkCd: 0, empower: false, casting: 0 },
@@ -456,6 +456,7 @@ function draw() {
   for (const s of S.slams) ART.slam(g, s, 1 - s.t / s.max);
   for (const h of S.rings) ART.hazRing(g, h);
   for (const r of S.runes) ART.rune(g, r);
+  for (const t of S.totems) ART.totem(g, t);
   for (const f of S.texts) ART.popText(g, f);
   if (S.timeScale < 1) { g.fillStyle = 'rgba(120,160,255,0.10)'; g.fillRect(0, 0, W, H); }
   drawHud();

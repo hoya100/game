@@ -64,6 +64,7 @@ const SHAPES = {
   fan:   { name: '부채',  cd: 4.0, dmg: 14 },   // 세 갈래
   nova:  { name: '파동',  cd: 5.0, dmg: 26, r: 110 },   // 내 주위 원형
   lance: { name: '찌르기', cd: 4.0, dmg: 30, dist: 150 },  // 앞으로 돌진하며 벰
+  totem: { name: '토템', cd: 6.0, dmg: 9, r: 90, life: 4 },   // 내 자리에 세워 두면 주기적으로 주변을 침(소환사 부품)
 };
 const ELEMENTS = {
   fire:  { name: '화염', color: '#ff7a3a', desc: '2초 동안 불탐' },
@@ -83,7 +84,7 @@ function saveLoadout() { try { localStorage.setItem('combat_loadout_v1', JSON.st
 // 직업 = 표 한 줄: 기본 공격, 패시브, 숙련 레벨마다 여는 부품. 연 부품은 어느 직업에서든 섞어 쓸 수 있다(직업 섞기 자유).
 // 처음부터 있는 부품: 모양 '탄', 성질 '화염'. 숙련은 그 직업으로 적을 쓰러뜨리면 오른다.
 const STARTER = { shape: ['bolt'], el: ['fire'] };
-// skills: 숙련 Lv1/5/10에 얻는 직업 고유 동작 스킬(act). 성질은 공방에서 따로 골라 붙인다. 얻은 스킬은 다른 직업에서도 장착 가능(궁극기 재료는 안 됨).
+// skills: 숙련 Lv1/5/10에 얻는 직업 고유 동작 스킬(act). 성질은 공방에서 따로 골라 붙인다. 얻은 스킬은 다른 직업에서도 장착·궁극기 재료로 사용 가능(궁극기면 크게 발동).
 // train: Lv5·Lv10 단련 갈림길. 둘 중 하나를 고르고(언제든 바꿀 수 있음), 그 직업일 때 효과가 붙는다.
 const JOBS = {
   knight:   { name: '기사',   fam: '전사', color: '#e0b060', atkDesc: '넓게 베기',
@@ -112,7 +113,7 @@ const JOBS = {
                        10: [{ id: 'a', name: '잔상', desc: '회피 무적 +50%' }, { id: 'b', name: '연격', desc: '공격 속도 +30%' }] } },
   summoner: { name: '소환사', fam: '소환', color: '#ff9ad0', atkDesc: '지팡이 휘두르기',
               attack: { kind: 'melee', range: 56, arc: 1.4, dmg: 8, cd: 0.35 },
-              passive: '소환수 지속시간 +30%', unlock: {},
+              passive: '소환수 지속시간 +30%', unlock: { 1: ['shape', 'totem'] },
               skills: { 1: { name: '늑대 계약', act: 'wolf', cd: 8, desc: '늑대가 달려가 물어뜯음(10초)' },
                         5: { name: '바위 골렘', act: 'golem', cd: 12, desc: '골렘이 적을 끌어당기고 대신 맞음(8초)' },
                         10: { name: '원소 정령', act: 'elemental', cd: 10, desc: '정령 2마리가 멀리서 사격(10초)' } },

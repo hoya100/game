@@ -12,7 +12,7 @@ function partSource(kind, key) {   // 이 부품을 여는 직업·레벨 (처�
 function partOpen(kind, key) { const s = partSource(kind, key); return !s || (s.id && PROG.xp[s.id] !== undefined && jobLv(s.id) >= s.lv); }   // Lv1 부품은 그 직업을 골라 보면 열림
 function sanitizeLoadout() {   // 잠긴 부품은 기본 부품으로
   for (const list of [LOADOUT.skills, LOADOUT.ult]) for (const s of list) {
-    if (s[2] && (list === LOADOUT.ult || !JOBS[s[2].split(':')[0]] || !uniqueOpen(s[2]))) s.length = 2;   // 궁극기 재료엔 직업 스킬 불가
+    if (s[2] && (!JOBS[s[2].split(':')[0]] || !uniqueOpen(s[2]))) s.length = 2;
     if (s[2]) { if (!partOpen('el', s[1])) s[1] = 'fire'; continue; }
     if (!SHAPES[s[0]]) s[0] = 'bolt';
     if (!partOpen('shape', s[0])) s[0] = 'bolt'; if (!partOpen('el', s[1])) s[1] = 'fire';
@@ -64,13 +64,14 @@ function startRunJob() {   // 던전 시작 때 직업 패시브 적용
 }
 
 const skillName = (shape, el) => ELEMENTS[el].name + ' ' + SHAPES[shape].name;
-function ultParts() {
+const moveName = s => s[2] ? uniqueDef(s[2]).name : SHAPES[s[0]].name;
+function ultParts() {   // 앞 두 재료의 동작(모양 또는 직업 스킬)이 차례로, 성질은 셋 다
   const s = LOADOUT.ult;
-  return { shapes: [s[0][0], s[1][0]], els: s.map(x => x[1]) };
+  return { moves: [s[0], s[1]], names: [moveName(s[0]), moveName(s[1])], icon: slotIcon(s[1]), els: s.map(x => x[1]) };
 }
 function ultSuggest() {   // 추천 이름 (유저가 바꿀 수 있음)
   const u = ultParts(), e = [...new Set(u.els)].map(k => ELEMENTS[k].name);
-  return [e.join('') + ' ' + SHAPES[u.shapes[1]].name, e[0] + '의 ' + SHAPES[u.shapes[0]].name + SHAPES[u.shapes[1]].name, '이름 없는 ' + SHAPES[u.shapes[1]].name];
+  return [e.join('') + ' ' + u.names[1], e[0] + '의 ' + u.names[0] + ' ' + u.names[1], '이름 없는 ' + u.names[1]];
 }
 
 function castSkill(i) {
@@ -83,8 +84,12 @@ function castSkill(i) {
 }
 function releaseUlt() {
   const u = ultParts();
-  fireShape(u.shapes[0], u.els, SKILL_CFG.ultMul, true);
-  S.ultQueue.push({ t: SKILL_CFG.ultGap, shape: u.shapes[1], els: u.els });
+  fireMove(u.moves[0], u.els);
+  S.ultQueue.push({ t: SKILL_CFG.ultGap, move: u.moves[1], els: u.els });
+}
+function fireMove(s, els) {   // 궁극기 한 동작: 직업 스킬이면 큰 버전, 아니면 큰 모양
+  if (s[2]) doAction(uniqueDef(s[2]).act, els, SKILL_CFG.ultMul, true); else fireShape(s[0], els, SKILL_CFG.ultMul, true);
+  S.shake = Math.max(S.shake, CFG.feel.shakeUlt * 0.7);
 }
 function aimDir() { const p = S.p, t = nearest(600); return t ? Math.atan2(t.y - p.y, t.x - p.x) : p.face; }
 
@@ -101,6 +106,11 @@ function fireShape(shape, els, mul, big, mods = {}) {
     for (const e of S.enemies) if (e.state !== 'spawn' && Math.hypot(e.x - p.x, e.y - p.y) < R + e.r) applyHit(e, dmg, Math.atan2(e.y - p.y, e.x - p.x), els);
   }
   if (shape === 'spirit' && false) { const c = big ? 4 : (n || 1), life = (big ? 8 : sh.life) * (T('summoner', 10, 'a') ? 2 : 1); for (let i = 0; i < c; i++) addSpirit(els, mul * sh.dmg / 6 * (T('summoner', 5, 'b') ? 1.5 : 1), life); }
+  if (shape === 'totem') {   // 토템: 세워 두면 0.5초마다 주변을 침
+    const c = big ? 3 : 1;
+    for (let i = 0; i < c; i++) { const a = dir + i * 2.09, off = big ? 110 : 0;
+      S.totems.push({ x: p.x + Math.cos(a) * off, y: p.y + Math.sin(a) * off, t: (big ? 6 : sh.life) * (PROG.job === 'summoner' ? 1.3 : 1), r: big ? 130 : sh.r, dmg, els, cd: 0 }); }
+  }
   if (shape === 'lance') {
     const dist = big ? 320 : sh.dist * (mods.dist || 1);
     p.lunge = { dir, left: dist, speed: big ? 1400 : 1000, dmg, els, hit: new Set(), width: big ? 60 : 32 * (mods.width || 1) };
@@ -134,7 +144,9 @@ function updateSkills(dt) {
   const p = S.p;
   for (let i = 0; i < 3; i++) S.skillCd[i] -= dt;
   updateSpirits(dt); updateJobSkills(dt);
-  for (const q of S.ultQueue) { q.t -= dt; if (q.t <= 0) { fireShape(q.shape, q.els, SKILL_CFG.ultMul, true); q.done = true; } }
+  for (const t of S.totems) { t.t -= dt; t.cd -= dt; if (t.cd <= 0) { t.cd = 0.5; burst(t.x, t.y, t.r, t.dmg, t.els); } }
+  S.totems = S.totems.filter(t => t.t > 0);
+  for (const q of S.ultQueue) { q.t -= dt; if (q.t <= 0) { fireMove(q.move, q.els); q.done = true; } }
   S.ultQueue = S.ultQueue.filter(q => !q.done);
   if (p.lunge) {
     const L = p.lunge, step = Math.min(L.left, L.speed * dt);

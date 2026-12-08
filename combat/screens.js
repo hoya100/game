@@ -35,7 +35,7 @@ function renderLoadout() {
       <div class="lo-line">${Object.keys(ELEMENTS).map(k => partOpen('el', k)
         ? `<button class="lo-opt${cur[1] === k ? ' on' : ''}" data-el="${k}" style="--c:${ELEMENTS[k].color}"><i></i>${ELEMENTS[k].name}</button>`
         : lockBtn('el', k)).join('')}</div>
-      ${loSel[0] === 'ult' ? '' : `<div class="lo-lab">직업<br>스킬</div>
+      ${`<div class="lo-lab">직업<br>스킬</div>
       <div class="lo-line lo-uniq">${uniq.length ? uniq.map(u => `<button class="lo-opt${cur[2] === u ? ' on' : ''}" data-uid="${u}" style="--c:${JOBS[u.split(':')[0]].color}"><span data-ic="J:${uniqueDef(u).name[0]},${cur[1]},20"></span>${uniqueDef(u).name}</button>`).join('')
         : '<span class="lo-cap">직업 숙련 Lv1·5·10에 생겨요</span>'}</div>`}
     </div>
@@ -43,12 +43,12 @@ function renderLoadout() {
   <div class="lo-right">
     <div class="lo-cap">궁극기 만들기 · 재료 3개를 섞어요</div>
     <div class="lo-slots">${ul.map((s, i) => slotBtn('ult', i, s, true)).join('')}</div>
-    <div class="lo-result"><span data-ult></span><div class="lo-rule">① ${SHAPES[u.shapes[0]].name} → ② ${SHAPES[u.shapes[1]].name} 순서로 크게 터지고<br>${u.els.map(k => `<em style="color:${ELEMENTS[k].color}">${ELEMENTS[k].name}</em>`).join(' + ')} 효과가 모두 붙어요 (×${SKILL_CFG.ultMul})</div></div>
+    <div class="lo-result"><span data-ult></span><div class="lo-rule">① ${u.names[0]} → ② ${u.names[1]} 순서로 크게 터지고<br>${u.els.map(k => `<em style="color:${ELEMENTS[k].color}">${ELEMENTS[k].name}</em>`).join(' + ')} 효과가 모두 붙어요 (×${SKILL_CFG.ultMul})</div></div>
     <div class="lo-namerow"><input class="lo-in" maxlength="12" placeholder="궁극기 이름"><button class="lo-opt lo-rec">추천</button></div>
     <button class="lo-go">저장하고 나가기</button>
   </div>`;
   LO.querySelectorAll('[data-ic]').forEach(el => { const [sh, e, z] = el.dataset.ic.split(','); el.appendChild(iconCanvas(sh, [e], +z)); });
-  LO.querySelector('[data-ult]').appendChild(iconCanvas(u.shapes[1], u.els, 38));
+  LO.querySelector('[data-ult]').appendChild(iconCanvas(u.icon, u.els, 38));
   const inp = LO.querySelector('.lo-in'); inp.value = LOADOUT.ultName || '';
   inp.oninput = () => { LOADOUT.ultName = inp.value; };
   LO.querySelector('.lo-rec').onclick = () => { const s = ultSuggest(); inp.value = LOADOUT.ultName = s[loSug++ % s.length]; };

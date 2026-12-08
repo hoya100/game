@@ -3,33 +3,36 @@
 const sumLife = () => (PROG.job === 'summoner' ? 1.3 : 1) * (T('summoner', 10, 'a') ? 2 : 1);
 const sumPow = () => T('summoner', 5, 'b') ? 1.5 : 1, sumExtra = () => T('summoner', 5, 'a') ? 1 : 0;
 
-function doAction(act, els, mul) {
-  const p = S.p, dir = aimDir(), t = nearest(600);
-  if (act === 'guard') p.guard = { t: 0.6, age: 0, dir, omni: false, els, mul, cd: 0 };
-  if (act === 'stance') p.guard = { t: 4, age: 0, dir, omni: true, els, mul, cd: 0 };
+// big = 궁극기 재료로 쓰였을 때의 큰 버전
+function doAction(act, els, mul, big) {
+  const p = S.p, dir = aimDir(), t = nearest(600), B = big ? 1 : 0;
+  if (act === 'guard') p.guard = big ? { t: 3, age: 0, dir, omni: true, els, mul, cd: 0 } : { t: 0.6, age: 0, dir, omni: false, els, mul, cd: 0 };
+  if (act === 'stance') p.guard = { t: big ? 6 : 4, age: 0, dir, omni: true, els, mul, cd: 0 };
   if (act === 'leap') {
     const tg = nearest(260), tx = tg ? tg.x : p.x + Math.cos(dir) * 160, ty = tg ? tg.y : p.y + Math.sin(dir) * 160;
-    p.leap = { sx: p.x, sy: p.y, tx, ty, t: 0, max: 0.35, els, dmg: 35 * mul }; p.invuln = Math.max(p.invuln, 0.45);
+    p.leap = { sx: p.x, sy: p.y, tx, ty, t: 0, max: 0.35, els, dmg: 35 * mul, R: big ? 170 : 90 }; p.invuln = Math.max(p.invuln, 0.45);
   }
   if (act === 'blink') {
-    burst(p.x, p.y, 70, 15 * mul, els);
+    burst(p.x, p.y, big ? 160 : 70, 15 * mul, els);
     const m = moveInput(), a = (m.x || m.y) ? Math.atan2(m.y, m.x) : (t ? Math.atan2(p.y - t.y, p.x - t.x) : dir);
     for (let i = 0; i < 17; i++) moveBody(p, Math.cos(a) * 10, Math.sin(a) * 10, p.size / 2);
     p.invuln = Math.max(p.invuln, 0.15); S.trails.push({ x: p.x, y: p.y, a: 1 });
+    if (big) burst(p.x, p.y, 160, 15 * mul, els);
   }
-  if (act === 'rune') { const x = t ? t.x : p.x + Math.cos(dir) * 150, y = t ? t.y : p.y + Math.sin(dir) * 150; S.runes.push({ x, y, t: 1, max: 1, r: 110, dmg: 50 * mul, els }); }
+  if (act === 'rune' && big) for (let i = 0; i < 5; i++) { const a = i * 1.257; S.runes.push({ x: p.x + Math.cos(a) * 150, y: p.y + Math.sin(a) * 120, t: 0.8, max: 0.8, r: 120, dmg: 50 * mul, els }); }
+  if (act === 'rune' && !big) { const x = t ? t.x : p.x + Math.cos(dir) * 150, y = t ? t.y : p.y + Math.sin(dir) * 150; S.runes.push({ x, y, t: 1, max: 1, r: 110, dmg: 50 * mul, els }); }
   if (act === 'meteor') {
     const ts = S.enemies.filter(e => e.state !== 'spawn').sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y)).slice(0, 3);
-    for (let i = 0; i < 3; i++) { const e = ts[i % Math.max(1, ts.length)]; const x = e ? e.x : p.x + (Math.random() - 0.5) * 300, y = e ? e.y : p.y + (Math.random() - 0.5) * 200;
+    for (let i = 0; i < 3 + B * 4; i++) { const e = ts[i % Math.max(1, ts.length)]; const x = e ? e.x : p.x + (Math.random() - 0.5) * 300, y = e ? e.y : p.y + (Math.random() - 0.5) * 200;
       S.runes.push({ x, y, t: 0.7 + i * 0.3, max: 0.7 + i * 0.3, r: 90, dmg: 45 * mul, els }); }
   }
-  if (act === 'smoke') { S.stealth = 2.5; p.ambush = true; S.fx.push({ type: 'nova', x: p.x, y: p.y, R: 80, color: '#556', t: 0.4, max: 0.4 }); }
-  if (act === 'knives') for (let i = 0; i < 3; i++) { const a = dir + (i - 1) * 0.07;
+  if (act === 'smoke') { if (big) burst(p.x, p.y, 130, 20 * mul, els); S.stealth = big ? 4.5 : 2.5; p.ambush = true; S.fx.push({ type: 'nova', x: p.x, y: p.y, R: 80, color: '#556', t: 0.4, max: 0.4 }); }
+  if (act === 'knives') for (let i = 0; i < (big ? 16 : 3); i++) { const a = big ? dir + i * Math.PI / 8 : dir + (i - 1) * 0.07;
     S.pshots.push({ x: p.x, y: p.y, vx: Math.cos(a) * 720, vy: Math.sin(a) * 720, r: 6, dmg: 12 * mul, els, life: 0.8, pierce: true, hit: new Set(), dir: a }); }
-  if (act === 'clone') S.clone = { x: p.x, y: p.y, t: 5 };
-  if (act === 'wolf') for (let i = 0; i <= sumExtra(); i++) S.summons.push({ kind: 'wolf', x: p.x + i * 20, y: p.y, t: 10 * sumLife(), els, dmg: 8 * mul * sumPow(), cd: 0 });
-  if (act === 'golem') S.summons.push({ kind: 'golem', x: p.x + Math.cos(dir) * 50, y: p.y + Math.sin(dir) * 50, t: 8 * sumLife(), els, dmg: 12 * mul * sumPow(), cd: 0.5, hp: 80 * (T('summoner', 10, 'b') ? 2 : 1), maxHp: 80 * (T('summoner', 10, 'b') ? 2 : 1) });
-  if (act === 'elemental') for (let i = 0; i < 2 + sumExtra(); i++) addSpirit(els, 1.6 * mul * sumPow(), 10 * sumLife());
+  if (act === 'clone') S.clone = { x: p.x, y: p.y, t: big ? 9 : 5 };
+  if (act === 'wolf') for (let i = 0; i <= sumExtra() + B * 2; i++) S.summons.push({ kind: 'wolf', x: p.x + i * 20, y: p.y, t: 10 * sumLife(), els, dmg: 8 * mul * sumPow(), cd: 0 });
+  if (act === 'golem') S.summons.push({ kind: 'golem', x: p.x + Math.cos(dir) * 50, y: p.y + Math.sin(dir) * 50, t: 8 * sumLife(), els, dmg: 12 * mul * sumPow(), cd: 0.5, hp: 80 * (T('summoner', 10, 'b') ? 2 : 1) * (big ? 3 : 1), maxHp: 80 * (T('summoner', 10, 'b') ? 2 : 1) * (big ? 3 : 1) });
+  if (act === 'elemental') for (let i = 0; i < 2 + sumExtra() + B * 2; i++) addSpirit(els, 1.6 * mul * sumPow(), 10 * sumLife());
 }
 function burst(x, y, R, dmg, els) {
   S.fx.push({ type: 'nova', x, y, R, color: ELEMENTS[els[0]].color, t: 0.3, max: 0.3 });
@@ -63,7 +66,7 @@ function updateJobSkills(dt) {
   if (p.leap) {
     const L = p.leap; L.t += dt; const k = Math.min(1, L.t / L.max);
     const nx = L.sx + (L.tx - L.sx) * k, ny = L.sy + (L.ty - L.sy) * k; moveBody(p, nx - p.x, ny - p.y, p.size / 2);
-    if (k >= 1) { burst(p.x, p.y, 90, L.dmg, L.els); S.shake = Math.max(S.shake, 7); p.leap = null; }
+    if (k >= 1) { burst(p.x, p.y, L.R, L.dmg, L.els); S.shake = Math.max(S.shake, 7); p.leap = null; }
   }
   for (const r of S.runes) { r.t -= dt; if (r.t <= 0) { burst(r.x, r.y, r.r, r.dmg, r.els); S.shake = Math.max(S.shake, 4); } }
   S.runes = S.runes.filter(r => r.t > 0);
