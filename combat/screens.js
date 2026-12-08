@@ -18,7 +18,7 @@ function renderLoadout() {
   const editing = loSel[0] === 'ult' ? `궁극기 재료 ${loSel[1] + 1}` : `스킬 ${loSel[1] + 1}`;
   LO.innerHTML = `
   <div class="lo-left">
-    <div class="lo-cap">장착 스킬</div>
+    <div class="lo-cap"><b class="lo-title">공방</b> 장착 스킬</div>
     <div class="lo-slots">${sk.map((s, i) => slotBtn('skills', i, s)).join('')}</div>
     <div class="lo-pick">
       <div class="lo-edit">바꾸는 칸: <b>${editing}</b></div>
@@ -33,7 +33,7 @@ function renderLoadout() {
     <div class="lo-slots">${ul.map((s, i) => slotBtn('ult', i, s, true)).join('')}</div>
     <div class="lo-result"><span data-ult></span><div class="lo-rule">① ${SHAPES[u.shapes[0]].name} → ② ${SHAPES[u.shapes[1]].name} 순서로 크게 터지고<br>${u.els.map(k => `<em style="color:${ELEMENTS[k].color}">${ELEMENTS[k].name}</em>`).join(' + ')} 효과가 모두 붙어요 (×${SKILL_CFG.ultMul})</div></div>
     <div class="lo-namerow"><input class="lo-in" maxlength="12" placeholder="궁극기 이름"><button class="lo-opt lo-rec">추천</button></div>
-    <button class="lo-go">시작</button>
+    <button class="lo-go">저장하고 나가기</button>
   </div>`;
   LO.querySelectorAll('[data-ic]').forEach(el => { const [sh, e, z] = el.dataset.ic.split(','); el.appendChild(iconCanvas(sh, [e], +z)); });
   LO.querySelector('[data-ult]').appendChild(iconCanvas(u.shapes[1], u.els, 50));
@@ -46,4 +46,3 @@ function renderLoadout() {
   LO.querySelector('.lo-go').onclick = () => { LOADOUT.ultName = inp.value.trim(); saveLoadout(); LO.style.display = 'none'; S.paused = false; };
 }
 function openLoadout() { S.paused = true; renderLoadout(); LO.style.display = 'flex'; }
-openLoadout();

@@ -2,16 +2,21 @@
 // 지금은 단순 도형: 주인공 파란 네모, 적 빨간 원.
 'use strict';
 const ART = (() => {
-  let roomCache = null, darkCv = null;
+  const roomCache = new Map(); let darkCv = null;
 
   function room(g, map) {
-    if (!roomCache) {
+    if (!roomCache.has(map)) {
       const W = ROOM_W * TILE, H = ROOM_H * TILE;
-      roomCache = document.createElement('canvas'); roomCache.width = W; roomCache.height = H;
-      const r = roomCache.getContext('2d');
+      const cvs = document.createElement('canvas'); cvs.width = W; cvs.height = H; roomCache.set(map, cvs);
+      const r = cvs.getContext('2d');
       for (let y = 0; y < ROOM_H; y++) for (let x = 0; x < ROOM_W; x++) {
         const ch = map[y][x], px = x * TILE, py = y * TILE;
-        if (ch === '#' || ch === 'T') {           // 벽돌 벽
+        if (ch === 'G') {                         // 던전 입구: 벽에 뚫린 어두운 아치
+          r.fillStyle = '#2b2a33'; r.fillRect(px, py, TILE, TILE);
+          r.fillStyle = '#4a4855'; r.fillRect(px - 6, py, TILE + 12, TILE);
+          r.fillStyle = '#05060a'; r.fillRect(px + 4, py + 8, TILE - 8, TILE - 8);
+          r.beginPath(); r.arc(px + TILE / 2, py + 10, TILE / 2 - 4, Math.PI, 0); r.fill();
+        } else if (ch === '#' || ch === 'T') {    // 벽돌 벽
           r.fillStyle = '#2b2a33'; r.fillRect(px, py, TILE, TILE);
           r.fillStyle = '#3a3944';
           for (let row = 0; row < 3; row++) {
@@ -22,6 +27,15 @@ const ART = (() => {
         } else {                                  // 단색 돌바닥 + 얇은 줄눈
           r.fillStyle = '#1c1d24'; r.fillRect(px, py, TILE, TILE);
           r.fillStyle = '#16171d'; r.fillRect(px, py, TILE, 2); r.fillRect(px, py, 2, TILE);
+          if (ch === 'F') {                       // 공방: 모루 놓인 작업대
+            r.fillStyle = '#3a2a1e'; r.fillRect(px + 2, py + 14, TILE - 4, TILE - 16);
+            r.fillStyle = '#5b5f6b'; r.fillRect(px + 10, py + 6, TILE - 20, 12); r.fillRect(px + 18, py + 18, TILE - 36, 10);
+            r.fillStyle = '#ff8a2a'; r.fillRect(px + 6, py + TILE - 10, 8, 6);
+          }
+          if (ch === 'H') {                       // 직업 사원: 꺼진 돌 제단
+            r.fillStyle = '#34333d'; r.fillRect(px + 4, py + 10, TILE - 8, TILE - 12);
+            r.fillStyle = '#44434f'; r.fillRect(px + 4, py + 10, TILE - 8, 6);
+          }
           if (ch === 'P') {                       // 기둥
             r.fillStyle = 'rgba(0,0,0,0.4)'; r.fillRect(px + 6, py + 10, TILE - 6, TILE - 6);
             r.fillStyle = '#4a4855'; r.fillRect(px + 2, py + 2, TILE - 4, TILE - 4);
@@ -31,7 +45,7 @@ const ART = (() => {
         }
       }
     }
-    g.drawImage(roomCache, 0, 0);
+    g.drawImage(roomCache.get(map), 0, 0);
   }
 
   function torch(g, x, y, t) {
@@ -79,6 +93,12 @@ const ART = (() => {
     if (p.empower) { g.strokeStyle = '#ffd36a'; g.lineWidth = 2; g.strokeRect(p.x - s / 2 - 4, p.y - s / 2 - 4, s + 8, s + 8); }
   }
 
+  function spotLabel(g, s, near) {   // 마을 장소 이름 (전투 화면 아님)
+    g.textAlign = 'center'; g.font = (near ? 'bold ' : '') + '14px sans-serif';
+    g.fillStyle = s.locked ? 'rgba(150,150,160,0.6)' : near ? '#ffd88a' : 'rgba(230,220,200,0.8)';
+    const t = s.name + (s.locked ? ' (준비 중)' : '');
+    if (s.id === 'gate') { g.textAlign = 'left'; g.fillText(t, s.x + TILE * 0.8, s.y + TILE * 0.9); } else g.fillText(t, s.x, s.y - 30);
+  }
   function shatter(g, p, t) {   // 죽음: 파란 네모가 회색 조각으로 부서져 흩어짐
     const s = p.size / 4, k = Math.min(1, t / 0.9);
     for (let i = 0; i < 16; i++) {
@@ -221,5 +241,5 @@ const ART = (() => {
     g.textAlign = 'center'; g.fillText(f.text, f.x, f.y); g.globalAlpha = 1;
   }
 
-  return { room, torch, darkness, player, shatter, enemy, telegraph, shot, slash, wave, skillIcon, pshot, nova, zap, charge, slam, hazRing, ringTell, bossBar, ending, ring, spark, edge, dodgeTrail, popText };
+  return { room, torch, darkness, player, shatter, spotLabel, enemy, telegraph, shot, slash, wave, skillIcon, pshot, nova, zap, charge, slam, hazRing, ringTell, bossBar, ending, ring, spark, edge, dodgeTrail, popText };
 })();

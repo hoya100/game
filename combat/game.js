@@ -10,7 +10,15 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 
-const solid = (tx, ty) => { const r = ROOM_MAP[ty]; if (!r) return true; const c = r[tx]; return c === undefined || c === '#' || c === 'T' || c === 'P'; };
+let MAP = TOWN_MAP, torches = [], spots = [];
+function setMap(m) {
+  MAP = m; torches = []; spots = [];
+  m.forEach((row, y) => [...row].forEach((c, x) => {
+    if (c === 'T') torches.push({ x: x * TILE + TILE / 2, y: y * TILE + TILE / 2 + 6 });
+    if (SPOTS[c]) spots.push({ ...SPOTS[c], x: x * TILE + TILE / 2, y: y * TILE + TILE / 2 });
+  }));
+}
+const solid = (tx, ty) => { const r = MAP[ty]; if (!r) return true; const c = r[tx]; return c === undefined || c !== '.'; };
 const hitsWall = (x, y, hw) => solid(Math.floor((x - hw) / TILE), Math.floor((y - hw) / TILE)) || solid(Math.floor((x + hw) / TILE), Math.floor((y - hw) / TILE)) ||
   solid(Math.floor((x - hw) / TILE), Math.floor((y + hw) / TILE)) || solid(Math.floor((x + hw) / TILE), Math.floor((y + hw) / TILE));
 function moveBody(o, dx, dy, hw) {   // 축별 이동, 벽에 막히면 그 축만 멈춤. 막혔는지 반환
@@ -19,15 +27,14 @@ function moveBody(o, dx, dy, hw) {   // 축별 이동, 벽에 막히면 그 축�
   if (!hitsWall(o.x, o.y + dy, hw)) o.y += dy; else blocked = true;
   return blocked;
 }
-const torches = [];
-ROOM_MAP.forEach((row, y) => [...row].forEach((c, x) => { if (c === 'T') torches.push({ x: x * TILE + TILE / 2, y: y * TILE + TILE / 2 + 6 }); }));
 
 // ---------------- 상태 ----------------
 let S;
-function reset() {
+function reset(mode = 'town') {
   const P = CFG.player;
+  setMap(mode === 'town' ? TOWN_MAP : ROOM_MAP);
   S = {
-    paused: true, skillCd: [0, 0, 0], pshots: [], ultQueue: [],
+    mode, paused: false, skillCd: [0, 0, 0], pshots: [], ultQueue: [],
     t: 0, timeScale: 1, slowLeft: 0, wave: 0, dead: false, over: null, endT: 0, slams: [], rings: [], hitstop: 0, shake: 0, edge: null, ultPulse: 0,
     p: { x: W / 2, y: H - TILE * 2.5, size: P.size, hp: P.hp, face: -Math.PI / 2, stamina: CFG.dodge.staminaMax,
          dodgeCd: 0, dodging: 0, dodgeAge: 9, dodgeDir: 0, justUsed: false, invuln: 0, hurt: 0, atkCd: 0, empower: false, casting: 0 },
@@ -35,7 +42,16 @@ function reset() {
     enemies: [], shots: [], fx: [], texts: [], trails: [],
     stats: { just: 0, dodges: 0, kills: 0, hits: 0, ults: 0 },
   };
-  nextWave();
+  if (mode === 'dungeon') nextWave();
+}
+function nearSpot() {
+  if (S.mode !== 'town') return null;
+  return spots.find(s => Math.hypot(s.x - S.p.x, s.y - S.p.y) < 85) || null;
+}
+function useSpot() {
+  const s = nearSpot(); if (!s || s.locked) return;
+  if (s.id === 'forge') openLoadout();
+  if (s.id === 'gate') reset('dungeon');
 }
 function nextWave() {
   if (S.wave >= CFG.waves.length) {
@@ -60,11 +76,16 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyJ') press('attack');
   if (e.code === 'KeyL') press('ult');
   if (e.code === 'KeyU') press('skill0'); if (e.code === 'KeyI') press('skill1'); if (e.code === 'KeyO') press('skill2');
-  if (S.dead && S.endT > 2.4 && e.code === 'Enter') reset();
+  if (S.dead && S.endT > 2.4 && e.code === 'Enter') reset('town');
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
 function buttons() {   // 화면 좌표(CSS px)
   const r = Math.max(34, Math.min(vw, vh) * 0.1);
+  if (S && S.mode === 'town') {   // 마을: 회피 + 가까운 곳에 들어가기 버튼만
+    const sp = nearSpot(), out = [{ id: 'dodge', x: vw - r * 4.0, y: vh - r * 1.2, r: r * 0.95, label: '회피' }];
+    if (sp) out.push({ id: 'act', x: vw - r * 1.5, y: vh - r * 1.5, r: r * 1.1, label: sp.act, locked: sp.locked });
+    return out;
+  }
   return [
     { id: 'attack', x: vw - r * 1.5, y: vh - r * 1.5, r: r * 1.1, label: '공격' },
     { id: 'dodge', x: vw - r * 4.0, y: vh - r * 1.2, r: r * 0.95, label: '회피' },
@@ -77,7 +98,7 @@ function buttons() {   // 화면 좌표(CSS px)
 cv.addEventListener('pointerdown', e => {
   e.preventDefault();
   if (S.paused) return;
-  if (S.dead) { if (S.endT > 2.4) { reset(); openLoadout(); } return; }
+  if (S.dead) { if (S.endT > 2.4) reset('town'); return; }
   const b = buttons().find(b => Math.hypot(e.clientX - b.x, e.clientY - b.y) < b.r * 1.15);
   if (b) { press(b.id); return; }
   if (e.clientX < vw * 0.5 && stick.id === null) { stick.id = e.pointerId; stick.sx = e.clientX; stick.sy = e.clientY; stick.dx = stick.dy = 0; }
@@ -100,6 +121,8 @@ function moveInput() {
 // ---------------- 행동 ----------------
 function press(id) {
   if (!S || S.dead || S.paused) return;
+  if (id === 'act' || (S.mode === 'town' && id === 'attack')) { useSpot(); return; }
+  if (S.mode === 'town' && id !== 'dodge') return;
   if (id.startsWith('skill')) { castSkill(+id.slice(5)); return; }
   const p = S.p;
   if (id === 'dodge') {
@@ -267,7 +290,7 @@ function update(rdt) {
   updateHazards(dt);
   const before = S.enemies.length;
   S.enemies = S.enemies.filter(e => e.hp > 0); S.stats.kills += before - S.enemies.length;
-  if (!S.enemies.length) nextWave();
+  if (S.mode === 'dungeon' && !S.enemies.length) nextWave();
   for (const f of S.fx) {
     if (f.type !== 'wave') { f.t -= dt; continue; }
     if (f.delay > 0) { f.delay -= dt; continue; }
@@ -384,7 +407,7 @@ function draw() {
   g.fillStyle = '#07080c'; g.fillRect(0, 0, vw, vh);
   const sx = (Math.random() - 0.5) * 2 * S.shake, sy = (Math.random() - 0.5) * 2 * S.shake;
   g.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * (ox + sx), dpr * (oy + sy));
-  ART.room(g, ROOM_MAP);
+  ART.room(g, MAP);
   for (const t of S.trails) ART.dodgeTrail(g, t);
   for (const e of S.enemies) { if (e.state === 'spawn') g.globalAlpha = 0.35; ART.enemy(g, e); g.globalAlpha = 1; }
   if (S.p.casting > 0) ART.charge(g, S.p, 1 - S.p.casting / CFG.ult.cast);
@@ -394,11 +417,13 @@ function draw() {
   for (const f of S.fx) ART[f.type](g, f);
   const lights = torches.map(t => ({ x: t.x, y: t.y, r: 230, warm: true }));
   lights.push({ x: S.p.x, y: S.p.y, r: 170 });
+  for (const s of spots) lights.push({ x: s.x, y: s.y + (s.id === 'gate' ? 30 : 0), r: s.locked ? 70 : 140, warm: s.id === 'forge' });
   for (const e of S.enemies) lights.push({ x: e.x, y: e.y, r: 60 });
   for (const f of S.fx) if (f.type === 'wave' && f.delay <= 0) lights.push({ x: f.x, y: f.y, r: f.r + 80 });
   if (S.p.casting > 0) lights.push({ x: S.p.x, y: S.p.y, r: 170 + 120 * (1 - S.p.casting / CFG.ult.cast) });
   ART.darkness(g, lights, S.t);
   for (const t of torches) ART.torch(g, t.x, t.y, S.t);
+  if (S.mode === 'town') { const n = nearSpot(); for (const s of spots) ART.spotLabel(g, s, s === n); }
   // 예고는 어둠 위에 (항상 보이게)
   for (const e of S.enemies) if (e.kind !== 'boss' && e.state === 'windup') {
     const c = CFG.enemies[e.kind], ch = e.kind === 'charger';
@@ -424,7 +449,7 @@ function drawHud() {
     g.fillStyle = f >= 1 ? '#5fd38a' : '#2f6b48'; g.fillRect(13 + i * 30, 31, 24 * f, 6);
   }
   g.fillStyle = 'rgba(220,220,230,0.6)'; g.font = '12px sans-serif'; g.textAlign = 'right';
-  g.fillText(`${S.wave}번째 무리 · 저스트 ${S.stats.just}`, vw - 12, 22);
+  if (S.mode === 'dungeon') g.fillText(`${S.wave}번째 무리 · 저스트 ${S.stats.just}`, vw - 12, 22);
   // 조이스틱
   if (stick.id !== null) {
     g.strokeStyle = 'rgba(255,255,255,0.25)'; g.lineWidth = 2; g.beginPath(); g.arc(stick.sx, stick.sy, 50, 0, 7); g.stroke();
@@ -437,6 +462,7 @@ function drawHud() {
     let icon = null;
     if (b.slot !== undefined) { const sk = LOADOUT.skills[b.slot]; icon = [sk[0], [sk[1]]]; ready = S.skillCd[b.slot] <= 0; frac = Math.max(0, S.skillCd[b.slot]) / SHAPES[sk[0]].cd; txt = ''; }
     if (b.id === 'dodge') ready = p.stamina >= 1 && p.dodgeCd <= 0;
+    if (b.locked) ready = false;
     g.fillStyle = ready ? (b.id === 'ult' ? 'rgba(120,170,255,0.45)' : 'rgba(255,255,255,0.16)') : 'rgba(255,255,255,0.06)';
     g.beginPath(); g.arc(b.x, b.y, b.r, 0, 7); g.fill();
     if (frac > 0) { g.fillStyle = 'rgba(0,0,0,0.45)'; g.beginPath(); g.moveTo(b.x, b.y); g.arc(b.x, b.y, b.r, -Math.PI / 2, -Math.PI / 2 + frac * Math.PI * 2); g.fill(); }
@@ -462,4 +488,4 @@ function frame(now) {
   draw(); requestAnimationFrame(frame);
 }
 reset(); requestAnimationFrame(frame);
-window.__proto = { get S() { return S; }, press, reset, update, threatSoon, spawnBoss: () => { S.enemies = []; S.wave = CFG.waves.length; S.bossSpawned = true; spawnBoss(); } };
+window.__proto = { get S() { return S; }, press, reset, update, threatSoon, startDungeon: () => reset('dungeon'), spawnBoss: () => { reset('dungeon'); S.enemies = []; S.wave = CFG.waves.length; S.bossSpawned = true; spawnBoss(); } };
