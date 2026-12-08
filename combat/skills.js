@@ -50,7 +50,7 @@ const slotName = s => (s[2] ? uniqueDef(s[2]).name : skillName(s[0], s[1])) + (s
 const slotMods = s => s[2] ? {} : {};
 const justWin = () => CFG.just.window + (PROG.job === 'knight' ? 0.05 : 0);
 const stamMax = () => CFG.dodge.staminaMax + (PROG.job === 'rogue' ? 1 : 0);
-const cdMul = () => PROG.job === 'mage' ? 0.8 : 1;
+const cdMul = () => PROG.job === 'mage' ? 0.9 : 1;
 function gainXp(kind) {
   const before = jobLv(PROG.job);
   PROG.xp[PROG.job] = (PROG.xp[PROG.job] || 0) + (JOB_CFG.killXp[kind] || 0); S.runXp += JOB_CFG.killXp[kind] || 0;
@@ -129,6 +129,7 @@ const JOB_PL = { guard: '방패 충격파가 밀어내요', stance: '반격 베�
 const actOf = m => m[2] ? uniqueDef(m[2]).act : null;
 function fuseDesc(s) { const L = linkMove(s); if (!L) return null; const a = s[2] ? JOB_PATH[actOf(s)] : PATH_DESC[s[0]], b = L[2] ? JOB_PL[actOf(L)] : PL_DESC[L[0]]; return `${a} ${b}`; }
 function firePayload(P, x, y, dir, ex) {
+  if ((P.n = (P.n || 0) + 1) > SKILL_CFG.fuseMax) return;   // 한 번 쓸 때 ②는 최대 fuseMax번
   const F = FUSE; FUSE = null; try { firePayload2(P, x, y, dir, ex); } finally { FUSE = F; }
 }
 function jobPayload(act, x, y, dir, ex, mul, els) {   // 직업 스킬이 ②일 때: 그 자리에서 작게
@@ -154,7 +155,7 @@ function firePayload2(P, x, y, dir, ex) {
   if (k === 'bolt') shot(aim);
   if (k === 'dagger') { shot(aim - 0.06, { r: 5, life: 0.5 }); shot(aim + 0.06, { r: 5, life: 0.5 }); }
   if (k === 'fan') for (let i = -1; i <= 1; i++) shot(aim + i * 0.45, { r: 6, life: 0.4 });
-  if (k === 'nova' || k === 'spin') { burst(x, y, (sh.r || 100) * 0.7, dmg, els); if (k === 'spin') S.fx.push({ type: 'slash', x, y, dir, t: 0.2, max: 0.2, power: true, range: 70, arc: 6.3 }); }
+  if (k === 'nova' || k === 'spin') { burst(x, y, (sh.r || 100) * 0.6, dmg, els); if (k === 'spin') S.fx.push({ type: 'slash', x, y, dir, t: 0.2, max: 0.2, power: true, range: 70, arc: 6.3 }); }
   if (k === 'cleave') { S.fx.push({ type: 'slash', x, y, dir: aim, t: 0.2, max: 0.2, power: true, range: 90, arc: 2.2 });
     for (const e of S.enemies) if (e.state !== 'spawn' && Math.hypot(e.x - x, e.y - y) < 90 + e.r && (e === ex || Math.abs(angDiff(Math.atan2(e.y - y, e.x - x), aim)) < 1.1)) applyHit(e, dmg, aim, els); }
   if (k === 'lance') shot(aim, { r: 12, vx: Math.cos(aim) * 900, vy: Math.sin(aim) * 900, life: 0.2, pierce: true });

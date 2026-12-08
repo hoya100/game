@@ -29,7 +29,7 @@ function doAction(act, els, mul, big) {
   if (act === 'meteor') {
     const ts = S.enemies.filter(e => e.state !== 'spawn').sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y)).slice(0, 3);
     for (let i = 0; i < 3 + B * 4; i++) { const e = ts[i % Math.max(1, ts.length)]; const x = e ? e.x : p.x + (Math.random() - 0.5) * 300, y = e ? e.y : p.y + (Math.random() - 0.5) * 200;
-      S.runes.push({ x, y, t: 0.7 + i * 0.3, max: 0.7 + i * 0.3, r: 90, dmg: 45 * mul, els, pl: FUSE }); }
+      S.runes.push({ x, y, t: 0.7 + i * 0.3, max: 0.7 + i * 0.3, r: 90, dmg: 36 * mul, els, pl: FUSE }); }
   }
   if (act === 'smoke') { if (big) burst(p.x, p.y, 130, 20 * mul, els); S.stealth = big ? 4.5 : 2.5; p.ambush = true; S.fx.push({ type: 'nova', x: p.x, y: p.y, R: 80, color: '#556', t: 0.4, max: 0.4 }); plFire({ pl: FUSE }, p.x, p.y, dir); }
   if (act === 'knives') for (let i = 0; i < (big ? 16 : 3); i++) { const a = big ? dir + i * Math.PI / 8 : dir + (i - 1) * 0.07;
