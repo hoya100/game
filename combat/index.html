@@ -115,6 +115,23 @@
   .mn-cd { flex: none; font-size: 11px; color: #6c7183; }
   .mn-ult { margin-top: 4px; border-color: #4a4230; } .mn-ult .mn-tag { color: #ffd88a; }
   .fz-empty.sm { width: 30px; height: 30px; font-size: 15px; }
+  /* 공방 첫 화면: 어두운 장비창 느낌 (왼쪽 칸 목록, 오른쪽 상세) */
+  .ds { display: flex; gap: 14px; width: 100%; min-height: calc(100vh - 16px); font-family: 'Noto Serif KR', 'Nanum Myeongjo', serif; color: #d8cfb8; }
+  .ds-left { width: 42%; display: flex; flex-direction: column; gap: 4px; }
+  .ds-title { font-size: 15px; color: #c9ab6b; letter-spacing: 2px; padding-bottom: 4px; border-bottom: 1px solid #4a3f2a; margin-bottom: 2px; }
+  .ds-slot { display: flex; align-items: center; gap: 10px; padding: 4px 8px; background: linear-gradient(90deg, #15120d, #0c0b09); border: 1px solid #2a2419; color: #bfb59c; font-family: inherit; text-align: left; }
+  .ds-slot.on { border-color: #b89a5e; color: #f2e6c4; background: linear-gradient(90deg, #2a2216, #0c0b09); box-shadow: inset 3px 0 0 #c9ab6b; }
+  .ds-ics { display: flex; gap: 3px; width: 70px; flex: none; } .ds-nm { font-size: 13px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .ds-sep { height: 1px; background: #4a3f2a; margin: 3px 0; }
+  .ds-right { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 8px 14px; background: radial-gradient(ellipse at 30% 0%, #1b1710, #090807 70%); border: 1px solid #3a3122; }
+  .ds-h { font-size: 19px; color: #f2e6c4; } .ds-sub { font-size: 11px; color: #8a7c5c; letter-spacing: 1px; }
+  .ds-right hr { border: 0; height: 1px; background: linear-gradient(90deg, #b89a5e, transparent); margin: 6px 0; width: 100%; }
+  .ds-desc { font-size: 12.5px; line-height: 1.55; color: #cfc4a8; } .ds-dim { color: #7c715a; font-size: 11.5px; }
+  .ds-st { margin-top: 6px; font-size: 12px; border-collapse: collapse; } .ds-st td { padding: 2px 0; } .ds-st td:first-child { color: #8a7c5c; width: 64px; }
+  .ds-btns { margin-top: auto; display: flex; gap: 8px; justify-content: flex-end; }
+  .ds-btn { padding: 6px 18px; font-family: inherit; font-size: 13px; color: #e8dcbc; background: #1a160f; border: 1px solid #6b5a38; }
+  .ds-btn:active { background: #2a2216; }
+  #loadout .ds-btn.lo-go { padding: 6px 18px; font-size: 13px; font-weight: 400; color: #e8dcbc; background: #1a160f; border: 1px solid #6b5a38; border-radius: 0; }
 </style>
 </head>
 <body>
@@ -122,11 +139,11 @@
 <div id="loadout"></div>
 <div id="shrine"></div>
 <div id="rotate">폰을 가로로 돌려 주세요</div>
-<script src="data.js?v=2.4"></script>
-<script src="art.js?v=2.4"></script>
-<script src="game.js?v=2.4"></script>
-<script src="skills.js?v=2.4"></script>
-<script src="jobskills.js?v=2.4"></script>
-<script src="screens.js?v=2.4"></script>
+<script src="data.js?v=2.5"></script>
+<script src="art.js?v=2.5"></script>
+<script src="game.js?v=2.5"></script>
+<script src="skills.js?v=2.5"></script>
+<script src="jobskills.js?v=2.5"></script>
+<script src="screens.js?v=2.5"></script>
 </body>
 </html>

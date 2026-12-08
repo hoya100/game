@@ -2,7 +2,7 @@
 // 칸을 누르면 고르기 화면: 쓸 수 있는 스킬만 카드로 보여 주고, 성질은 두 개 이상 열렸을 때만 나옴.
 'use strict';
 const LO = document.getElementById('loadout');
-let loMode = null, loUlt = 0, loPart = 0, loSug = 0;   // loPart: 장착 칸의 첫 스킬(0) / 이어지는 스킬(1)   // loMode: null(첫 화면) | ['skills', i] | ['ult']
+let loFocus = 0, loMode = null, loUlt = 0, loPart = 0, loSug = 0;   // loPart: 장착 칸의 첫 스킬(0) / 이어지는 스킬(1)   // loMode: null(첫 화면) | ['skills', i] | ['ult']
 function iconCanvas(shape, els, size = 34) {
   const c = document.createElement('canvas'), d = Math.min(2, devicePixelRatio || 1);
   c.width = c.height = size * d; c.style.width = c.style.height = size + 'px';
@@ -45,15 +45,23 @@ function renderLoadout() {
   const sk = LOADOUT.skills, ul = LOADOUT.ult, u = ultParts(), title = `<b class="lo-title">공방 · ${curJob().name}</b>`;
   let h;
   const ic = (m, el, z) => m ? `<span data-ic="${slotIcon(m)},${el},${z}"></span>` : `<span class="fz-empty sm">?</span>`;
-  if (!loMode) h = `
-    <div class="lo-head">${title}</div>
-    <div class="mn-list">${sk.map((s, i) => `<button class="mn-row" data-slot="${i}" style="--c:${ELEMENTS[s[1]].color}">
-      <span class="mn-tag">${i + 1}</span><span class="mn-ics">${ic(s, s[1], 28)}<i>+</i>${ic(linkMove(s), s[1], 28)}</span>
-      <span class="mn-txt"><b>${slotName(s)}</b><small>${s[3] ? slotDesc(s) : '② 칸을 채우면 합체돼요'}</small></span><span class="mn-cd">쿨 ${slotCd(s).toFixed(1)}초</span></button>`).join('')}
-      <button class="mn-row mn-ult" data-ultopen style="--c:${ELEMENTS[u.els[0]].color}">
-      <span class="mn-tag">궁</span><span class="mn-ics">${ul.map(m => ic(m, m[1], 24)).join('<i>+</i>')}<i>=</i><span data-ult></span></span>
-      <span class="mn-txt"><b>${LOADOUT.ultName || '이름 없는 궁극기'}</b><small>궁극기 · 재료 3개를 합쳐요</small></span></button></div>
-    <button class="lo-go">저장하고 나가기</button>`;
+  if (!loMode) { const F = loFocus, isU = F === 3, fs = isU ? null : sk[F];
+    const row = (i, icons, name) => `<button class="ds-slot${F === i ? ' on' : ''}" data-focus="${i}"><span class="ds-ics">${icons}</span><span class="ds-nm">${name}</span></button>`;
+    const info = isU
+      ? `<div class="ds-h">${LOADOUT.ultName || '이름 없는 궁극기'}</div><div class="ds-sub">궁극기</div><hr>
+         <div class="ds-desc">${u.names.map((n, i) => '①②③'[i] + ' ' + n).join(' → ')} 순서로 크게 터져요.</div>
+         <table class="ds-st"><tr><td>재료</td><td>${ul.map(slotName).join(' · ')}</td></tr><tr><td>위력</td><td>×${SKILL_CFG.ultMul}</td></tr><tr><td>쿨타임</td><td>길다 · 저스트 회피로 줄어듦</td></tr></table>`
+      : `<div class="ds-h">${slotName(fs)}</div><div class="ds-sub">스킬 ${F + 1}</div><hr>
+         <div class="ds-desc">${fs[3] ? slotDesc(fs) : slotDesc(fs) + '<br><span class="ds-dim">② 칸을 채우면 합체돼요.</span>'}</div>
+         <table class="ds-st"><tr><td>① 길</td><td>${moveName(fs)}</td></tr><tr><td>② 터짐</td><td>${fs[3] ? moveName(linkMove(fs)) : '—'}</td></tr>
+         ${fs[1] !== 'none' ? `<tr><td>성질</td><td>${ELEMENTS[fs[1]].name}</td></tr>` : ''}<tr><td>쿨타임</td><td>${slotCd(fs).toFixed(1)}초</td></tr></table>`;
+    h = `<div class="ds">
+      <div class="ds-left"><div class="ds-title">${curJob().name} · 기술</div>
+        ${sk.map((s, i) => row(i, ic(s, s[1], 30) + ic(linkMove(s), s[1], 30), slotName(s))).join('')}
+        <div class="ds-sep"></div>${row(3, '<span data-ult></span>', LOADOUT.ultName || '이름 없는 궁극기')}
+      </div>
+      <div class="ds-right">${info}<div class="ds-btns"><button class="ds-btn" data-edit>바꾸기</button><button class="ds-btn lo-go">나가기</button></div></div>
+    </div>`; }
   else if (loMode[0] === 'skills') { const s = sk[loMode[1]], L = linkMove(s), job = !!s[2], c = ELEMENTS[s[1]].color;
     const slotB = (i, m, lab) => `<button class="fz-slot${i === loPart ? ' on' : ''}" data-part="${i}" style="--c:${c}">
       <small>${lab}</small>${m ? `<span data-ic="${slotIcon(m)},${s[1]},40"></span><b>${moveName(m)}</b>` : `<span class="fz-empty">?</span><b class="lo-none">비어 있음</b>`}</button>`;
@@ -101,6 +109,8 @@ function renderLoadout() {
       else { g.fillStyle = '#0b0d14'; g.fillRect(0, 0, cv.width, cv.height); }
       requestAnimationFrame(loop); };
     loop(); }
+  LO.querySelectorAll('[data-focus]').forEach(b => b.onclick = () => { const i = +b.dataset.focus; if (i === loFocus) return LO.querySelector('[data-edit]').onclick(); loFocus = i; renderLoadout(); });
+  const ed = LO.querySelector('[data-edit]'); if (ed) ed.onclick = () => { if (loFocus === 3) { loUlt = 0; go(['ult']); } else { loPart = 0; go(['skills', loFocus]); } };
   const back = LO.querySelector('.lo-back'); if (back) back.onclick = () => go(null);
   LO.querySelector('.lo-go').onclick = () => { if (loMode) return go(null);
     saveLoadout(); LO.style.display = 'none'; S.paused = false; };
