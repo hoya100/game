@@ -80,7 +80,7 @@ const ELEMENTS = {
   wind:  { name: '바람', color: '#9cf0b8', desc: '멀리 밀어냄' },
 };
 const SKILL_CFG = { burnTick: 0.5, burnDmg: 4, burnTime: 2, slowTime: 2, slowMul: 0.5, chainRange: 170, chainMul: 0.6, windKnock: 3,
-  ultMul: 3, ultGap: 0.35, linkGap: 0.35, linkCd: 0.6 };   // 연결 스킬: 두 번째는 0.35초 뒤, 쿨은 첫 쿨 + 두 번째 쿨×0.6   // 궁극기: 앞 두 스킬의 모양을 순서대로, 세 스킬의 성질을 모두 더해 위력 ×3
+  ultMul: 3, ultGap: 0.35, linkGap: 0.35, linkCd: 0.6, fuseMul: 0.55 };   // 합체: ②는 닿은 곳에서 위력 ×0.55로 터짐   // 연결 스킬: 두 번째는 0.35초 뒤, 쿨은 첫 쿨 + 두 번째 쿨×0.6   // 궁극기: 앞 두 스킬의 모양을 순서대로, 세 스킬의 성질을 모두 더해 위력 ×3
 // 장착 스킬 3개와 궁극기는 따로. 궁극기는 기초 스킬 3개를 재료로 따로 만든다(장착 스킬과 무관)
 // 직업마다 스킬 구성을 따로 저장(직업에 맞는 것만 쓸 수 있으므로)
 // 내 스킬 구성 (브라우저에 저장)

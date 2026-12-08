@@ -73,7 +73,7 @@ function updateJobSkills(dt) {
     const nx = L.sx + (L.tx - L.sx) * k, ny = L.sy + (L.ty - L.sy) * k; moveBody(p, nx - p.x, ny - p.y, p.size / 2);
     if (k >= 1) { burst(p.x, p.y, L.R, L.dmg, L.els); S.shake = Math.max(S.shake, 7); p.leap = null; }
   }
-  for (const r of S.runes) { r.t -= dt; if (r.t <= 0) { burst(r.x, r.y, r.r, r.dmg, r.els); S.shake = Math.max(S.shake, 4); } }
+  for (const r of S.runes) { r.t -= dt; if (r.t <= 0) { burst(r.x, r.y, r.r, r.dmg, r.els); S.shake = Math.max(S.shake, 4); if (r.pl) firePayload(r.pl, r.x, r.y, S.p.face); } }
   S.runes = S.runes.filter(r => r.t > 0);
   if (S.clone && (S.clone.t -= dt) <= 0) S.clone = null;
   updateGolem(dt);

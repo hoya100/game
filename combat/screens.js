@@ -8,7 +8,7 @@ function iconCanvas(shape, els, size = 34) {
   c.width = c.height = size * d; c.style.width = c.style.height = size + 'px';
   const g = c.getContext('2d'); g.scale(d, d); ART.skillIcon(g, size / 2, size / 2, size - 2, shape, els); return c;
 }
-const slotDesc = s => s[2] ? uniqueDef(s[2]).desc : SHAPES[s[0]].desc;
+const slotDesc = s => s[2] ? uniqueDef(s[2]).desc : fuseDesc(s) || SHAPES[s[0]].desc;
 function skillChoices() {   // 지금 직업에서 쓸 수 있는 스킬: 기초 모양 + 직업 스킬
   const j = PROG.job || 'knight';
   return [...jobShapes().filter(k => partOpen('shape', k)).map(k => ({ k: 's:' + k, s: [k] })),
@@ -26,10 +26,14 @@ function card(s, attrs, on, extra = '') {
   return `<button class="lo-card${on ? ' on' : ''}" ${attrs} style="--c:${ELEMENTS[s[1]].color}">
     <span data-ic="${slotIcon(s)},${s[1]},30"></span><span class="lo-ct"><b>${slotName(s)}</b><small>${slotDesc(s)}</small><small>쿨 ${slotCd(s).toFixed(1)}초${extra}</small></span></button>`;
 }
+function linkCard(cur, k, on) {   // ② 후보: 합쳤을 때 어떻게 되는지 미리 보여 줌
+  const t = [cur[0], cur[1], null, k], m = linkMove(t);
+  return `<button class="lo-card${on ? ' on' : ''}" data-pick="${k}" style="--c:${ELEMENTS[cur[1]].color}"><span data-ic="${m[0]},${cur[1]},30"></span><span class="lo-ct"><b>+ ${SHAPES[m[0]].name}</b><small>${fuseDesc(t)}</small><small>쿨 ${slotCd(t).toFixed(1)}초</small></span></button>`;
+}
 function picker(cur, link) {   // 스킬 카드 + (열렸으면) 성질. link: 이어지는 스킬 고르기(없음 포함)
   const els = Object.keys(ELEMENTS).filter(k => partOpen('el', k)), now = link ? cur[3] || '' : choiceKey(cur);
-  return `<div class="lo-grid">${link ? `<button class="lo-card${!now ? ' on' : ''}" data-pick="" style="--c:#666"><span class="lo-ct"><b>없음</b><small>첫 스킬만 써요</small></span></button>` : ''}${skillChoices().map(c => { const s = [c.s[0], cur[1], c.s[2]].filter(x => x != null);
-      return card(s, `data-pick="${c.k}"`, now === c.k); }).join('')}</div>
+  return `<div class="lo-grid">${link ? `<button class="lo-card${!now ? ' on' : ''}" data-pick="" style="--c:#666"><span class="lo-ct"><b>없음</b><small>첫 스킬만 써요</small></span></button>` : ''}${skillChoices().filter(c => !link || c.k[0] === 's').map(c => { const s = [c.s[0], cur[1], c.s[2]].filter(x => x != null);
+      return link ? linkCard(cur, c.k, now === c.k) : card(s, `data-pick="${c.k}"`, now === c.k); }).join('')}</div>
     ${els.length > 1 ? `<div class="lo-cap">성질 (색과 추가 효과)</div><div class="lo-line">${els.map(k =>
       `<button class="lo-opt${cur[1] === k ? ' on' : ''}" data-el="${k}" style="--c:${ELEMENTS[k].color}"><i></i>${ELEMENTS[k].name}<small>${ELEMENTS[k].desc}</small></button>`).join('')}</div>` : ''}
     ${lockedHint()}`;
@@ -46,9 +50,9 @@ function renderLoadout() {
       <span class="lo-ct"><b>${LOADOUT.ultName || '이름 없는 궁극기'}</b><small>재료: ${ul.map(slotName).join(' + ')}</small></span></button>
     <button class="lo-go">저장하고 나가기</button>`;
   else if (loMode[0] === 'skills') h = `
-    <div class="lo-head"><button class="lo-back">← 뒤로</button><b class="lo-title">스킬 ${loMode[1] + 1} 만들기</b><span class="lo-cap">두 개를 넣으면 버튼 한 번에 차례로 나가요</span></div>
-    <div class="lo-row">${[0, 1].map(i => { const s = sk[loMode[1]], m = i ? linkMove(s) : s;
-      return `<button class="lo-slot${i === loPart ? ' on' : ''}" data-part="${i}" style="--c:${ELEMENTS[s[1]].color}"><span class="lo-num">${i ? '② 이어서' : '① 먼저'}</span>${m ? `<span data-ic="${slotIcon(m)},${s[1]},22"></span><b>${moveName(m)}</b>` : '<b class="lo-none">없음</b>'}</button>`; }).join('')}</div>
+    <div class="lo-head"><button class="lo-back">← 뒤로</button><b class="lo-title">스킬 ${loMode[1] + 1} 만들기</b><span class="lo-cap">① 가는 길 + ② 닿은 곳에서 터지는 것</span></div>
+    <div class="lo-row">${(sk[loMode[1]][2] ? [0] : [0, 1]).map(i => { const s = sk[loMode[1]], m = i ? linkMove(s) : s;
+      return `<button class="lo-slot${i === loPart ? ' on' : ''}" data-part="${i}" style="--c:${ELEMENTS[s[1]].color}"><span class="lo-num">${i ? '② 터짐' : '① 길'}</span>${m ? `<span data-ic="${slotIcon(m)},${s[1]},22"></span><b>${moveName(m)}</b>` : '<b class="lo-none">없음</b>'}</button>`; }).join('')}</div>
     ${picker(sk[loMode[1]], loPart === 1)}
     <button class="lo-go">완료</button>`;
   else h = `
@@ -74,7 +78,7 @@ function renderLoadout() {
   LO.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => { const k = b.dataset.pick;
     if (loMode[0] === 'skills' && loPart === 1) { if (k) cur[3] = k; else cur.length = Math.min(cur.length, 3); return renderLoadout(); }
     const [t, v] = k.split(/:(.*)/); if (t === 's') { cur[0] = v; cur[2] = null; } else { cur[0] = 'bolt'; cur[2] = v; }
-    if (loMode[0] === 'skills' && !cur[3]) loPart = 1; renderLoadout(); });   // 첫 스킬을 고르면 바로 ② 고르기로
+    if (loMode[0] === 'skills') loPart = t === 's' && !cur[3] ? 1 : 0; renderLoadout(); });   // 첫 스킬을 고르면 바로 ② 고르기로
   LO.querySelectorAll('[data-el]').forEach(b => b.onclick = () => { cur[1] = b.dataset.el; renderLoadout(); });
   const back = LO.querySelector('.lo-back'); if (back) back.onclick = () => go(null);
   LO.querySelector('.lo-go').onclick = () => { if (loMode) return go(null);
