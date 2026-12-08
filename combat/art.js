@@ -85,6 +85,8 @@ const ART = (() => {
     g.fillStyle = e.flash > 0 ? '#fff' : e.kind === 'boss' ? (e.invuln > 0 ? '#5a4a50' : '#8e1b22') : (e.kind === 'charger' ? '#d8343a' : '#a0242e');
     g.beginPath(); g.arc(e.x, e.y, e.r, 0, 7); g.fill();
     g.strokeStyle = '#3a0b0e'; g.lineWidth = 2; g.stroke();
+    if (e.burn > 0) { g.strokeStyle = '#ff7a3a'; g.lineWidth = 2; g.beginPath(); g.arc(e.x, e.y, e.r + 3, 0, 7); g.stroke(); }
+    if (e.slow > 0) { g.strokeStyle = '#7fd4ff'; g.lineWidth = 2; g.beginPath(); g.arc(e.x, e.y, e.r + 6, 0, 7); g.stroke(); }
     if (e.kind === 'shooter') { g.fillStyle = '#ffb0a0'; g.beginPath(); g.arc(e.x, e.y, 5, 0, 7); g.fill(); }
     // 체력 막대
     if (e.hp < e.maxHp && e.kind !== 'boss') {
@@ -149,6 +151,35 @@ const ART = (() => {
     if (t > 1.8) { g.fillStyle = `rgba(200,200,200,${Math.min(0.6, (t - 1.8) * 0.6)})`; g.font = '13px sans-serif'; g.fillText('눌러서 다시', w / 2, h / 2 + 58); }
     g.textBaseline = 'alphabetic';
   }
+  // 스킬 아이콘 자동 생성: 모양 기호 + 성질 색. 성질이 여러 개면(궁극기) 테두리에 색 점
+  function skillIcon(g, x, y, size, shape, els) {
+    const c = ELEMENTS[els[0]].color, s = size / 2;
+    g.save(); g.translate(x, y);
+    g.fillStyle = 'rgba(10,12,20,0.85)'; g.beginPath(); g.arc(0, 0, s, 0, 7); g.fill();
+    g.strokeStyle = c; g.fillStyle = c; g.lineWidth = Math.max(2, s * 0.14); g.lineCap = 'round';
+    if (shape === 'bolt') { g.beginPath(); g.arc(s * 0.2, 0, s * 0.28, 0, 7); g.fill(); g.beginPath(); g.moveTo(-s * 0.6, 0); g.lineTo(-s * 0.1, 0); g.stroke(); }
+    if (shape === 'fan') for (let i = -1; i <= 1; i++) { const a = i * 0.45 - 0.0; g.beginPath(); g.moveTo(-s * 0.45, 0); g.lineTo(-s * 0.45 + Math.cos(a) * s, Math.sin(a) * s); g.stroke(); }
+    if (shape === 'nova') { g.beginPath(); g.arc(0, 0, s * 0.55, 0, 7); g.stroke(); g.beginPath(); g.arc(0, 0, s * 0.16, 0, 7); g.fill(); }
+    if (shape === 'lance') { g.beginPath(); g.moveTo(-s * 0.65, 0); g.lineTo(0, -s * 0.22); g.lineTo(s * 0.7, 0); g.lineTo(0, s * 0.22); g.closePath(); g.fill(); }
+    if (els.length > 1) els.forEach((k, i) => { const a = -Math.PI / 2 + i * 2 * Math.PI / els.length; g.fillStyle = ELEMENTS[k].color; g.beginPath(); g.arc(Math.cos(a) * s * 0.85, Math.sin(a) * s * 0.85, s * 0.13, 0, 7); g.fill(); });
+    g.lineWidth = 1.5; g.strokeStyle = 'rgba(255,255,255,0.35)'; g.beginPath(); g.arc(0, 0, s, 0, 7); g.stroke();
+    g.restore();
+  }
+  function pshot(g, b) {
+    const c = ELEMENTS[b.els[0]].color;
+    g.fillStyle = c; g.beginPath(); g.arc(b.x, b.y, b.r, 0, 7); g.fill();
+    g.fillStyle = 'rgba(255,255,255,0.8)'; g.beginPath(); g.arc(b.x, b.y, b.r * 0.4, 0, 7); g.fill();
+  }
+  function nova(g, f) {
+    const k = 1 - f.t / f.max, r = f.R * Math.min(1, k * 2);
+    g.globalAlpha = 1 - k; g.strokeStyle = f.color; g.lineWidth = 6; g.beginPath(); g.arc(f.x, f.y, r, 0, 7); g.stroke();
+    g.globalAlpha = (1 - k) * 0.2; g.fillStyle = f.color; g.beginPath(); g.arc(f.x, f.y, r, 0, 7); g.fill(); g.globalAlpha = 1;
+  }
+  function zap(g, f) {
+    g.strokeStyle = `rgba(255,228,90,${f.t / f.max})`; g.lineWidth = 3; g.beginPath(); g.moveTo(f.x, f.y);
+    const mx = (f.x + f.x2) / 2 + (Math.random() - 0.5) * 20, my = (f.y + f.y2) / 2 + (Math.random() - 0.5) * 20;
+    g.lineTo(mx, my); g.lineTo(f.x2, f.y2); g.stroke();
+  }
   function charge(g, p, k) {   // 궁극기 시전: 빛이 모여듦 (이 동안 무방비)
     const r = 70 * (1 - k) + 18;
     g.strokeStyle = `rgba(160,200,255,${0.3 + k * 0.6})`; g.lineWidth = 3;
@@ -180,5 +211,5 @@ const ART = (() => {
     g.textAlign = 'center'; g.fillText(f.text, f.x, f.y); g.globalAlpha = 1;
   }
 
-  return { room, torch, darkness, player, enemy, telegraph, shot, slash, wave, charge, slam, hazRing, ringTell, bossBar, ending, ring, spark, edge, dodgeTrail, popText };
+  return { room, torch, darkness, player, enemy, telegraph, shot, slash, wave, skillIcon, pshot, nova, zap, charge, slam, hazRing, ringTell, bossBar, ending, ring, spark, edge, dodgeTrail, popText };
 })();

@@ -41,3 +41,24 @@ const CFG = {
     ring: { windup: 0.85, speed: 330, band: 16, maxR: 700, damage: 28 },                    // 원형 충격파(페이즈 2만, 회피로 통과)
   },
 };
+
+// ---------------- 스킬 부품 (모양 × 성질) ----------------
+// 모양이 움직임, 성질이 색과 추가 효과를 정한다. 나중에 8×8로 늘릴 예정.
+const SHAPES = {
+  bolt:  { name: '탄',    cd: 2.5, dmg: 24 },   // 가까운 적에게 한 발
+  fan:   { name: '부채',  cd: 4.0, dmg: 14 },   // 세 갈래
+  nova:  { name: '파동',  cd: 5.0, dmg: 26, r: 110 },   // 내 주위 원형
+  lance: { name: '찌르기', cd: 4.0, dmg: 30, dist: 150 },  // 앞으로 돌진하며 벰
+};
+const ELEMENTS = {
+  fire:  { name: '화염', color: '#ff7a3a', desc: '2초 동안 불탐' },
+  ice:   { name: '냉기', color: '#7fd4ff', desc: '2초 동안 느려짐' },
+  bolt:  { name: '번개', color: '#ffe45a', desc: '옆 적에게 튐' },
+  wind:  { name: '바람', color: '#9cf0b8', desc: '멀리 밀어냄' },
+};
+const SKILL_CFG = { burnTick: 0.5, burnDmg: 4, burnTime: 2, slowTime: 2, slowMul: 0.5, chainRange: 170, chainMul: 0.6, windKnock: 3,
+  ultMul: 3, ultGap: 0.35 };   // 궁극기: 앞 두 스킬의 모양을 순서대로, 세 스킬의 성질을 모두 더해 위력 ×3
+const DEFAULT_LOADOUT = { skills: [['bolt', 'fire'], ['nova', 'ice'], ['lance', 'bolt']], ultName: '' };
+// 내 스킬 구성 (브라우저에 저장)
+let LOADOUT = (() => { try { const v = JSON.parse(localStorage.getItem('combat_loadout_v1')); if (v && v.skills && v.skills.length === 3) return v; } catch (e) {} return JSON.parse(JSON.stringify(DEFAULT_LOADOUT)); })();
+function saveLoadout() { try { localStorage.setItem('combat_loadout_v1', JSON.stringify(LOADOUT)); } catch (e) {} }

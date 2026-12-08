@@ -9,14 +9,32 @@
   canvas { display: block; width: 100vw; height: 100vh; }
   #rotate { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: #07080c;
             color: #ddd; font: 18px sans-serif; text-align: center; z-index: 9; }
+  #loadout { position: fixed; inset: 0; display: none; gap: 12px; padding: 10px 14px; box-sizing: border-box; z-index: 5;
+             background: rgba(6,7,12,0.94); color: #e8e2d4; font-family: sans-serif; touch-action: manipulation; }
+  .lo-left { flex: 1.6; display: flex; flex-direction: column; gap: 8px; justify-content: center; min-width: 0; }
+  .lo-row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; background: #141722; border: 1px solid #2a2f40; border-radius: 6px; }
+  .lo-opts { display: flex; flex-direction: column; gap: 4px; }
+  .lo-line { display: flex; gap: 4px; flex-wrap: wrap; }
+  .lo-b { padding: 4px 9px; font-size: 13px; color: #aab; background: #0c0e16; border: 1px solid #2f3446; border-radius: 4px; font-family: inherit; cursor: pointer; }
+  .lo-b.on { color: #fff; border-color: var(--c, #9cc4ff); box-shadow: inset 0 0 10px color-mix(in srgb, var(--c, #9cc4ff) 35%, transparent); }
+  .lo-name { margin-left: auto; text-align: right; font-weight: 700; font-size: 14px; white-space: nowrap; }
+  .lo-name small, .lo-ult small { display: block; font-weight: 400; font-size: 11px; color: #8a8fa0; }
+  .lo-right { flex: 1; display: flex; flex-direction: column; gap: 8px; justify-content: center; min-width: 0; }
+  .lo-ult { display: flex; align-items: center; gap: 10px; }
+  .lo-in { font-size: 16px; padding: 7px 10px; background: #0c0e16; color: #fff; border: 1px solid #3a4058; border-radius: 4px; }
+  .lo-sug { display: flex; gap: 4px; flex-wrap: wrap; }
+  .lo-go { padding: 10px; font-size: 16px; font-weight: 700; color: #0b1020; background: #9cc4ff; border: 0; border-radius: 6px; cursor: pointer; }
   @media (orientation: portrait) and (max-width: 700px) { #rotate { display: flex; } }
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
+<div id="loadout"></div>
 <div id="rotate">폰을 가로로 돌려 주세요</div>
-<script src="data.js?v=0.3"></script>
-<script src="art.js?v=0.3"></script>
-<script src="game.js?v=0.3"></script>
+<script src="data.js?v=0.4"></script>
+<script src="art.js?v=0.4"></script>
+<script src="game.js?v=0.4"></script>
+<script src="skills.js?v=0.4"></script>
+<script src="screens.js?v=0.4"></script>
 </body>
 </html>

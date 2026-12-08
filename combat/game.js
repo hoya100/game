@@ -27,6 +27,7 @@ let S;
 function reset() {
   const P = CFG.player;
   S = {
+    paused: true, skillCd: [0, 0, 0], pshots: [], ultQueue: [],
     t: 0, timeScale: 1, slowLeft: 0, wave: 0, dead: false, over: null, endT: 0, slams: [], rings: [], hitstop: 0, shake: 0, edge: null, ultPulse: 0,
     p: { x: W / 2, y: H - TILE * 2.5, size: P.size, hp: P.hp, face: -Math.PI / 2, stamina: CFG.dodge.staminaMax,
          dodgeCd: 0, dodging: 0, dodgeAge: 9, dodgeDir: 0, justUsed: false, invuln: 0, hurt: 0, atkCd: 0, empower: false, casting: 0 },
@@ -58,6 +59,7 @@ addEventListener('keydown', e => {
   if (e.code === 'Space' || e.code === 'KeyK') press('dodge');
   if (e.code === 'KeyJ') press('attack');
   if (e.code === 'KeyL') press('ult');
+  if (e.code === 'KeyU') press('skill0'); if (e.code === 'KeyI') press('skill1'); if (e.code === 'KeyO') press('skill2');
   if (S.dead && S.endT > 1.8 && e.code === 'Enter') reset();
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
@@ -66,12 +68,16 @@ function buttons() {   // 화면 좌표(CSS px)
   return [
     { id: 'attack', x: vw - r * 1.5, y: vh - r * 1.5, r: r * 1.1, label: '공격' },
     { id: 'dodge', x: vw - r * 4.0, y: vh - r * 1.2, r: r * 0.95, label: '회피' },
-    { id: 'ult', x: vw - r * 1.6, y: vh - r * 4.1, r: r * 0.95, label: '궁극기' },
+    { id: 'ult', x: vw - r * 1.3, y: vh - r * 5.6, r: r * 0.9, label: '궁극기' },
+    { id: 'skill0', x: vw - r * 5.4, y: vh - r * 2.9, r: r * 0.75, slot: 0 },
+    { id: 'skill1', x: vw - r * 3.9, y: vh - r * 3.6, r: r * 0.75, slot: 1 },
+    { id: 'skill2', x: vw - r * 2.6, y: vh - r * 4.4, r: r * 0.75, slot: 2 },
   ];
 }
 cv.addEventListener('pointerdown', e => {
   e.preventDefault();
-  if (S.dead) { if (S.endT > 1.8) reset(); return; }
+  if (S.paused) return;
+  if (S.dead) { if (S.endT > 1.8) { reset(); openLoadout(); } return; }
   const b = buttons().find(b => Math.hypot(e.clientX - b.x, e.clientY - b.y) < b.r * 1.15);
   if (b) { press(b.id); return; }
   if (e.clientX < vw * 0.5 && stick.id === null) { stick.id = e.pointerId; stick.sx = e.clientX; stick.sy = e.clientY; stick.dx = stick.dy = 0; }
@@ -93,10 +99,11 @@ function moveInput() {
 
 // ---------------- 행동 ----------------
 function press(id) {
-  if (!S || S.dead) return;
+  if (!S || S.dead || S.paused) return;
+  if (id.startsWith('skill')) { castSkill(+id.slice(5)); return; }
   const p = S.p;
   if (id === 'dodge') {
-    if (p.dodgeCd > 0 || p.stamina < 1 || p.casting > 0) return;
+    if (p.dodgeCd > 0 || p.stamina < 1 || p.casting > 0 || p.lunge) return;
     const m = moveInput();
     p.dodgeDir = (m.x || m.y) ? Math.atan2(m.y, m.x) : p.face;
     p.stamina -= 1; p.dodgeCd = CFG.dodge.cooldown; p.dodging = CFG.dodge.time; p.invuln = CFG.dodge.iframe;
@@ -196,8 +203,7 @@ function update(rdt) {
   if (p.casting > 0) {
     p.casting -= dt;
     if (p.casting <= 0) {
-      const U = CFG.ult;
-      for (let i = 0; i < U.waves; i++) S.fx.push({ type: 'wave', x: p.x, y: p.y, r: 0, delay: i * U.waveGap, hit: new Set(), t: 9, max: 9 });
+      releaseUlt();
       S.hitstop = CFG.feel.ultStop; S.shake = CFG.feel.shakeUlt; S.edge = { kind: 'ult', t: 0.5, max: 0.5 };
       S.shots = [];   // 충격파가 날아오던 돌도 지움
     }
@@ -205,12 +211,16 @@ function update(rdt) {
     p.dodging -= dt;
     S.trails.push({ x: p.x, y: p.y, a: 1 });
     moveBody(p, Math.cos(p.dodgeDir) * CFG.dodge.speed * dt, Math.sin(p.dodgeDir) * CFG.dodge.speed * dt, p.size / 2);
-  } else {
+  } else if (!p.lunge) {
     const m = moveInput();
     if (m.x || m.y) { p.face = Math.atan2(m.y, m.x); moveBody(p, m.x * CFG.player.speed * dt, m.y * CFG.player.speed * dt, p.size / 2); }
   }
+  updateSkills(dt);
   // 적
+  const dt0 = dt;
   for (const e of S.enemies) {
+    const dt = dt0 * (e.slow > 0 ? SKILL_CFG.slowMul : 1);
+    e.slow -= dt0; tickBurn(e, dt0);
     const c = CFG.enemies[e.kind], dx = p.x - e.x, dy = p.y - e.y, d = Math.hypot(dx, dy), toP = Math.atan2(dy, dx);
     e.flash -= dt; e.timer -= dt;
     if (e.state === 'spawn') { if (e.timer <= 0) { e.state = e.kind === 'boss' ? 'idle' : 'move'; e.timer = 0.5; } continue; }
@@ -378,6 +388,7 @@ function draw() {
   for (const e of S.enemies) { if (e.state === 'spawn') g.globalAlpha = 0.35; ART.enemy(g, e); g.globalAlpha = 1; }
   if (S.p.casting > 0) ART.charge(g, S.p, 1 - S.p.casting / CFG.ult.cast);
   ART.player(g, S.p);
+  for (const b of S.pshots) ART.pshot(g, b);
   for (const b of S.shots) ART.shot(g, b);
   for (const f of S.fx) ART[f.type](g, f);
   const lights = torches.map(t => ({ x: t.x, y: t.y, r: 230, warm: true }));
@@ -422,6 +433,8 @@ function drawHud() {
   for (const b of buttons()) {
     let ready = true, frac = 0, txt = b.label;
     if (b.id === 'ult') { ready = S.ultCd <= 0; frac = S.ultCd / CFG.ult.cooldown; if (!ready) txt = Math.ceil(S.ultCd) + '초'; }
+    let icon = null;
+    if (b.slot !== undefined) { const sk = LOADOUT.skills[b.slot]; icon = [sk[0], [sk[1]]]; ready = S.skillCd[b.slot] <= 0; frac = Math.max(0, S.skillCd[b.slot]) / SHAPES[sk[0]].cd; txt = ''; }
     if (b.id === 'dodge') ready = p.stamina >= 1 && p.dodgeCd <= 0;
     g.fillStyle = ready ? (b.id === 'ult' ? 'rgba(120,170,255,0.45)' : 'rgba(255,255,255,0.16)') : 'rgba(255,255,255,0.06)';
     g.beginPath(); g.arc(b.x, b.y, b.r, 0, 7); g.fill();
@@ -429,6 +442,7 @@ function drawHud() {
     g.strokeStyle = ready ? 'rgba(255,255,255,0.6)' : 'rgba(255,255,255,0.2)'; g.lineWidth = 2; g.beginPath(); g.arc(b.x, b.y, b.r, 0, 7); g.stroke();
     g.fillStyle = ready ? '#fff' : 'rgba(255,255,255,0.55)'; g.font = `bold ${Math.round(b.r * 0.36)}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillText(txt, b.x, b.y); g.textBaseline = 'alphabetic';
+    if (icon) { g.globalAlpha = ready ? 1 : 0.45; ART.skillIcon(g, b.x, b.y, b.r * 1.3, icon[0], icon[1]); g.globalAlpha = 1; }
     if (b.id === 'ult' && S.ultPulse > 0) { g.strokeStyle = `rgba(255,211,106,${S.ultPulse / 0.6})`; g.lineWidth = 4; g.beginPath(); g.arc(b.x, b.y, b.r + 6 + (0.6 - S.ultPulse) * 20, 0, 7); g.stroke(); }
   }
   const boss = S.enemies.find(e => e.kind === 'boss' && e.state !== 'spawn');
@@ -439,7 +453,7 @@ function drawHud() {
 let last = performance.now();
 function frame(now) {
   const rdt = Math.min(0.05, (now - last) / 1000); last = now;
-  if (!S.dead) update(rdt); else S.endT += rdt;
+  if (S.paused) {} else if (!S.dead) update(rdt); else S.endT += rdt;
   draw(); requestAnimationFrame(frame);
 }
 reset(); requestAnimationFrame(frame);
