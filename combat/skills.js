@@ -13,8 +13,12 @@ function partOpen(kind, key) { const l = partLv(kind, key); return l != null && 
 const jobShapes = () => Object.values(curJob().shapes);
 function useJobLoadout() {   // 직업마다 따로 저장한 구성으로 바꿈
   const j = PROG.job || 'knight', s1 = JOBS[j].shapes[1];
-  if (!LOADOUTS[j]) LOADOUTS[j] = { skills: [[s1, 'fire'], [s1, 'fire'], [s1, 'fire']], ult: [[s1, 'fire'], [s1, 'fire'], [s1, 'fire']], ultName: '' };
+  if (!LOADOUTS[j]) {   // 처음엔 쓸 수 있는 것을 서로 다르게 채움 (모양 Lv1, 직업 스킬 Lv1)
+    const d = [[s1, 'fire'], [s1, 'fire', j + ':1'], [s1, 'fire']];
+    LOADOUTS[j] = { skills: d.map(x => x.slice()), ult: d.map(x => x.slice()), ultName: '' };
+  }
   LOADOUT = LOADOUTS[j]; sanitizeLoadout();
+  const k = LOADOUT.skills.map(x => x.join()); if (k[0] === k[1] && k[1] === k[2] && uniqueOpen(j + ':1')) LOADOUT.skills[1] = [JOBS[j].shapes[1], LOADOUT.skills[1][1], j + ':1'];
 }
 function sanitizeLoadout() {   // 잠겼거나 다른 직업 것은 그 직업 첫 모양으로
   const s1 = curJob().shapes[1];

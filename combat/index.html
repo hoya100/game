@@ -78,6 +78,19 @@
   #loadout .lo-go { padding: 8px; font-size: 15px; }
   #loadout .lo-cap { font-size: 11px; }
   #shrine { overflow-y: auto; } #shrine .sh-cards { flex: none; }
+  /* 공방 v1.7: 첫 화면(스킬 3칸+궁극기) → 고르기 화면 */
+  #loadout { overflow-y: auto; justify-content: center; align-items: flex-start; }
+  .lo-wrap { width: 100%; max-width: 720px; display: flex; flex-direction: column; gap: 6px; }
+  .lo-head { display: flex; align-items: center; gap: 10px; }
+  .lo-back { padding: 5px 10px; font-size: 13px; color: #ddd; background: #1a1e2b; border: 1px solid #333a50; border-radius: 6px; }
+  .lo-row { display: flex; gap: 6px; } .lo-row > * { flex: 1; min-width: 0; }
+  .lo-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .lo-card { display: flex; align-items: center; gap: 8px; padding: 6px 8px; text-align: left; color: #ddd; background: #141722; border: 1px solid #2a2f40; border-radius: 8px; font-family: inherit; }
+  .lo-card.on { border-color: var(--c); box-shadow: 0 0 0 1px var(--c), inset 0 0 14px color-mix(in srgb, var(--c) 25%, transparent); color: #fff; }
+  .lo-ct { display: flex; flex-direction: column; min-width: 0; }
+  .lo-ct b { font-size: 13px; } .lo-ct small { font-size: 10.5px; color: #8a8fa0; line-height: 1.3; }
+  .lo-hint { font-size: 11px; color: #6c7183; }
+  .lo-ultc { padding: 8px 10px; }
 </style>
 </head>
 <body>
@@ -85,11 +98,11 @@
 <div id="loadout"></div>
 <div id="shrine"></div>
 <div id="rotate">폰을 가로로 돌려 주세요</div>
-<script src="data.js?v=1.6"></script>
-<script src="art.js?v=1.6"></script>
-<script src="game.js?v=1.6"></script>
-<script src="skills.js?v=1.6"></script>
-<script src="jobskills.js?v=1.6"></script>
-<script src="screens.js?v=1.6"></script>
+<script src="data.js?v=1.7"></script>
+<script src="art.js?v=1.7"></script>
+<script src="game.js?v=1.7"></script>
+<script src="skills.js?v=1.7"></script>
+<script src="jobskills.js?v=1.7"></script>
+<script src="screens.js?v=1.7"></script>
 </body>
 </html>
