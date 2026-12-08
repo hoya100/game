@@ -477,7 +477,7 @@ function drawHud() {
     g.fillStyle = 'rgba(0,0,0,0.6)'; g.fillRect(12 + i * 30, 30, 26, 8);
     g.fillStyle = f >= 1 ? '#5fd38a' : '#2f6b48'; g.fillRect(13 + i * 30, 31, 24 * f, 6);
   }
-  g.fillStyle = 'rgba(220,220,230,0.6)'; g.font = '12px sans-serif'; g.textAlign = 'right';
+  g.fillStyle = 'rgba(220,220,230,0.6)'; g.font = '12px ' + FONT; g.textAlign = 'right';
   if (S.mode === 'dungeon') g.fillText(`${S.wave}번째 무리 · 저스트 ${S.stats.just}`, vw - 12, 22);
   // 조이스틱
   if (stick.id !== null) {
@@ -498,7 +498,7 @@ function drawHud() {
     g.strokeStyle = ready ? 'rgba(255,255,255,0.6)' : 'rgba(255,255,255,0.2)'; g.lineWidth = 2; g.beginPath(); g.arc(b.x, b.y, b.r, 0, 7); g.stroke();
     if (icon) { g.globalAlpha = ready ? 1 : 0.3; ART.skillIcon(g, b.x, b.y, b.r * 1.3, icon[0], icon[1]); g.globalAlpha = 1; }
     if (frac > 0) ART.cooldown(g, b.x, b.y, b.r, frac, left);   // 쿨타임: 어두운 덮개 + 테두리 진행 막대 + 남은 초
-    g.fillStyle = ready ? '#fff' : 'rgba(255,255,255,0.55)'; g.font = `bold ${Math.round(b.r * 0.36)}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = ready ? '#fff' : 'rgba(255,255,255,0.55)'; g.font = `bold ${Math.round(b.r * 0.36)}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillText(txt, b.x, b.y); g.textBaseline = 'alphabetic';
     if (b.id === 'ult' && S.ultPulse > 0) { g.strokeStyle = `rgba(255,211,106,${S.ultPulse / 0.6})`; g.lineWidth = 4; g.beginPath(); g.arc(b.x, b.y, b.r + 6 + (0.6 - S.ultPulse) * 20, 0, 7); g.stroke(); }
   }

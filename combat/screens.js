@@ -35,7 +35,7 @@ function linkCard(cur, k, on) {   // ② 후보: 합쳤을 때 어떻게 되는�
 }
 function picker(cur, link) {   // 스킬 카드 + (열렸으면) 성질. link: 이어지는 스킬 고르기(없음 포함)
   const els = Object.keys(ELEMENTS).filter(k => partOpen('el', k)), now = link ? cur[3] || '' : choiceKey(cur);
-  return `<div class="lo-grid">${link ? `<button class="lo-card${!now ? ' on' : ''}" data-pick="" style="--c:#666"><span class="lo-ct"><b>없음</b><small>첫 스킬만 써요</small></span></button>` : ''}${skillChoices().filter(c => !link || c.k[0] === 's').map(c => { const s = [c.s[0], cur[1], c.s[2]].filter(x => x != null);
+  return `<div class="lo-grid">${link ? `<button class="lo-card${!now ? ' on' : ''}" data-pick="" style="--c:#666"><span class="lo-ct"><b>없음</b><small>첫 스킬만 쓴다</small></span></button>` : ''}${skillChoices().filter(c => !link || c.k[0] === 's').map(c => { const s = [c.s[0], cur[1], c.s[2]].filter(x => x != null);
       return link ? linkCard(cur, c.k, now === c.k) : card(s, `data-pick="${c.k}"`, now === c.k); }).join('')}</div>
     ${els.length > 1 ? `<div class="lo-cap">성질 (색과 추가 효과)</div><div class="lo-line">${els.map(k =>
       `<button class="lo-opt${cur[1] === k ? ' on' : ''}" data-el="${k}" style="--c:${ELEMENTS[k].color}"><i></i>${ELEMENTS[k].name}<small>${ELEMENTS[k].desc}</small></button>`).join('')}</div>` : ''}
@@ -49,10 +49,10 @@ function renderLoadout() {
     const row = (i, icons, name) => `<button class="ds-slot${F === i ? ' on' : ''}" data-focus="${i}"><span class="ds-ics">${icons}</span><span class="ds-nm">${name}</span></button>`;
     const info = isU
       ? `<div class="ds-h">${LOADOUT.ultName || '이름 없는 궁극기'}</div><div class="ds-sub">궁극기</div><hr>
-         <div class="ds-desc">${u.names.map((n, i) => '①②③'[i] + ' ' + n).join(' → ')} 순서로 크게 터져요.</div>
+         <div class="ds-desc">${u.names.map((n, i) => '①②③'[i] + ' ' + n).join(' → ')} 순서로 크게 터진다.</div>
          <table class="ds-st"><tr><td>재료</td><td>${ul.map(slotName).join(' · ')}</td></tr><tr><td>위력</td><td>×${SKILL_CFG.ultMul}</td></tr><tr><td>쿨타임</td><td>길다 · 저스트 회피로 줄어듦</td></tr></table>`
       : `<div class="ds-h">${slotName(fs)}</div><div class="ds-sub">스킬 ${F + 1}</div><hr>
-         <div class="ds-desc">${fs[3] ? slotDesc(fs) : slotDesc(fs) + '<br><span class="ds-dim">② 칸을 채우면 합체돼요.</span>'}</div>
+         <div class="ds-desc">${fs[3] ? slotDesc(fs) : slotDesc(fs) + '<br><span class="ds-dim">② 칸을 채우면 합체된다.</span>'}</div>
          <table class="ds-st"><tr><td>① 길</td><td>${moveName(fs)}</td></tr><tr><td>② 터짐</td><td>${fs[3] ? moveName(linkMove(fs)) : '—'}</td></tr>
          ${fs[1] !== 'none' ? `<tr><td>성질</td><td>${ELEMENTS[fs[1]].name}</td></tr>` : ''}<tr><td>쿨타임</td><td>${slotCd(fs).toFixed(1)}초</td></tr></table>`;
     h = `<div class="ds">
@@ -71,15 +71,15 @@ function renderLoadout() {
     <div class="lo-head"><button class="lo-back">← 뒤로</button><b class="lo-title">스킬 ${loMode[1] + 1} 만들기</b></div>
     <div class="fz-eq">${slotB(0, s, '① 어디로')}<span class="fz-op">+</span>${slotB(1, L, '② 닿으면 터짐')}<span class="fz-op">=</span>
       <div class="fz-res"><canvas class="fz-cv" width="220" height="90"></canvas><b>${slotName(s)}</b><small>${slotDesc(s)} · 쿨 ${slotCd(s).toFixed(1)}초</small></div></div>
-    <div class="lo-cap">아래에서 골라 <b style="color:#fff">${loPart ? '②' : '①'}</b> 칸에 넣어요</div><div class="lo-cap">기본 스킬</div>
+    <div class="lo-cap">아래에서 골라 <b style="color:#fff">${loPart ? '②' : '①'}</b> 칸에 넣는다</div><div class="lo-cap">기본 스킬</div>
     <div class="fz-tiles">${shapes.map(x => tile(x.k, x.s[0], SHAPES[x.s[0]].name, loPart ? s[3] === x.k : choiceKey(s) === x.k)).join('')}${loPart ? `<button class="fz-tile" data-pick="">② 비우기</button>` : ''}</div>
     ${jobs.length ? `<div class="lo-cap">직업 스킬</div><div class="fz-tiles">${jobs.map(x => tile(x.k, slotIcon(x.s), uniqueDef(x.s[2]).name, loPart ? s[3] === x.k : choiceKey(s) === x.k)).join('')}</div>` : ''}
-    ${(els => els.length > 1 ? `<div class="lo-cap">성질 (마법사만 · 두 재료에 함께 붙어요)</div><div class="lo-line">${els.map(k =>
+    ${(els => els.length > 1 ? `<div class="lo-cap">성질 (마법사만 · 두 재료에 함께 붙는다)</div><div class="lo-line">${els.map(k =>
       `<button class="lo-opt${s[1] === k ? ' on' : ''}" data-el="${k}" style="--c:${ELEMENTS[k].color}"><i></i>${ELEMENTS[k].name}<small>${ELEMENTS[k].desc}</small></button>`).join('')}</div>` : '')(Object.keys(ELEMENTS).filter(k => partOpen('el', k)))}
     <button class="lo-go">완료</button>`; }
   else h = `
     <div class="lo-head"><button class="lo-back">← 뒤로</button><b class="lo-title">궁극기 만들기</b></div>
-    <div class="lo-rule">${u.names.map((n, i) => '①②③'[i] + ' ' + n).join(' → ')} 순서로 크게 터져요${u.els.some(k => k !== 'none') ? ', ' + u.els.filter(k => k !== 'none').map(k => `<em style="color:${ELEMENTS[k].color}">${ELEMENTS[k].name}</em>`).join(' + ') + ' 효과가 모두 붙어요' : ''} (위력 ×${SKILL_CFG.ultMul})</div>
+    <div class="lo-rule">${u.names.map((n, i) => '①②③'[i] + ' ' + n).join(' → ')} 순서로 크게 터진다${u.els.some(k => k !== 'none') ? ', ' + u.els.filter(k => k !== 'none').map(k => `<em style="color:${ELEMENTS[k].color}">${ELEMENTS[k].name}</em>`).join(' + ') + ' 효과가 모두 붙는다' : ''} (위력 ×${SKILL_CFG.ultMul})</div>
     <div class="lo-row">${ul.map((s, i) => `<button class="lo-slot${i === loUlt ? ' on' : ''}" data-ui="${i}" style="--c:${ELEMENTS[s[1]].color}"><span class="lo-num">재료 ${i + 1}</span><span data-ic="${slotIcon(s)},${s[1]},22"></span><b>${slotName(s)}</b></button>`).join('')}</div>
     <div class="lo-cap">재료 ${loUlt + 1}에 넣을 것</div>
     ${picker(ul[loUlt])}
@@ -121,8 +121,8 @@ function openLoadout() { S.paused = true; loMode = null; sanitizeLoadout(); rend
 const SH = document.getElementById('shrine');
 let shFirst = false;
 function renderShrine() {
-  const head = shFirst ? '<b class="lo-title">직업을 고르세요</b><span class="lo-cap">나중에 직업 사원에서 바꿀 수 있어요. 직업마다 쓸 수 있는 모양·스킬이 달라요.</span>'
-    : '<b class="lo-title">직업 사원</b><span class="lo-cap">직업마다 쓸 수 있는 모양·스킬이 달라요. 숙련은 그 직업으로 적을 쓰러뜨리면 올라요.</span><button class="lo-opt sh-x">나가기</button>';
+  const head = shFirst ? '<b class="lo-title">직업을 고른다</b><span class="lo-cap">나중에 직업 사원에서 바꿀 수 있다. 직업마다 쓸 수 있는 스킬이 다르다.</span>'
+    : '<b class="lo-title">직업 사원</b><span class="lo-cap">직업마다 쓸 수 있는 스킬이 다르다. 숙련은 그 직업으로 적을 쓰러뜨리면 오른다.</span><button class="lo-opt sh-x">나가기</button>';
   SH.innerHTML = `<div class="sh-head">${head}</div>
   <div class="sh-cards">${Object.keys(JOBS).map(id => { const J = JOBS[id], lv = jobLv(id), on = PROG.job === id, used = PROG.xp[id] !== undefined, tr = PROG.train[id] || {};
     return `<div class="sh-card${on ? ' on' : ''}" style="--c:${J.color}">

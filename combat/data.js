@@ -1,3 +1,5 @@
+// 게임 전체 글씨체 하나로 (캔버스·화면 모두)
+const FONT = '"Gowun Batang", "Nanum Myeongjo", "Noto Serif KR", serif';
 // 전투 시제품 수치 (여기만 고치면 손맛 조정)
 'use strict';
 const TILE = 48, ROOM_W = 20, ROOM_H = 11;   // 방 크기(칸)
@@ -60,24 +62,24 @@ const CFG = {
 // ---------------- 스킬 부품 (모양 × 성질) ----------------
 // 모양이 움직임, 성질이 색과 추가 효과를 정한다. 나중에 8×8로 늘릴 예정.
 const SHAPES = {
-  bolt:  { name: '탄',    cd: 2.5, dmg: 24 , desc: '가까운 적에게 한 발' },   // 가까운 적에게 한 발
-  fan:   { name: '부채',  cd: 4.0, dmg: 14 , desc: '세 갈래로 퍼짐' },   // 세 갈래
-  nova:  { name: '파동',  cd: 5.0, dmg: 26, r: 110 , desc: '내 주위를 둥글게 침' },   // 내 주위 원형
-  lance: { name: '찌르기', cd: 4.0, dmg: 30, dist: 150 , desc: '앞으로 돌진하며 벰' },  // 앞으로 돌진하며 벰
-  cleave: { name: '베기',   cd: 2.5, dmg: 22, range: 95 , desc: '앞을 넓게 벰' },  // 기사: 앞을 넓게 벰
-  spin:  { name: '회전베기', cd: 5.0, dmg: 26, r: 100 , desc: '제자리에서 한 바퀴 벰' },   // 기사: 제자리 한 바퀴
-  dagger: { name: '투척',   cd: 2.0, dmg: 12 , desc: '빠른 단검 두 개' },             // 도적: 빠른 단검 두 개
+  bolt:  { name: '탄',    cd: 2.5, dmg: 24 , desc: '가까운 적에게 한 발 쏜다' },   // 가까운 적에게 한 발
+  fan:   { name: '부채',  cd: 4.0, dmg: 14 , desc: '세 갈래로 퍼진다' },   // 세 갈래
+  nova:  { name: '파동',  cd: 5.0, dmg: 26, r: 110 , desc: '내 주위를 둥글게 친다' },   // 내 주위 원형
+  lance: { name: '찌르기', cd: 4.0, dmg: 30, dist: 150 , desc: '앞으로 돌진하며 벤다' },  // 앞으로 돌진하며 벰
+  cleave: { name: '베기',   cd: 2.5, dmg: 22, range: 95 , desc: '앞을 넓게 벤다' },  // 기사: 앞을 넓게 벰
+  spin:  { name: '회전베기', cd: 5.0, dmg: 26, r: 100 , desc: '제자리에서 한 바퀴 벤다' },   // 기사: 제자리 한 바퀴
+  dagger: { name: '투척',   cd: 2.0, dmg: 12 , desc: '빠른 단검 두 개를 던진다' },             // 도적: 빠른 단검 두 개
   // 소환사 모양 = "무엇을 불러내나". 공격은 전부 불려 나온 존재가 한다. 성질을 붙이면 '화염 정령', '냉기 골렘 주먹'처럼 된다.
-  sprite: { name: '정령',     cd: 4.0, dmg: 9 , desc: '작은 정령이 나와 세 발 쏨' },           // 작은 정령이 곁에 나와 3발 쏘고 사라짐
-  fist:   { name: '골렘 주먹', cd: 4.0, dmg: 28, r: 70 , desc: '적 발밑에서 주먹이 솟음' },  // 적 발밑에서 골렘 주먹이 솟구침(0.35초 뒤)
-  charge: { name: '정령 돌진', cd: 4.5, dmg: 22 , desc: '짐승 정령이 앞으로 꿰뚫음' },          // 짐승 모양 정령이 앞으로 꿰뚫고 달려감
+  sprite: { name: '정령',     cd: 4.0, dmg: 9 , desc: '작은 정령이 나와 세 발 쏜다' },           // 작은 정령이 곁에 나와 3발 쏘고 사라짐
+  fist:   { name: '골렘 주먹', cd: 4.0, dmg: 28, r: 70 , desc: '적 발밑에서 주먹이 솟는다' },  // 적 발밑에서 골렘 주먹이 솟구침(0.35초 뒤)
+  charge: { name: '정령 돌진', cd: 4.5, dmg: 22 , desc: '짐승 정령이 앞으로 꿰뚫는다' },          // 짐승 모양 정령이 앞으로 꿰뚫고 달려감
 };
 const ELEMENTS = {
   none:  { name: '', color: '#c9cfdc', desc: '' },   // 마법사가 아닌 직업: 성질 없음
-  fire:  { name: '화염', color: '#ff7a3a', desc: '2초 동안 불탐' },
-  ice:   { name: '냉기', color: '#7fd4ff', desc: '2초 동안 느려짐' },
-  bolt:  { name: '번개', color: '#ffe45a', desc: '옆 적에게 튐' },
-  wind:  { name: '바람', color: '#9cf0b8', desc: '멀리 밀어냄' },
+  fire:  { name: '화염', color: '#ff7a3a', desc: '2초 동안 불탄다' },
+  ice:   { name: '냉기', color: '#7fd4ff', desc: '2초 동안 느려진다' },
+  bolt:  { name: '번개', color: '#ffe45a', desc: '옆 적에게 튄다' },
+  wind:  { name: '바람', color: '#9cf0b8', desc: '멀리 밀어낸다' },
 };
 const SKILL_CFG = { burnTick: 0.5, burnDmg: 4, burnTime: 2, slowTime: 2, slowMul: 0.5, chainRange: 170, chainMul: 0.6, windKnock: 3,
   ultMul: 3, ultGap: 0.35, linkGap: 0.35, linkCd: 0.6, fuseMul: 0.55, fuseMax: 4 };   // 합체: ②는 닿은 곳에서 위력 ×0.55로 터짐   // 연결 스킬: 두 번째는 0.35초 뒤, 쿨은 첫 쿨 + 두 번째 쿨×0.6   // 궁극기: 앞 두 스킬의 모양을 순서대로, 세 스킬의 성질을 모두 더해 위력 ×3
@@ -99,37 +101,37 @@ const JOBS = {
   knight:   { name: '기사',   fam: '전사', color: '#e0b060', atkDesc: '넓게 베기',
               attack: { kind: 'melee', range: 64, arc: 1.4, dmg: 12, cd: 0.32 },
               passive: '저스트 회피 판정 +0.05초', shapes: { 1: 'cleave', 3: 'lance', 7: 'spin' },
-              skills: { 1: { name: '방패 막기', act: 'guard', cd: 4, desc: '0.6초 정면 방어, 막자마자 반격(저스트 효과)' },
-                        5: { name: '도약 내려찍기', act: 'leap', cd: 6, desc: '가까운 적에게 뛰어올라 내려찍기(공중 무적)' },
-                        10: { name: '반격 자세', act: 'stance', cd: 16, desc: '4초 동안 모든 공격을 막고 자동 반격' } },
+              skills: { 1: { name: '방패 막기', act: 'guard', cd: 4, desc: '0.6초 정면을 막고, 막자마자 반격한다(저스트 효과)' },
+                        5: { name: '도약 내려찍기', act: 'leap', cd: 6, desc: '가까운 적에게 뛰어올라 내려찍는다(공중 무적)' },
+                        10: { name: '반격 자세', act: 'stance', cd: 16, desc: '4초 동안 모든 공격을 막고 자동으로 반격한다' } },
               train: { 5: [{ id: 'a', name: '받아치기', desc: '저스트 후 다음 공격 ×2' }, { id: 'b', name: '검술', desc: '기본 공격 +30%' }],
                        10: [{ id: 'a', name: '수호', desc: '최대 체력 +30' }, { id: 'b', name: '궁극', desc: '저스트 때 궁극기 -30초' }] } },
   mage:     { name: '마법사', fam: '마법', color: '#a596ff', atkDesc: '마력탄 쏘기(멀리서 안전, 약함)',
               attack: { kind: 'ranged', dmg: 9, cd: 0.4, speed: 540 },
               passive: '스킬 쿨타임 -20%', shapes: { 1: 'bolt', 3: 'fan', 7: 'nova' },
-              skills: { 1: { name: '순간이동', act: 'blink', cd: 3.5, desc: '짧게 순간이동, 떠난 자리에 작은 폭발' },
-                        5: { name: '지연 폭발', act: 'rune', cd: 5, desc: '적 발밑에 마법진, 1초 뒤 큰 폭발' },
-                        10: { name: '유성우', act: 'meteor', cd: 12, desc: '적 셋에게 차례로 유성이 떨어짐' } },
+              skills: { 1: { name: '순간이동', act: 'blink', cd: 3.5, desc: '짧게 순간이동하고, 떠난 자리가 작게 터진다' },
+                        5: { name: '지연 폭발', act: 'rune', cd: 5, desc: '적 발밑에 마법진을 깔고, 1초 뒤 크게 터진다' },
+                        10: { name: '유성우', act: 'meteor', cd: 12, desc: '적 셋에게 차례로 유성이 떨어진다' } },
               train: { 5: [{ id: 'a', name: '사거리', desc: '마력탄 속도·사거리 +40%' }, { id: 'b', name: '집중', desc: '스킬 위력 +25%' }],
                        10: [{ id: 'a', name: '시전', desc: '궁극기 시전 0.4초' }, { id: 'b', name: '연발', desc: '마력탄 2발' }] } },
   rogue:    { name: '도적',   fam: '기동', color: '#7fe0a0', atkDesc: '빠른 찌르기, 25% 치명타(×2)',
               attack: { kind: 'melee', range: 52, arc: 1.1, dmg: 8, cd: 0.2, crit: 0.25 },
               passive: '회피 스태미너 4칸', shapes: { 1: 'dagger', 3: 'lance', 7: 'fan' },
-              skills: { 1: { name: '연막', act: 'smoke', cd: 8, desc: '2.5초 은신(적이 놓침), 은신 중 첫 공격 ×3' },
-                        5: { name: '표창', act: 'knives', cd: 3, desc: '관통하는 표창 3개' },
-                        10: { name: '그림자 분신', act: 'clone', cd: 14, desc: '5초 동안 분신이 내 기본 공격을 따라함' } },
+              skills: { 1: { name: '연막', act: 'smoke', cd: 8, desc: '2.5초 숨는다(적이 놓친다). 숨은 채 첫 공격 ×3' },
+                        5: { name: '표창', act: 'knives', cd: 3, desc: '꿰뚫는 표창 세 개를 던진다' },
+                        10: { name: '그림자 분신', act: 'clone', cd: 14, desc: '5초 동안 분신이 내 기본 공격을 따라 한다' } },
               train: { 5: [{ id: 'a', name: '급소', desc: '치명타 40%' }, { id: 'b', name: '질주', desc: '이동 속도 +20%' }],
                        10: [{ id: 'a', name: '잔상', desc: '회피 무적 +50%' }, { id: 'b', name: '연격', desc: '공격 속도 +30%' }] } },
   // 소환사 = 정령술사. 계약한 골렘(땅의 정령)이 늘 곁에 있고, 본인은 약한 정령 화살로 '표식'을 찍어 소환수를 지휘한다.
   // 균형: 본인 화력은 가장 낮고 체력도 85%. 골렘은 보스를 끌지 못하고, 쓰러지면 잠시 뒤 다시 생긴다.
   summoner: { name: '소환사', fam: '소환', color: '#ff9ad0', atkDesc: '정령 화살(약함) + 맞힌 적에 표식: 소환수가 집중, 피해 +25%',
               attack: { kind: 'command', dmg: 5, cd: 0.45, speed: 480 }, hpMul: 0.85,
-              passive: '계약 골렘이 늘 함께함(쓰러지면 8초 뒤 다시)', shapes: { 1: 'sprite', 3: 'fist', 7: 'charge' },
-              skills: { 1: { name: '골렘 도발', act: 'taunt', cd: 10, desc: '4초 동안 넓은 범위의 적이 골렘만 노림, 골렘 받는 피해 절반' },
-                        5: { name: '골렘 거대화', act: 'golemUp', cd: 14, desc: '골렘 회복·부활, 8초 동안 커지고 위력 2배' },
-                        10: { name: '정령왕', act: 'king', cd: 20, desc: '8초 동안 정령왕이 나와 표식 적 자리를 크게 터뜨림' } },
+              passive: '계약 골렘이 늘 함께한다(쓰러지면 8초 뒤 돌아온다)', shapes: { 1: 'sprite', 3: 'fist', 7: 'charge' },
+              skills: { 1: { name: '골렘 도발', act: 'taunt', cd: 10, desc: '4초 동안 주변 적이 골렘만 노린다. 골렘이 받는 피해 절반' },
+                        5: { name: '골렘 거대화', act: 'golemUp', cd: 14, desc: '골렘을 살리고 8초 동안 키운다. 위력 2배' },
+                        10: { name: '정령왕', act: 'king', cd: 20, desc: '8초 동안 정령왕이 나와 표식 붙은 적 자리를 크게 터뜨린다' } },
               train: { 5: [{ id: 'a', name: '무리', desc: '정령 소환 +1마리' }, { id: 'b', name: '힘', desc: '소환수 위력 +40%' }],
-                       10: [{ id: 'a', name: '재생', desc: '골렘 다시 생김 3초' }, { id: 'b', name: '바위', desc: '골렘 체력 2배' }] } },
+                       10: [{ id: 'a', name: '재생', desc: '골렘이 3초 만에 돌아온다' }, { id: 'b', name: '바위', desc: '골렘 체력 2배' }] } },
 };
 const SUMMON = { golemHp: 60, golemDmg: 7, golemCd: 1.1, golemSpeed: 55, respawn: 8, taunt: 260, markTime: 3, markMul: 1.25 };
 const JOB_CFG = { maxLv: 10, xpPer: lv => 25 * lv, killXp: { charger: 8, shooter: 8, boss: 80 } };

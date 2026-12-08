@@ -5,14 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>전투 시제품 1단계</title>
 <style>
+  html, body, button, input { font-family: 'Gowun Batang', 'Nanum Myeongjo', 'Noto Serif KR', serif; }
   html, body { margin: 0; height: 100%; background: #07080c; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
   canvas { display: block; width: 100vw; height: 100vh; }
   #rotate { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: #07080c;
-            color: #ddd; font: 18px sans-serif; text-align: center; z-index: 9; }
+            color: #ddd; font-size: 18px; text-align: center; z-index: 9; }
   #shrine { position: fixed; inset: 0; display: none; flex-direction: column; gap: 10px; padding: 10px 14px; box-sizing: border-box; z-index: 5;
-             background: rgba(6,7,12,0.94); color: #e8e2d4; font-family: sans-serif; touch-action: manipulation; }
+             background: rgba(6,7,12,0.94); color: #e8e2d4; font-family: inherit; touch-action: manipulation; }
   #loadout { position: fixed; inset: 0; display: none; gap: 12px; padding: 10px 14px; box-sizing: border-box; z-index: 5;
-             background: rgba(6,7,12,0.94); color: #e8e2d4; font-family: sans-serif; touch-action: manipulation; }
+             background: rgba(6,7,12,0.94); color: #e8e2d4; font-family: inherit; touch-action: manipulation; }
   .lo-left { flex: 1.35; display: flex; flex-direction: column; gap: 8px; justify-content: center; min-width: 0; }
   .lo-right { flex: 1; display: flex; flex-direction: column; gap: 10px; justify-content: center; min-width: 0; padding-left: 12px; border-left: 1px solid #262b3a; }
   .lo-cap { font-size: 12px; color: #8a8fa0; }
@@ -116,7 +117,7 @@
   .mn-ult { margin-top: 4px; border-color: #4a4230; } .mn-ult .mn-tag { color: #ffd88a; }
   .fz-empty.sm { width: 30px; height: 30px; font-size: 15px; }
   /* 공방 첫 화면: 어두운 장비창 느낌 (왼쪽 칸 목록, 오른쪽 상세) */
-  .ds { display: flex; gap: 14px; width: 100%; min-height: calc(100vh - 16px); font-family: 'Noto Serif KR', 'Nanum Myeongjo', serif; color: #d8cfb8; }
+  .ds { display: flex; gap: 14px; width: 100%; min-height: calc(100vh - 16px); font-family: inherit; color: #d8cfb8; }
   .ds-left { width: 42%; display: flex; flex-direction: column; gap: 4px; }
   .ds-title { font-size: 15px; color: #c9ab6b; letter-spacing: 2px; padding-bottom: 4px; border-bottom: 1px solid #4a3f2a; margin-bottom: 2px; }
   .ds-slot { display: flex; align-items: center; gap: 10px; padding: 4px 8px; background: linear-gradient(90deg, #15120d, #0c0b09); border: 1px solid #2a2419; color: #bfb59c; font-family: inherit; text-align: left; }
@@ -134,7 +135,7 @@
   #loadout .ds-btn.lo-go { padding: 6px 18px; font-size: 13px; font-weight: 400; color: #e8dcbc; background: #1a160f; border: 1px solid #6b5a38; border-radius: 0; }
   /* 조합·궁극기 화면도 같은 어두운 장비창 느낌 */
   #loadout { background: radial-gradient(ellipse at 50% 0%, #17130d, #070605 75%); }
-  .lo-wrap { font-family: 'Noto Serif KR', 'Nanum Myeongjo', serif; color: #d8cfb8; }
+  .lo-wrap { font-family: inherit; color: #d8cfb8; }
   .lo-wrap .lo-title { color: #c9ab6b; letter-spacing: 1px; } .lo-wrap .lo-cap { color: #8a7c5c; }
   .lo-wrap .lo-back, .lo-wrap .lo-rec { font-family: inherit; color: #e8dcbc; background: #1a160f; border: 1px solid #6b5a38; border-radius: 0; }
   .lo-wrap .fz-slot, .lo-wrap .fz-res, .lo-wrap .fz-tile, .lo-wrap .lo-card, .lo-wrap .lo-slot, .lo-wrap .lo-opt { font-family: inherit; color: #bfb59c; background: linear-gradient(180deg, #15120d, #0c0b09); border: 1px solid #2f281c; border-radius: 2px; box-shadow: none; }
@@ -150,11 +151,11 @@
 <div id="loadout"></div>
 <div id="shrine"></div>
 <div id="rotate">폰을 가로로 돌려 주세요</div>
-<script src="data.js?v=2.6"></script>
-<script src="art.js?v=2.6"></script>
-<script src="game.js?v=2.6"></script>
-<script src="skills.js?v=2.6"></script>
-<script src="jobskills.js?v=2.6"></script>
-<script src="screens.js?v=2.6"></script>
+<script src="data.js?v=2.7"></script>
+<script src="art.js?v=2.7"></script>
+<script src="game.js?v=2.7"></script>
+<script src="skills.js?v=2.7"></script>
+<script src="jobskills.js?v=2.7"></script>
+<script src="screens.js?v=2.7"></script>
 </body>
 </html>

@@ -118,14 +118,14 @@ function aimDir() { const p = S.p, t = nearest(600); return t ? Math.atan2(t.y -
 // ---------- 합체 스킬 ----------
 // ①(가는 길)이 만든 탄·돌진·범위·주먹이 닿은 곳에서 ②(터지는 것)가 작게 나온다.
 let FUSE = null;
-const PL_DESC = { bolt: '탄이 튀어 나가요', dagger: '단검 두 개가 튀어요', fan: '세 갈래로 갈라져요', nova: '둥글게 폭발해요', spin: '회전베기가 일어나요',
-  cleave: '부채꼴로 베어요', lance: '앞으로 검기가 뻗어요', charge: '짐승 정령이 뛰쳐나가요', fist: '골렘 주먹이 솟아요', sprite: '작은 정령이 생겨요' };
+const PL_DESC = { bolt: '탄이 튀어 나간다', dagger: '단검 두 개가 튄다', fan: '세 갈래로 갈라진다', nova: '둥글게 터진다', spin: '회전베기가 일어난다',
+  cleave: '부채꼴로 벤다', lance: '앞으로 검기가 뻗는다', charge: '짐승 정령이 뛰쳐나간다', fist: '골렘 주먹이 솟는다', sprite: '작은 정령이 생긴다' };
 const PATH_DESC = { bolt: '탄이 맞은 곳에서', dagger: '단검이 꽂힌 곳에서', fan: '세 갈래 탄이 맞은 곳마다', nova: '파동에 맞은 적마다', spin: '회전베기에 맞은 적마다',
   cleave: '베기에 맞은 적마다', lance: '돌진하는 길을 따라', charge: '정령이 지나가며 맞힌 곳에서', fist: '주먹이 솟은 자리에서', sprite: '정령의 탄이 맞은 곳에서' };
 const JOB_PATH = { guard: '막아 낸 적에게', stance: '반격한 적마다', leap: '내려찍은 자리에서', blink: '떠난 자리에서', rune: '마법진이 터진 자리에서', meteor: '유성이 떨어진 곳마다',
   smoke: '연막 속에서', knives: '표창이 맞은 곳에서', clone: '분신이 벤 적에게', taunt: '골렘 자리에서', golemUp: '커진 골렘이 친 적에게', king: '정령왕이 터뜨린 곳마다' };
-const JOB_PL = { guard: '방패 충격파가 밀어내요', stance: '반격 베기가 일어나요', leap: '작은 내려찍기가 일어나요', blink: '작은 폭발이 일어나요', rune: '마법진이 생겨 곧 터져요', meteor: '다음 적에게 유성이 떨어져요',
-  smoke: '연막이 퍼져 적이 느려져요', knives: '표창 세 개가 튀어요', clone: '그림자가 나와 한 번 베요', taunt: '골렘이 뛰어와 도발해요', golemUp: '큰 골렘 주먹이 솟아요', king: '정령왕의 빛이 내리쳐요' };
+const JOB_PL = { guard: '방패 충격파가 밀어낸다', stance: '반격 베기가 일어난다', leap: '작은 내려찍기가 일어난다', blink: '작은 폭발이 일어난다', rune: '마법진이 생겨 곧 터진다', meteor: '다음 적에게 유성이 떨어진다',
+  smoke: '연막이 퍼져 적이 느려진다', knives: '표창 세 개가 튄다', clone: '그림자가 나와 한 번 벤다', taunt: '골렘이 뛰어와 도발한다', golemUp: '큰 골렘 주먹이 솟는다', king: '정령왕의 빛이 내리친다' };
 const actOf = m => m[2] ? uniqueDef(m[2]).act : null;
 function fuseDesc(s) { const L = linkMove(s); if (!L) return null; const a = s[2] ? JOB_PATH[actOf(s)] : PATH_DESC[s[0]], b = L[2] ? JOB_PL[actOf(L)] : PL_DESC[L[0]]; return `${a} ${b}`; }
 function firePayload(P, x, y, dir, ex) {
