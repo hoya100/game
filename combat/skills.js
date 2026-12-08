@@ -122,12 +122,18 @@ function fireShape(shape, els, mul, big, mods = {}) {
     for (const e of S.enemies) if (e.state !== 'spawn' && Math.hypot(e.x - p.x, e.y - p.y) < R + e.r && (arc > 6 || Math.abs(angDiff(Math.atan2(e.y - p.y, e.x - p.x), dir)) < arc / 2)) applyHit(e, dmg, Math.atan2(e.y - p.y, e.x - p.x), els);
   }
   if (shape === 'dagger') { if (big) for (let i = 0; i < 16; i++) shot(dir + i * Math.PI / 8, 7, 800, 0.9, true); else for (let i = 0; i < 2; i++) shot(dir + (i - 0.5) * 0.08, 6, 800, 0.7, false); }
-  if (shape === 'smash') {   // 골렘 내려치기: 골렘 자리에서(없으면 내 주위에서 약하게)
-    const G = S.golem, x = G ? G.x : p.x, y = G ? G.y : p.y;
-    burst(x, y, big ? 230 : (G ? sh.r : 70), dmg * (G ? 1 : 0.5), els); S.shake = Math.max(S.shake, 5);
+  if (shape === 'sprite') for (let i = 0; i < (big ? 5 : 1) + sumExtra(); i++) addSpirit(els, dmg / 6 * sumPow(), big ? 5 : 2.4);   // 0.8초마다 1발 → 3발
+  if (shape === 'fist') {   // 골렘 주먹: 적 발밑에서 솟구침
+    const ts = S.enemies.filter(e => e.state !== 'spawn').sort((a, b) => (marked(b) - marked(a)) || Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y)).slice(0, big ? 5 : 1);
+    if (!ts.length) ts.push({ x: p.x + Math.cos(dir) * 120, y: p.y + Math.sin(dir) * 120 });
+    for (const e of ts) S.runes.push({ x: e.x, y: e.y, t: 0.35, max: 0.35, r: big ? 110 : sh.r, dmg: dmg * sumPow(), els, fist: true });
   }
-  if (shape === 'flock') { for (let i = 0; i < (big ? 14 : 5); i++) { const a = dir + (Math.random() - 0.5) * 2.4; S.pshots.push({ x: p.x, y: p.y, vx: Math.cos(a) * 360, vy: Math.sin(a) * 360, r: 5, dmg, els, life: 2, pierce: false, hit: new Set(), dir: a, homing: true }); } }
-  if (shape === 'stomp') {
+  if (shape === 'charge') {   // 정령 돌진: 짐승 모양 정령이 꿰뚫고 달림
+    const c = big ? 6 : 1; for (let i = 0; i < c; i++) { const a = big ? dir + i * Math.PI / 3 : dir;
+      S.pshots.push({ x: p.x, y: p.y, vx: Math.cos(a) * 600, vy: Math.sin(a) * 600, r: big ? 20 : 15, dmg: dmg * sumPow(), els, life: 0.55, pierce: true, hit: new Set(), dir: a, beast: true, summon: true }); }
+  }
+  if (shape === 'flock' && false) { for (let i = 0; i < (big ? 14 : 5); i++) { const a = dir + (Math.random() - 0.5) * 2.4; S.pshots.push({ x: p.x, y: p.y, vx: Math.cos(a) * 360, vy: Math.sin(a) * 360, r: 5, dmg, els, life: 2, pierce: false, hit: new Set(), dir: a, homing: true }); } }
+  if (shape === 'stomp' && false) {
     const ts = S.enemies.filter(e => e.state !== 'spawn').slice(0, big ? 4 : 1);
     if (!ts.length) ts.push({ x: p.x + Math.cos(dir) * 120, y: p.y + Math.sin(dir) * 120 });
     for (const e of ts) S.runes.push({ x: e.x, y: e.y, t: 0.4, max: 0.4, r: big ? 140 : sh.r, dmg, els, stomp: true });

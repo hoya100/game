@@ -434,7 +434,8 @@ function draw() {
   if (S.over === 'dead') ART.shatter(g, S.p, S.endT); else { if (S.stealth > 0) g.globalAlpha = 0.35; ART.player(g, S.p); g.globalAlpha = 1; }
   for (const s of S.spirits) if (s.x) ART.spirit(g, s);
   for (const s of S.summons) ART.summon(g, s);
-  if (S.golem) ART.summon(g, S.golem);
+  if (S.golem) ART.summon(g, S.golem, S.golemTaunt > 0);
+  if (S.king) ART.king(g, S.king);
   if (S.mark && S.mark.t > 0 && S.enemies.includes(S.mark.e)) ART.mark(g, S.mark.e);
   if (S.clone) ART.clone(g, S.clone, S.p.size);
   if (S.p.guard) ART.guard(g, S.p, S.p.guard);

@@ -67,9 +67,10 @@ const SHAPES = {
   cleave: { name: '베기',   cd: 2.5, dmg: 22, range: 95 },  // 기사: 앞을 넓게 벰
   spin:  { name: '회전베기', cd: 5.0, dmg: 26, r: 100 },   // 기사: 제자리 한 바퀴
   dagger: { name: '투척',   cd: 2.0, dmg: 12 },             // 도적: 빠른 단검 두 개
-  smash: { name: '골렘 내려치기', cd: 3.5, dmg: 18, r: 105 },  // 소환사: 골렘이 제자리를 내려침(골렘 없으면 약하게 내 주위)
-  flock: { name: '정령 무리', cd: 5.0, dmg: 7 },          // 소환사: 적을 쫓는 작은 정령 5개
-  stomp: { name: '대지 가시', cd: 5.0, dmg: 36, r: 95 },  // 소환사: 땅의 정령이 적 자리에 0.4초 뒤 가시
+  // 소환사 모양 = "무엇을 불러내나". 공격은 전부 불려 나온 존재가 한다. 성질을 붙이면 '화염 정령', '냉기 골렘 주먹'처럼 된다.
+  sprite: { name: '정령',     cd: 4.0, dmg: 9 },           // 작은 정령이 곁에 나와 3발 쏘고 사라짐
+  fist:   { name: '골렘 주먹', cd: 4.0, dmg: 28, r: 70 },  // 적 발밑에서 골렘 주먹이 솟구침(0.35초 뒤)
+  charge: { name: '정령 돌진', cd: 4.5, dmg: 22 },          // 짐승 모양 정령이 앞으로 꿰뚫고 달려감
 };
 const ELEMENTS = {
   fire:  { name: '화염', color: '#ff7a3a', desc: '2초 동안 불탐' },
@@ -122,11 +123,11 @@ const JOBS = {
   // 균형: 본인 화력은 가장 낮고 체력도 85%. 골렘은 보스를 끌지 못하고, 쓰러지면 잠시 뒤 다시 생긴다.
   summoner: { name: '소환사', fam: '소환', color: '#ff9ad0', atkDesc: '정령 화살(약함) + 맞힌 적에 표식: 소환수가 집중, 피해 +25%',
               attack: { kind: 'command', dmg: 5, cd: 0.45, speed: 480 }, hpMul: 0.85,
-              passive: '계약 골렘이 늘 함께함(쓰러지면 8초 뒤 다시)', shapes: { 1: 'smash', 3: 'flock', 7: 'stomp' },
-              skills: { 1: { name: '원소 정령', act: 'elemental', cd: 10, desc: '정령 2마리가 8초 동안 멀리서 사격' },
+              passive: '계약 골렘이 늘 함께함(쓰러지면 8초 뒤 다시)', shapes: { 1: 'sprite', 3: 'fist', 7: 'charge' },
+              skills: { 1: { name: '골렘 도발', act: 'taunt', cd: 10, desc: '4초 동안 넓은 범위의 적이 골렘만 노림, 골렘 받는 피해 절반' },
                         5: { name: '골렘 거대화', act: 'golemUp', cd: 14, desc: '골렘 회복·부활, 8초 동안 커지고 위력 2배' },
-                        10: { name: '정령 폭풍', act: 'storm', cd: 18, desc: '4초 동안 골렘·정령 주위가 계속 터짐' } },
-              train: { 5: [{ id: 'a', name: '무리', desc: '원소 정령 +1마리' }, { id: 'b', name: '힘', desc: '소환수 위력 +40%' }],
+                        10: { name: '정령왕', act: 'king', cd: 20, desc: '8초 동안 정령왕이 나와 표식 적 자리를 크게 터뜨림' } },
+              train: { 5: [{ id: 'a', name: '무리', desc: '정령 소환 +1마리' }, { id: 'b', name: '힘', desc: '소환수 위력 +40%' }],
                        10: [{ id: 'a', name: '재생', desc: '골렘 다시 생김 3초' }, { id: 'b', name: '바위', desc: '골렘 체력 2배' }] } },
 };
 const SUMMON = { golemHp: 60, golemDmg: 7, golemCd: 1.1, golemSpeed: 55, respawn: 8, taunt: 260, markTime: 3, markMul: 1.25 };

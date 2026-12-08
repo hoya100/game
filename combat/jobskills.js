@@ -33,7 +33,8 @@ function doAction(act, els, mul, big) {
   if (act === 'knives') for (let i = 0; i < (big ? 16 : 3); i++) { const a = big ? dir + i * Math.PI / 8 : dir + (i - 1) * 0.07;
     S.pshots.push({ x: p.x, y: p.y, vx: Math.cos(a) * 720, vy: Math.sin(a) * 720, r: 6, dmg: 12 * mul, els, life: 0.8, pierce: true, hit: new Set(), dir: a }); }
   if (act === 'clone') S.clone = { x: p.x, y: p.y, t: big ? 9 : 5 };
-  if (act === 'elemental') for (let i = 0; i < 2 + sumExtra() + B * 2; i++) addSpirit(els, 1.6 * mul * sumPow(), 8);
+  if (act === 'taunt') { if (!S.golem) spawnGolem(); S.golemTaunt = big ? 7 : 4; S.golem.els = els; S.fx.push({ type: 'nova', x: S.golem.x, y: S.golem.y, R: 160, color: '#bbb', t: 0.4, max: 0.4 }); }
+  if (act === 'king') S.king = { t: big ? 12 : 8, cd: 0.3, r: big ? 160 : 120, dmg: 16 * mul * sumPow(), els };
   if (act === 'golemUp') { if (!S.golem) spawnGolem(); const G = S.golem; G.hp = G.maxHp; G.giant = big ? 12 : 8; G.giantMul = big ? 3 : 2; G.els = els; S.golemRespawn = 0; }
   if (act === 'storm') S.storm = { t: big ? 7 : 4, cd: 0, r: big ? 130 : 90, dmg: 7 * mul * sumPow(), els };
 }
@@ -60,7 +61,7 @@ function tryGuard(dir) {
 function enemyTarget(e) {
   if (S.stealth > 0 && e.kind !== 'boss') { e.wander = e.wander ?? Math.random() * 6.28; return { x: e.x + Math.cos(e.wander) * 600, y: e.y + Math.sin(e.wander) * 600 }; }
   const G = S.golem;   // 골렘 도발: 보스는 안 넘어감
-  if (G && e.kind !== 'boss' && Math.hypot(G.x - e.x, G.y - e.y) < SUMMON.taunt * (G.giant > 0 ? 1.5 : 1)) return G;
+  if (G && e.kind !== 'boss' && Math.hypot(G.x - e.x, G.y - e.y) < (S.golemTaunt > 0 ? 700 : SUMMON.taunt * (G.giant > 0 ? 1.5 : 1))) return G;
   return S.p;
 }
 function updateJobSkills(dt) {
@@ -77,9 +78,10 @@ function updateJobSkills(dt) {
   if (S.clone && (S.clone.t -= dt) <= 0) S.clone = null;
   updateGolem(dt);
   if (S.mark) S.mark.t -= dt;
-  if (S.storm) { const st = S.storm; st.t -= dt; st.cd -= dt;
-    if (st.cd <= 0) { st.cd = 0.5; if (S.golem) burst(S.golem.x, S.golem.y, st.r, st.dmg, st.els); for (const s of S.spirits) if (s.x) burst(s.x, s.y, st.r * 0.7, st.dmg * 0.6, st.els); }
-    if (st.t <= 0) S.storm = null; }
+  S.golemTaunt = Math.max(0, (S.golemTaunt || 0) - dt);
+  if (S.king) { const K = S.king; K.t -= dt; K.cd -= dt; K.x = p.x - 30; K.y = p.y - 46;   // 정령왕: 내 뒤에 떠서 표식(없으면 가까운) 적 자리를 터뜨림
+    if (K.cd <= 0) { const e = summonTarget(K.x, K.y, 600); if (e) { burst(e.x, e.y, K.r, K.dmg * (marked(e) ? SUMMON.markMul : 1), K.els); S.fx.push({ type: 'zap', x: K.x, y: K.y, x2: e.x, y2: e.y, t: 0.2, max: 0.2 }); } K.cd = 0.8; }
+    if (K.t <= 0) S.king = null; }
   for (const s of S.summons) {
     s.t -= dt; s.cd -= dt;
     const e = nearestFrom(s.x, s.y, 700);
@@ -121,9 +123,10 @@ function updateGolem(dt) {
     if (d > e.r + R + 4) moveBody(G, Math.cos(a) * SUMMON.golemSpeed * dt, Math.sin(a) * SUMMON.golemSpeed * dt, R - 2);
     else if (G.cd <= 0) { applyHit(e, SUMMON.golemDmg * mul * (marked(e) ? SUMMON.markMul : 1), a, G.els); G.cd = SUMMON.golemCd; } }
   else if (Math.hypot(p.x - G.x, p.y - G.y) > 70) { const a = Math.atan2(p.y - G.y, p.x - G.x); moveBody(G, Math.cos(a) * 120 * dt, Math.sin(a) * 120 * dt, R - 2); }
-  for (const b of S.shots) if (!b.dead && Math.hypot(b.x - G.x, b.y - G.y) < R + b.r) { b.dead = true; G.hp -= b.dmg; }
-  for (const en of S.enemies) if (en.state === 'dash' && en.golemHit !== en.timer && Math.hypot(en.x - G.x, en.y - G.y) < R + en.r) { en.golemHit = en.timer; G.hp -= 15; }
-  for (const sl of S.slams) if (sl.t <= dt && Math.hypot(sl.x - G.x, sl.y - G.y) < sl.r + R) G.hp -= 20;
+  const tk = S.golemTaunt > 0 ? 0.5 : 1;   // 도발 중엔 받는 피해 절반
+  for (const b of S.shots) if (!b.dead && Math.hypot(b.x - G.x, b.y - G.y) < R + b.r) { b.dead = true; G.hp -= b.dmg * tk; }
+  for (const en of S.enemies) if (en.state === 'dash' && en.golemHit !== en.timer && Math.hypot(en.x - G.x, en.y - G.y) < R + en.r) { en.golemHit = en.timer; G.hp -= 15 * tk; }
+  for (const sl of S.slams) if (sl.t <= dt && Math.hypot(sl.x - G.x, sl.y - G.y) < sl.r + R) G.hp -= 20 * tk;
   if (G.hp <= 0) { S.golem = null; S.golemRespawn = T('summoner', 10, 'a') ? 3 : SUMMON.respawn; S.fx.push({ type: 'nova', x: G.x, y: G.y, R: 40, color: '#888', t: 0.3, max: 0.3 }); }
 }
 // 소환사 기본 공격: 약한 정령 화살 + 맞힌 적에 표식

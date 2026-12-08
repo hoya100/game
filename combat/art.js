@@ -197,6 +197,9 @@ const ART = (() => {
     if (shape === 'cleave') { g.beginPath(); g.arc(-s * 0.3, 0, s * 0.7, -1, 1); g.stroke(); }
     if (shape === 'spin') { g.beginPath(); g.arc(0, 0, s * 0.55, 0.3, 5.6); g.stroke(); g.beginPath(); g.moveTo(s * 0.55, -s * 0.25); g.lineTo(s * 0.55, s * 0.15); g.stroke(); }
     if (shape === 'dagger') { for (const o of [-0.22, 0.22]) { g.beginPath(); g.moveTo(-s * 0.5, o * s); g.lineTo(s * 0.55, o * s); g.stroke(); } }
+    if (shape === 'sprite') { g.beginPath(); g.arc(0, 0, s * 0.3, 0, 7); g.fill(); g.beginPath(); g.arc(0, 0, s * 0.55, 0, 7); g.stroke(); }
+    if (shape === 'fist') { g.fillRect(-s * 0.3, -s * 0.45, s * 0.6, s * 0.75); g.fillRect(-s * 0.55, s * 0.3, s * 1.1, s * 0.15); }
+    if (shape === 'charge') { g.beginPath(); g.moveTo(s * 0.6, 0); g.lineTo(-s * 0.4, -s * 0.4); g.lineTo(-s * 0.15, 0); g.lineTo(-s * 0.4, s * 0.4); g.fill(); }
     if (shape === 'smash') { g.fillRect(-s * 0.35, -s * 0.5, s * 0.7, s * 0.5); g.fillRect(-s * 0.55, s * 0.25, s * 1.1, s * 0.18); }
     if (shape === 'flock') { for (const [x, y] of [[-0.3, -0.2], [0.2, -0.35], [0.1, 0.25]]) { g.beginPath(); g.moveTo(x * s - s * 0.15, y * s); g.lineTo(x * s, y * s + s * 0.1); g.lineTo(x * s + s * 0.15, y * s); g.stroke(); } }
     if (shape === 'stomp') { g.fillRect(-s * 0.45, s * 0.1, s * 0.9, s * 0.25); for (const x of [-0.35, 0, 0.35]) g.fillRect(x * s - s * 0.08, -s * 0.4, s * 0.16, s * 0.45); }
@@ -208,6 +211,7 @@ const ART = (() => {
   }
   function pshot(g, b) {
     const c = b.els.length ? ELEMENTS[b.els[0]].color : '#d8d4ff';
+    if (b.beast) { g.save(); g.translate(b.x, b.y); g.rotate(b.dir); g.fillStyle = c; g.globalAlpha = 0.85; g.beginPath(); g.moveTo(b.r + 6, 0); g.lineTo(-b.r, -b.r * 0.8); g.lineTo(-b.r * 0.5, 0); g.lineTo(-b.r, b.r * 0.8); g.fill(); g.restore(); g.globalAlpha = 1; return; }
     g.fillStyle = c; g.beginPath(); g.arc(b.x, b.y, b.r, 0, 7); g.fill();
     g.fillStyle = 'rgba(255,255,255,0.8)'; g.beginPath(); g.arc(b.x, b.y, b.r * 0.4, 0, 7); g.fill();
   }
@@ -216,12 +220,17 @@ const ART = (() => {
     g.fillStyle = c; g.globalAlpha = 0.35; g.beginPath(); g.arc(s.x, s.y, 10, 0, 7); g.fill(); g.globalAlpha = 1;
     g.beginPath(); g.arc(s.x, s.y, 5, 0, 7); g.fill();
   }
-  function summon(g, s) {   // 늑대: 작은 세모, 골렘: 큰 회색 네모 (+체력)
+  function summon(g, s, taunt) {   // 늑대: 작은 세모, 골렘: 큰 회색 네모 (+체력)
     const c = ELEMENTS[s.els[0]].color;
     if (s.kind === 'wolf') { g.fillStyle = '#c9c2b0'; g.beginPath(); g.moveTo(s.x + 11, s.y); g.lineTo(s.x - 8, s.y - 8); g.lineTo(s.x - 8, s.y + 8); g.fill(); g.strokeStyle = c; g.lineWidth = 2; g.stroke(); return; }
     const R = s.giant > 0 ? 26 : 18;
+    if (taunt) { g.strokeStyle = 'rgba(255,200,120,0.6)'; g.lineWidth = 2; g.beginPath(); g.arc(s.x, s.y, R + 10 + Math.sin(performance.now() / 90) * 3, 0, 7); g.stroke(); }
     g.fillStyle = '#6d6a74'; g.fillRect(s.x - R, s.y - R, R * 2, R * 2); g.strokeStyle = c; g.lineWidth = 3; g.strokeRect(s.x - R, s.y - R, R * 2, R * 2);
     g.fillStyle = '#000'; g.fillRect(s.x - R, s.y - R - 8, R * 2, 4); g.fillStyle = '#9ad'; g.fillRect(s.x - R, s.y - R - 8, R * 2 * Math.max(0, s.hp) / s.maxHp, 4);
+  }
+  function king(g, K) {   // 정령왕: 내 뒤에 뜬 큰 빛
+    const c = ELEMENTS[K.els[0]].color; g.globalAlpha = 0.3; g.fillStyle = c; g.beginPath(); g.arc(K.x, K.y, 22, 0, 7); g.fill(); g.globalAlpha = 1;
+    g.fillStyle = c; g.beginPath(); g.arc(K.x, K.y, 10, 0, 7); g.fill(); g.fillStyle = '#fff'; g.fillRect(K.x - 9, K.y - 18, 18, 4);
   }
   function mark(g, e) {   // 소환사 표식: 적 둘레 분홍 점선
     g.strokeStyle = '#ff9ad0'; g.lineWidth = 2; g.setLineDash([4, 4]); g.beginPath(); g.arc(e.x, e.y, e.r + 9, 0, 7); g.stroke(); g.setLineDash([]);
@@ -236,8 +245,10 @@ const ART = (() => {
     g.strokeStyle = c; g.globalAlpha = 0.35; g.lineWidth = 1.5; g.beginPath(); g.arc(t.x, t.y, t.r, 0, 7); g.stroke(); g.globalAlpha = 1;
     g.fillStyle = '#5b4a3a'; g.fillRect(t.x - 4, t.y - 4, 8, 18); g.fillStyle = c; g.fillRect(t.x - 9, t.y - 18, 18, 14);
   }
-  function rune(g, r) {   // 내 마법진(파란색, 보스 예고의 빨강과 구분)
+  function rune(g, r) {   // 내 마법진(파란색, 보스 예고의 빨강과 구분) / 골렘 주먹은 땅에서 솟는 돌
     const k = 1 - r.t / r.max, c = ELEMENTS[r.els[0]].color;
+    if (r.fist) { g.fillStyle = 'rgba(0,0,0,0.35)'; g.beginPath(); g.arc(r.x, r.y, r.r * 0.6, 0, 7); g.fill();
+      g.fillStyle = '#7a7684'; const h = 30 * k; g.fillRect(r.x - 12, r.y - h, 24, h); g.strokeStyle = c; g.lineWidth = 2; g.strokeRect(r.x - 12, r.y - h, 24, h); return; }
     g.strokeStyle = c; g.lineWidth = 2; g.beginPath(); g.arc(r.x, r.y, r.r, 0, 7); g.stroke();
     g.globalAlpha = 0.25; g.fillStyle = c; g.beginPath(); g.arc(r.x, r.y, r.r * k, 0, 7); g.fill(); g.globalAlpha = 1;
   }
@@ -289,5 +300,5 @@ const ART = (() => {
     g.textAlign = 'center'; g.fillText(f.text, f.x, f.y); g.globalAlpha = 1;
   }
 
-  return { room, torch, darkness, player, shatter, spotLabel, spirit, summon, mark, totem, clone, guard, rune, cooldown, enemy, telegraph, shot, slash, wave, skillIcon, pshot, nova, zap, charge, slam, hazRing, ringTell, bossBar, ending, ring, spark, edge, dodgeTrail, popText };
+  return { room, torch, darkness, player, shatter, spotLabel, spirit, summon, mark, king, totem, clone, guard, rune, cooldown, enemy, telegraph, shot, slash, wave, skillIcon, pshot, nova, zap, charge, slam, hazRing, ringTell, bossBar, ending, ring, spark, edge, dodgeTrail, popText };
 })();
