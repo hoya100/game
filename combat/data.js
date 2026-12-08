@@ -99,11 +99,12 @@ const CFG = {
   // 웨이브: 모두 처치하면 다음 웨이브, 마지막 웨이브 뒤에 보스
   waves: [ ['charger', 'charger'], ['charger', 'shooter', 'charger'] ],
   potion: { max: 3, heal: 45, time: 0.8 },   // 회복약: 0.8초 동안 천천히 마시며(느려짐) 체력 45
-  // 보스(이름 없는 파수꾼, 임시): 2페이즈, 패턴 4개. 체력 50%에서 페이즈 2(전환 중 무적)
+  // 1단계 보스 녹슨 파수꾼(이름을 묻는 갑옷): 방패 반격·방어 깨기. 2페이즈, 체력 50%에서 페이즈 2(전환 중 무적)
   boss: { hp: 600, r: 34, speed: 55, idle: 1.1, idle2: 0.65, phaseInvuln: 1.6,
     dash: { windup: 0.6, windup2: 0.42, speed: 650, time: 0.42, count: 3, damage: 30 },      // 연속 돌진
     slam: { r: 95, time: 0.95, damage: 35, extra2: 2 },                                     // 발밑 내려찍기(페이즈 2는 3번)
-    fan: { windup: 0.7, n: 5, n2: 7, spread: 0.24, speed: 300, damage: 18, volley2: 2 },   // 부채꼴 탄
+    fan: { windup: 0.7, n: 5, n2: 7, spread: 0.24, speed: 300, damage: 18, volley2: 2 },   // (안 씀)
+    shield: { time: 2.2, time2: 1.7, arc: 1.25, back: 1.5, counterR: 120, counterT: 0.4, damage: 28 },   // 방패 자세: 앞에서 친 공격은 막고 밀쳐 냄, 등 뒤는 ×1.5
     ring: { windup: 0.85, speed: 330, band: 16, maxR: 700, damage: 28 },                    // 원형 충격파(페이즈 2만, 회피로 통과)
   },
 };

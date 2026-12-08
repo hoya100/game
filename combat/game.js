@@ -221,6 +221,12 @@ function nearest(maxD) {
 const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 function damage(e, dmg, dir, kb = 1) {
   if (e.invuln > 0) { S.fx.push({ type: 'spark', x: e.x, y: e.y, dir, t: 0.12, max: 0.12, dim: true }); return; }
+  if (e.kind === 'boss' && e.state === 'shield') {   // 방패: 앞에서 온 공격은 막고 밀쳐 내기, 등 뒤는 더 아프다
+    const B = CFG.boss.shield;
+    if (Math.abs(angDiff(dir + Math.PI, e.aim)) < B.arc) { S.fx.push({ type: 'spark', x: e.x + Math.cos(e.aim) * e.r, y: e.y + Math.sin(e.aim) * e.r, dir, t: 0.15, max: 0.15, dim: true });
+      if (!e.countered) { e.countered = true; S.slams.push({ x: e.x, y: e.y, r: B.counterR, t: B.counterT, max: B.counterT, dmg: B.damage }); } return; }
+    dmg *= B.back;
+  }
   e.hp -= dmg; e.flash = 0.1;
   if (e.kind === 'boss') { kb *= 0.12; bossCheckPhase(e); }
   for (let i = 0, k = CFG.feel.knock * kb; i < 4; i++) moveBody(e, Math.cos(dir) * k / 4, Math.sin(dir) * k / 4, e.r * 0.7);
@@ -228,9 +234,9 @@ function damage(e, dmg, dir, kb = 1) {
   S.fx.push({ type: 'spark', x: e.x, y: e.y, dir, t: 0.2, max: 0.2 });
 }
 // 공격이 주인공에 닿았을 때. 반환 true = 공격이 소모됨
-function hitPlayer(dmg, dir) {
+function hitPlayer(dmg, dir, unblockable) {   // unblockable: 방어 깨기(내려찍기)는 막기로 못 막음
   const p = S.p;
-  if (tryGuard(dir)) return true;   // 기사 막기·반격 자세
+  if (!unblockable && tryGuard(dir)) return true;   // 기사 막기·반격 자세
   if (p.invuln > 0) {
     if (p.dodging > 0 || p.dodgeAge < justWin() + CFG.dodge.time) { if (p.dodgeAge <= justWin()) justDodge(); }
     return false;
@@ -355,7 +361,7 @@ function bossCheckPhase(b) {
   }
 }
 function bossPick(b) {
-  const list = b.phase === 1 ? ['dash', 'slam', 'fan'] : ['dash', 'slam', 'fan', 'ring'];
+  const list = b.phase === 1 ? ['dash', 'slam', 'shield'] : ['dash', 'slam', 'shield', 'ring'];
   const opts = list.filter(x => x !== b.last), k = opts[Math.floor(Math.random() * opts.length)];
   b.last = k; return k;
 }
@@ -369,7 +375,7 @@ function updateBoss(b, dt, d, toP) {
       const k = bossPick(b);
       if (k === 'dash') { b.state = 'windup'; b.count = B.dash.count; b.timer = P2 ? B.dash.windup2 : B.dash.windup; b.aim = toP; }
       if (k === 'slam') { b.state = 'slam'; b.count = P2 ? 1 + B.slam.extra2 : 1; b.timer = 0; }
-      if (k === 'fan') { b.state = 'fan'; b.volley = P2 ? B.fan.volley2 : 1; b.timer = B.fan.windup; b.aim = toP; }
+      if (k === 'shield') { b.state = 'shield'; b.timer = P2 ? B.shield.time2 : B.shield.time; b.aim = toP; b.countered = false; }
       if (k === 'ring') { b.state = 'ringPrep'; b.timer = B.ring.windup; }
     }
   } else if (b.state === 'windup') {
@@ -396,6 +402,10 @@ function updateBoss(b, dt, d, toP) {
         S.shots.push({ x: b.x, y: b.y, vx: Math.cos(a) * B.fan.speed, vy: Math.sin(a) * B.fan.speed, r: 8, dmg: B.fan.damage, dir: a }); }
       if (--b.volley > 0) { b.timer = B.fan.windup * 0.7; } else { b.state = 'idle'; b.timer = P2 ? B.idle2 : B.idle; }
     }
+  } else if (b.state === 'shield') {   // 방패를 들고 천천히 돈다(페이즈 2는 다가옴). 앞을 치면 막고 발밑을 밀쳐 냄
+    b.aim += Math.max(-1.6 * dt, Math.min(1.6 * dt, angDiff(toP, b.aim)));
+    if (P2 && d > 80) moveBody(b, Math.cos(b.aim) * B.speed * 0.6 * dt, Math.sin(b.aim) * B.speed * 0.6 * dt, b.r * 0.7);
+    if (b.timer <= 0) { b.state = 'idle'; b.timer = P2 ? B.idle2 : B.idle; }
   } else if (b.state === 'ringPrep') {
     if (b.timer <= 0) {
       S.rings.push({ x: b.x, y: b.y, r: b.r, speed: B.ring.speed, band: B.ring.band, maxR: B.ring.maxR, damage: B.ring.damage, hitDone: false });
@@ -407,7 +417,7 @@ function updateHazards(dt) {
   const p = S.p;
   for (const s of S.slams) {
     s.t -= dt;
-    if (s.t <= 0) { if (Math.hypot(s.x - p.x, s.y - p.y) < s.r + p.size / 2) hitPlayer(CFG.boss.slam.damage, Math.atan2(p.y - s.y, p.x - s.x)); S.shake = Math.max(S.shake, 5); }
+    if (s.t <= 0) { if (Math.hypot(s.x - p.x, s.y - p.y) < s.r + p.size / 2) hitPlayer(s.dmg || CFG.boss.slam.damage, Math.atan2(p.y - s.y, p.x - s.x), !s.dmg); S.shake = Math.max(S.shake, 5); }
   }
   S.slams = S.slams.filter(s => s.t > 0);
   for (const h of S.rings) {
@@ -444,7 +454,7 @@ function draw() {
   g.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * (ox + sx), dpr * (oy + sy));
   ART.room(g, MAP);
   for (const t of S.trails) ART.dodgeTrail(g, t);
-  for (const e of S.enemies) { if (e.state === 'spawn') g.globalAlpha = 0.35; ART.enemy(g, e); g.globalAlpha = 1; }
+  for (const e of S.enemies) { if (e.state === 'spawn') g.globalAlpha = 0.35; ART.enemy(g, e); if (e.state === 'shield') ART.bossShield(g, e); g.globalAlpha = 1; }
   if (S.p.casting > 0) ART.charge(g, S.p, 1 - S.p.casting / S.p.castMax);
   if (S.over === 'dead') ART.shatter(g, S.p, S.endT); else { if (S.stealth > 0) g.globalAlpha = 0.35; ART.player(g, S.p); g.globalAlpha = 1; }
   for (const s of S.spirits) if (s.x) ART.spirit(g, s);

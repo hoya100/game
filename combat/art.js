@@ -174,7 +174,7 @@ const ART = (() => {
     const bw = Math.min(420, w * 0.5), x = (w - bw) / 2, y = h - 26;
     g.fillStyle = 'rgba(0,0,0,0.6)'; g.fillRect(x - 2, y - 2, bw + 4, 10);
     g.fillStyle = b.invuln > 0 ? '#777' : '#b02a2a'; g.fillRect(x, y, bw * Math.max(0, b.hp) / b.maxHp, 6);
-    g.fillStyle = 'rgba(230,220,200,0.85)'; g.font = '13px ' + FONT; g.textAlign = 'left'; g.fillText('이름 없는 파수꾼', x, y - 6);
+    g.fillStyle = 'rgba(230,220,200,0.85)'; g.font = '13px ' + FONT; g.textAlign = 'left'; g.fillText('녹슨 파수꾼', x, y - 6);
   }
   function ending(g, w, h, kind, t, lines = []) {   // 잔잔한 끝 화면: 천천히 어두워지고 글자가 서서히 떠오름
     t = Math.max(0, t); const dark = Math.min(1, t / 2.2), txt = Math.max(0, Math.min(1, (t - 0.7) / 1.6));
@@ -341,5 +341,9 @@ const ART = (() => {
     }
   }
 
-  return { fusePreview, room, torch, darkness, player, shatter, spotLabel, spirit, summon, mark, king, totem, clone, guard, rune, cooldown, enemy, telegraph, shot, slash, wave, skillIcon, pshot, nova, zap, charge, slam, hazRing, ringTell, bossBar, ending, ring, spark, edge, dodgeTrail, popText };
+  function bossShield(g, b) {   // 녹슨 방패: 앞쪽 두꺼운 호
+    g.strokeStyle = '#8a6a48'; g.lineWidth = 9; g.beginPath(); g.arc(b.x, b.y, b.r + 8, b.aim - CFG.boss.shield.arc * 0.75, b.aim + CFG.boss.shield.arc * 0.75); g.stroke();
+    g.strokeStyle = '#c49a62'; g.lineWidth = 2; g.beginPath(); g.arc(b.x, b.y, b.r + 12, b.aim - CFG.boss.shield.arc * 0.7, b.aim + CFG.boss.shield.arc * 0.7); g.stroke();
+  }
+  return { bossShield, fusePreview, room, torch, darkness, player, shatter, spotLabel, spirit, summon, mark, king, totem, clone, guard, rune, cooldown, enemy, telegraph, shot, slash, wave, skillIcon, pshot, nova, zap, charge, slam, hazRing, ringTell, bossBar, ending, ring, spark, edge, dodgeTrail, popText };
 })();
