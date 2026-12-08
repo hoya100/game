@@ -4,18 +4,24 @@
 // ---------- 직업·숙련 ----------
 function jobLv(id) { let xp = PROG.xp[id] || 0, lv = 1; while (lv < JOB_CFG.maxLv && xp >= JOB_CFG.xpPer(lv)) { xp -= JOB_CFG.xpPer(lv); lv++; } return lv; }
 function jobXpFrac(id) { let xp = PROG.xp[id] || 0, lv = 1; while (lv < JOB_CFG.maxLv && xp >= JOB_CFG.xpPer(lv)) { xp -= JOB_CFG.xpPer(lv); lv++; } return lv >= JOB_CFG.maxLv ? 1 : xp / JOB_CFG.xpPer(lv); }
-function partSource(kind, key) {   // 이 부품을 여는 직업·레벨 (처음부터 있으면 null)
-  if (STARTER[kind].includes(key)) return null;
-  for (const id in JOBS) for (const lv in JOBS[id].unlock) { const u = JOBS[id].unlock[lv]; if (u[0] === kind && u[1] === key) return { id, lv: +lv }; }
-  return { id: null, lv: 99 };
+// 부품이 지금 직업에서 열리는 레벨 (그 직업 것이 아니면 null)
+function partLv(kind, key) {
+  if (kind === 'el') return ELEM_LV[key];
+  const sh = curJob().shapes; for (const l in sh) if (sh[l] === key) return +l; return null;
 }
-function partOpen(kind, key) { const s = partSource(kind, key); return !s || (s.id && PROG.xp[s.id] !== undefined && jobLv(s.id) >= s.lv); }   // Lv1 부품은 그 직업을 골라 보면 열림
-function sanitizeLoadout() {   // 잠긴 부품은 기본 부품으로
+function partOpen(kind, key) { const l = partLv(kind, key); return l != null && curLv() >= l; }
+const jobShapes = () => Object.values(curJob().shapes);
+function useJobLoadout() {   // 직업마다 따로 저장한 구성으로 바꿈
+  const j = PROG.job || 'knight', s1 = JOBS[j].shapes[1];
+  if (!LOADOUTS[j]) LOADOUTS[j] = { skills: [[s1, 'fire'], [s1, 'fire'], [s1, 'fire']], ult: [[s1, 'fire'], [s1, 'fire'], [s1, 'fire']], ultName: '' };
+  LOADOUT = LOADOUTS[j]; sanitizeLoadout();
+}
+function sanitizeLoadout() {   // 잠겼거나 다른 직업 것은 그 직업 첫 모양으로
+  const s1 = curJob().shapes[1];
   for (const list of [LOADOUT.skills, LOADOUT.ult]) for (const s of list) {
-    if (s[2] && (!JOBS[s[2].split(':')[0]] || !uniqueOpen(s[2]))) s.length = 2;
-    if (s[2]) { if (!partOpen('el', s[1])) s[1] = 'fire'; continue; }
-    if (!SHAPES[s[0]]) s[0] = 'bolt';
-    if (!partOpen('shape', s[0])) s[0] = 'bolt'; if (!partOpen('el', s[1])) s[1] = 'fire';
+    if (s[2] && !uniqueOpen(s[2])) s.length = 2;
+    if (!partOpen('el', s[1])) s[1] = 'fire';
+    if (!s[2] && !partOpen('shape', s[0])) s[0] = s1;
   }
 }
 const curJob = () => JOBS[PROG.job || 'knight'], curLv = () => PROG.job ? jobLv(PROG.job) : 1;
@@ -31,7 +37,7 @@ const iframeMul = () => T('rogue', 10, 'a') ? 1.5 : 1, atkCdMul = () => T('rogue
 const uniqueDef = uid => { const [j, l] = uid.split(':'); return JOBS[j].skills[l]; };
 const slotIcon = s => s[2] ? 'J:' + uniqueDef(s[2]).name[0] : s[0];   // 직업 스킬 아이콘은 이름 첫 글자
 const slotCd = s => (s[2] ? uniqueDef(s[2]).cd : SHAPES[s[0]].cd * (slotMods(s).cd || 1)) * cdMul();
-const uniqueOpen = uid => { const [j, l] = uid.split(':'); return PROG.xp[j] !== undefined && jobLv(j) >= +l; };
+const uniqueOpen = uid => { const [j, l] = uid.split(':'); return j === PROG.job && jobLv(j) >= +l; };   // 그 직업일 때만
 const slotName = s => s[2] ? uniqueDef(s[2]).name : skillName(s[0], s[1]);
 const slotMods = s => s[2] ? {} : {};
 const justWin = () => CFG.just.window + (PROG.job === 'knight' ? 0.05 : 0);
@@ -41,7 +47,11 @@ function gainXp(kind) {
   const before = jobLv(PROG.job);
   PROG.xp[PROG.job] = (PROG.xp[PROG.job] || 0) + (JOB_CFG.killXp[kind] || 0); S.runXp += JOB_CFG.killXp[kind] || 0;
   const after = jobLv(PROG.job);
-  for (let lv = before + 1; lv <= after; lv++) { const u = curJob().unlock[lv]; if (u) S.runNew.push((u[0] === 'shape' ? SHAPES : ELEMENTS)[u[1]].name); }
+  for (let lv = before + 1; lv <= after; lv++) {
+    const J = curJob(); if (J.shapes[lv]) S.runNew.push(SHAPES[J.shapes[lv]].name);
+    for (const k in ELEM_LV) if (ELEM_LV[k] === lv) S.runNew.push(ELEMENTS[k].name);
+    if (J.skills[lv]) S.runNew.push(J.skills[lv].name);
+  }
   if (after > before) S.runLvUp = after;
   saveProg();
 }
@@ -106,6 +116,19 @@ function fireShape(shape, els, mul, big, mods = {}) {
     for (const e of S.enemies) if (e.state !== 'spawn' && Math.hypot(e.x - p.x, e.y - p.y) < R + e.r) applyHit(e, dmg, Math.atan2(e.y - p.y, e.x - p.x), els);
   }
   if (shape === 'spirit' && false) { const c = big ? 4 : (n || 1), life = (big ? 8 : sh.life) * (T('summoner', 10, 'a') ? 2 : 1); for (let i = 0; i < c; i++) addSpirit(els, mul * sh.dmg / 6 * (T('summoner', 5, 'b') ? 1.5 : 1), life); }
+  if (shape === 'cleave' || shape === 'spin') {   // 기사: 넓게 베기 / 제자리 회전
+    const R = shape === 'spin' ? (big ? 300 : sh.r) : (big ? 220 : sh.range), arc = shape === 'spin' || big ? 6.3 : 2.2;
+    S.fx.push({ type: 'slash', x: p.x, y: p.y, dir, t: 0.2, max: 0.2, power: true, range: R, arc });
+    for (const e of S.enemies) if (e.state !== 'spawn' && Math.hypot(e.x - p.x, e.y - p.y) < R + e.r && (arc > 6 || Math.abs(angDiff(Math.atan2(e.y - p.y, e.x - p.x), dir)) < arc / 2)) applyHit(e, dmg, Math.atan2(e.y - p.y, e.x - p.x), els);
+  }
+  if (shape === 'dagger') { if (big) for (let i = 0; i < 16; i++) shot(dir + i * Math.PI / 8, 7, 800, 0.9, true); else for (let i = 0; i < 2; i++) shot(dir + (i - 0.5) * 0.08, 6, 800, 0.7, false); }
+  if (shape === 'claw') { if (big) for (let i = 0; i < 6; i++) shot(dir + i * Math.PI / 3, 20, 650, 0.6, true); else shot(dir, 16, 650, 0.4, true); }
+  if (shape === 'flock') { for (let i = 0; i < (big ? 14 : 5); i++) { const a = dir + (Math.random() - 0.5) * 2.4; S.pshots.push({ x: p.x, y: p.y, vx: Math.cos(a) * 360, vy: Math.sin(a) * 360, r: 5, dmg, els, life: 2, pierce: false, hit: new Set(), dir: a, homing: true }); } }
+  if (shape === 'stomp') {
+    const ts = S.enemies.filter(e => e.state !== 'spawn').slice(0, big ? 4 : 1);
+    if (!ts.length) ts.push({ x: p.x + Math.cos(dir) * 120, y: p.y + Math.sin(dir) * 120 });
+    for (const e of ts) S.runes.push({ x: e.x, y: e.y, t: 0.4, max: 0.4, r: big ? 140 : sh.r, dmg, els, stomp: true });
+  }
   if (shape === 'totem') {   // 토템: 세워 두면 0.5초마다 주변을 침
     const c = big ? 3 : 1;
     for (let i = 0; i < c; i++) { const a = dir + i * 2.09, off = big ? 110 : 0;
@@ -156,6 +179,7 @@ function updateSkills(dt) {
     if (L.left <= 0) p.lunge = null;
   }
   for (const b of S.pshots) {
+    if (b.homing) { const t = nearestFrom(b.x, b.y, 500); if (t) { const a = Math.atan2(t.y - b.y, t.x - b.x), sp = Math.hypot(b.vx, b.vy), cur = Math.atan2(b.vy, b.vx), na = cur + Math.max(-6 * dt, Math.min(6 * dt, angDiff(a, cur))); b.vx = Math.cos(na) * sp; b.vy = Math.sin(na) * sp; b.dir = na; } }
     b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
     if (b.life <= 0 || hitsWall(b.x, b.y, 2)) { b.dead = true; continue; }
     for (const e of S.enemies) if (e.state !== 'spawn' && !b.hit.has(e) && Math.hypot(e.x - b.x, e.y - b.y) < e.r + b.r) {

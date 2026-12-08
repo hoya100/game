@@ -194,6 +194,12 @@ const ART = (() => {
     if (shape === 'nova') { g.beginPath(); g.arc(0, 0, s * 0.55, 0, 7); g.stroke(); g.beginPath(); g.arc(0, 0, s * 0.16, 0, 7); g.fill(); }
     if (shape.startsWith('J:')) { g.font = `bold ${Math.round(s * 0.9)}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(shape.slice(2), 0, s * 0.05); g.textBaseline = 'alphabetic'; }
     if (shape === 'spirit') { g.beginPath(); g.arc(-s * 0.1, s * 0.05, s * 0.32, 0, 7); g.fill(); g.beginPath(); g.arc(s * 0.45, -s * 0.4, s * 0.12, 0, 7); g.fill(); g.beginPath(); g.arc(-s * 0.55, -s * 0.45, s * 0.09, 0, 7); g.fill(); }
+    if (shape === 'cleave') { g.beginPath(); g.arc(-s * 0.3, 0, s * 0.7, -1, 1); g.stroke(); }
+    if (shape === 'spin') { g.beginPath(); g.arc(0, 0, s * 0.55, 0.3, 5.6); g.stroke(); g.beginPath(); g.moveTo(s * 0.55, -s * 0.25); g.lineTo(s * 0.55, s * 0.15); g.stroke(); }
+    if (shape === 'dagger') { for (const o of [-0.22, 0.22]) { g.beginPath(); g.moveTo(-s * 0.5, o * s); g.lineTo(s * 0.55, o * s); g.stroke(); } }
+    if (shape === 'claw') { for (const o of [-0.3, 0, 0.3]) { g.beginPath(); g.moveTo(-s * 0.4, o * s + s * 0.2); g.lineTo(s * 0.5, o * s - s * 0.2); g.stroke(); } }
+    if (shape === 'flock') { for (const [x, y] of [[-0.3, -0.2], [0.2, -0.35], [0.1, 0.25]]) { g.beginPath(); g.moveTo(x * s - s * 0.15, y * s); g.lineTo(x * s, y * s + s * 0.1); g.lineTo(x * s + s * 0.15, y * s); g.stroke(); } }
+    if (shape === 'stomp') { g.fillRect(-s * 0.45, s * 0.1, s * 0.9, s * 0.25); for (const x of [-0.35, 0, 0.35]) g.fillRect(x * s - s * 0.08, -s * 0.4, s * 0.16, s * 0.45); }
     if (shape === 'totem') { g.fillRect(-s * 0.08, -s * 0.1, s * 0.16, s * 0.7); g.fillRect(-s * 0.32, -s * 0.6, s * 0.64, s * 0.5); }
     if (shape === 'lance') { g.beginPath(); g.moveTo(-s * 0.65, 0); g.lineTo(0, -s * 0.22); g.lineTo(s * 0.7, 0); g.lineTo(0, s * 0.22); g.closePath(); g.fill(); }
     if (els.length > 1) els.forEach((k, i) => { const a = -Math.PI / 2 + i * 2 * Math.PI / els.length; g.fillStyle = ELEMENTS[k].color; g.beginPath(); g.arc(Math.cos(a) * s * 0.85, Math.sin(a) * s * 0.85, s * 0.13, 0, 7); g.fill(); });

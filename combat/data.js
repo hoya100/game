@@ -64,7 +64,12 @@ const SHAPES = {
   fan:   { name: '부채',  cd: 4.0, dmg: 14 },   // 세 갈래
   nova:  { name: '파동',  cd: 5.0, dmg: 26, r: 110 },   // 내 주위 원형
   lance: { name: '찌르기', cd: 4.0, dmg: 30, dist: 150 },  // 앞으로 돌진하며 벰
-  totem: { name: '토템', cd: 6.0, dmg: 9, r: 90, life: 4 },   // 내 자리에 세워 두면 주기적으로 주변을 침(소환사 부품)
+  cleave: { name: '베기',   cd: 2.5, dmg: 22, range: 95 },  // 기사: 앞을 넓게 벰
+  spin:  { name: '회전베기', cd: 5.0, dmg: 26, r: 100 },   // 기사: 제자리 한 바퀴
+  dagger: { name: '투척',   cd: 2.0, dmg: 12 },             // 도적: 빠른 단검 두 개
+  claw:  { name: '할퀴기',  cd: 3.0, dmg: 22 },             // 소환사: 짐승 발톱이 앞으로 뻗음(관통)
+  flock: { name: '새떼',    cd: 5.0, dmg: 8 },              // 소환사: 적을 쫓는 새 5마리
+  stomp: { name: '짓밟기',  cd: 5.0, dmg: 40, r: 100 },    // 소환사: 거대 짐승이 적 자리를 0.4초 뒤 짓밟음
 };
 const ELEMENTS = {
   fire:  { name: '화염', color: '#ff7a3a', desc: '2초 동안 불탐' },
@@ -75,21 +80,23 @@ const ELEMENTS = {
 const SKILL_CFG = { burnTick: 0.5, burnDmg: 4, burnTime: 2, slowTime: 2, slowMul: 0.5, chainRange: 170, chainMul: 0.6, windKnock: 3,
   ultMul: 3, ultGap: 0.35 };   // 궁극기: 앞 두 스킬의 모양을 순서대로, 세 스킬의 성질을 모두 더해 위력 ×3
 // 장착 스킬 3개와 궁극기는 따로. 궁극기는 기초 스킬 3개를 재료로 따로 만든다(장착 스킬과 무관)
-const DEFAULT_LOADOUT = { skills: [['bolt', 'fire'], ['nova', 'ice'], ['lance', 'bolt']], ult: [['nova', 'fire'], ['fan', 'bolt'], ['bolt', 'wind']], ultName: '' };
+// 직업마다 스킬 구성을 따로 저장(직업에 맞는 것만 쓸 수 있으므로)
 // 내 스킬 구성 (브라우저에 저장)
-let LOADOUT = (() => { try { const v = JSON.parse(localStorage.getItem('combat_loadout_v1')); if (v && v.skills && v.skills.length === 3) { if (!v.ult) v.ult = DEFAULT_LOADOUT.ult.map(x => [...x]); return v; } } catch (e) {} return JSON.parse(JSON.stringify(DEFAULT_LOADOUT)); })();
-function saveLoadout() { try { localStorage.setItem('combat_loadout_v1', JSON.stringify(LOADOUT)); } catch (e) {} }
+let LOADOUTS = (() => { try { const v = JSON.parse(localStorage.getItem('combat_loadout_v2')); if (v && typeof v === 'object') return v; } catch (e) {} return {}; })();
+let LOADOUT = null;   // 지금 직업의 구성 (useJobLoadout으로 바뀜)
+function saveLoadout() { try { localStorage.setItem('combat_loadout_v2', JSON.stringify(LOADOUTS)); } catch (e) {} }
 
 // ---------------- 직업 (직업 사원) ----------------
-// 직업 = 표 한 줄: 기본 공격, 패시브, 숙련 레벨마다 여는 부품. 연 부품은 어느 직업에서든 섞어 쓸 수 있다(직업 섞기 자유).
-// 처음부터 있는 부품: 모양 '탄', 성질 '화염'. 숙련은 그 직업으로 적을 쓰러뜨리면 오른다.
-const STARTER = { shape: ['bolt'], el: ['fire'] };
+// 직업 = 표 한 줄: 기본 공격, 패시브, 모양 3개, 고유 스킬 3개, 단련.
+// 직업마다 쓸 수 있는 모양 3개(숙련 Lv1/3/7에 열림). 성질은 직업마다 Lv1 화염, Lv2 냉기, Lv4 번개, Lv6 바람.
+// 직업 고유 스킬도 그 직업일 때만. 기사가 마법을 쓰는 식의 어색함을 막는다(개연성).
+const ELEM_LV = { fire: 1, ice: 2, bolt: 4, wind: 6 };
 // skills: 숙련 Lv1/5/10에 얻는 직업 고유 동작 스킬(act). 성질은 공방에서 따로 골라 붙인다. 얻은 스킬은 다른 직업에서도 장착·궁극기 재료로 사용 가능(궁극기면 크게 발동).
 // train: Lv5·Lv10 단련 갈림길. 둘 중 하나를 고르고(언제든 바꿀 수 있음), 그 직업일 때 효과가 붙는다.
 const JOBS = {
   knight:   { name: '기사',   fam: '전사', color: '#e0b060', atkDesc: '넓게 베기',
               attack: { kind: 'melee', range: 64, arc: 1.4, dmg: 12, cd: 0.32 },
-              passive: '저스트 회피 판정 +0.05초', unlock: { 1: ['shape', 'lance'], 5: ['el', 'wind'] },
+              passive: '저스트 회피 판정 +0.05초', shapes: { 1: 'cleave', 3: 'lance', 7: 'spin' },
               skills: { 1: { name: '방패 막기', act: 'guard', cd: 4, desc: '0.6초 정면 방어, 막자마자 반격(저스트 효과)' },
                         5: { name: '도약 내려찍기', act: 'leap', cd: 6, desc: '가까운 적에게 뛰어올라 내려찍기(공중 무적)' },
                         10: { name: '반격 자세', act: 'stance', cd: 16, desc: '4초 동안 모든 공격을 막고 자동 반격' } },
@@ -97,7 +104,7 @@ const JOBS = {
                        10: [{ id: 'a', name: '수호', desc: '최대 체력 +30' }, { id: 'b', name: '궁극', desc: '저스트 때 궁극기 -30초' }] } },
   mage:     { name: '마법사', fam: '마법', color: '#a596ff', atkDesc: '마력탄 쏘기(멀리서 안전, 약함)',
               attack: { kind: 'ranged', dmg: 9, cd: 0.4, speed: 540 },
-              passive: '스킬 쿨타임 -20%', unlock: { 1: ['shape', 'nova'], 5: ['el', 'ice'] },
+              passive: '스킬 쿨타임 -20%', shapes: { 1: 'bolt', 3: 'fan', 7: 'nova' },
               skills: { 1: { name: '순간이동', act: 'blink', cd: 3.5, desc: '짧게 순간이동, 떠난 자리에 작은 폭발' },
                         5: { name: '지연 폭발', act: 'rune', cd: 5, desc: '적 발밑에 마법진, 1초 뒤 큰 폭발' },
                         10: { name: '유성우', act: 'meteor', cd: 12, desc: '적 셋에게 차례로 유성이 떨어짐' } },
@@ -105,7 +112,7 @@ const JOBS = {
                        10: [{ id: 'a', name: '시전', desc: '궁극기 시전 0.4초' }, { id: 'b', name: '연발', desc: '마력탄 2발' }] } },
   rogue:    { name: '도적',   fam: '기동', color: '#7fe0a0', atkDesc: '빠른 찌르기, 25% 치명타(×2)',
               attack: { kind: 'melee', range: 52, arc: 1.1, dmg: 8, cd: 0.2, crit: 0.25 },
-              passive: '회피 스태미너 4칸', unlock: { 1: ['shape', 'fan'], 5: ['el', 'bolt'] },
+              passive: '회피 스태미너 4칸', shapes: { 1: 'dagger', 3: 'lance', 7: 'fan' },
               skills: { 1: { name: '연막', act: 'smoke', cd: 8, desc: '2.5초 은신(적이 놓침), 은신 중 첫 공격 ×3' },
                         5: { name: '표창', act: 'knives', cd: 3, desc: '관통하는 표창 3개' },
                         10: { name: '그림자 분신', act: 'clone', cd: 14, desc: '5초 동안 분신이 내 기본 공격을 따라함' } },
@@ -113,7 +120,7 @@ const JOBS = {
                        10: [{ id: 'a', name: '잔상', desc: '회피 무적 +50%' }, { id: 'b', name: '연격', desc: '공격 속도 +30%' }] } },
   summoner: { name: '소환사', fam: '소환', color: '#ff9ad0', atkDesc: '지팡이 휘두르기',
               attack: { kind: 'melee', range: 56, arc: 1.4, dmg: 8, cd: 0.35 },
-              passive: '소환수 지속시간 +30%', unlock: { 1: ['shape', 'totem'] },
+              passive: '소환수 지속시간 +30%', shapes: { 1: 'claw', 3: 'flock', 7: 'stomp' },
               skills: { 1: { name: '늑대 계약', act: 'wolf', cd: 8, desc: '늑대가 달려가 물어뜯음(10초)' },
                         5: { name: '바위 골렘', act: 'golem', cd: 12, desc: '골렘이 적을 끌어당기고 대신 맞음(8초)' },
                         10: { name: '원소 정령', act: 'elemental', cd: 10, desc: '정령 2마리가 멀리서 사격(10초)' } },
