@@ -106,14 +106,14 @@
   .fz-tiles { display: flex; gap: 6px; flex-wrap: wrap; }
   .fz-tile { display: flex; align-items: center; gap: 6px; padding: 5px 12px 5px 6px; font-size: 13px; color: #ddd; background: #141722; border: 1px solid #2a2f40; border-radius: 20px; font-family: inherit; }
   .fz-tile.on { border-color: var(--c); color: #fff; box-shadow: inset 0 0 10px color-mix(in srgb, var(--c) 35%, transparent); }
-  .mn-sec { font-size: 13px; color: #ffd88a; font-weight: 700; margin-top: 4px; }
-  .mn-card { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 8px 8px; text-align: center; color: #ddd; background: #141722; border: 1px solid #2a2f40; border-radius: 10px; font-family: inherit; min-width: 0; }
-  .mn-card:active { background: #1c2030; border-color: var(--c); }
-  .mn-card b { font-size: 14px; color: #fff; } .mn-card small { font-size: 11px; color: #8a8fa0; line-height: 1.35; }
-  .mn-card .mn-cd { color: #6c7183; font-size: 10.5px; }
-  .mn-tag { position: absolute; top: 6px; left: 8px; font-size: 11px; font-weight: 700; color: var(--c); }
-  .mn-ics { display: flex; align-items: center; gap: 6px; } .mn-ics i { font-style: normal; color: #6c7183; }
-  .mn-ult { flex-direction: row; justify-content: center; gap: 16px; width: 100%; padding: 8px; }
+  .mn-list { display: flex; flex-direction: column; gap: 5px; }
+  .mn-row { display: flex; align-items: center; gap: 12px; padding: 6px 12px; text-align: left; color: #ddd; background: #141722; border: 1px solid #2a2f40; border-radius: 8px; font-family: inherit; }
+  .mn-row:active { background: #1c2030; border-color: var(--c); }
+  .mn-tag { width: 18px; flex: none; font-size: 14px; font-weight: 700; color: var(--c); text-align: center; }
+  .mn-ics { display: flex; align-items: center; gap: 5px; flex: none; width: 168px; } .mn-ics i { font-style: normal; color: #6c7183; }
+  .mn-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; } .mn-txt b { font-size: 14px; color: #fff; } .mn-txt small { font-size: 11px; color: #8a8fa0; }
+  .mn-cd { flex: none; font-size: 11px; color: #6c7183; }
+  .mn-ult { margin-top: 4px; border-color: #4a4230; } .mn-ult .mn-tag { color: #ffd88a; }
   .fz-empty.sm { width: 30px; height: 30px; font-size: 15px; }
 </style>
 </head>
@@ -122,11 +122,11 @@
 <div id="loadout"></div>
 <div id="shrine"></div>
 <div id="rotate">폰을 가로로 돌려 주세요</div>
-<script src="data.js?v=2.3"></script>
-<script src="art.js?v=2.3"></script>
-<script src="game.js?v=2.3"></script>
-<script src="skills.js?v=2.3"></script>
-<script src="jobskills.js?v=2.3"></script>
-<script src="screens.js?v=2.3"></script>
+<script src="data.js?v=2.4"></script>
+<script src="art.js?v=2.4"></script>
+<script src="game.js?v=2.4"></script>
+<script src="skills.js?v=2.4"></script>
+<script src="jobskills.js?v=2.4"></script>
+<script src="screens.js?v=2.4"></script>
 </body>
 </html>

@@ -47,15 +47,12 @@ function renderLoadout() {
   const ic = (m, el, z) => m ? `<span data-ic="${slotIcon(m)},${el},${z}"></span>` : `<span class="fz-empty sm">?</span>`;
   if (!loMode) h = `
     <div class="lo-head">${title}</div>
-    <div class="mn-sec">전투 스킬</div>
-    <div class="lo-row">${sk.map((s, i) => `<button class="mn-card" data-slot="${i}" style="--c:${ELEMENTS[s[1]].color}">
-      <span class="mn-tag">${i + 1}</span>
-      <span class="mn-ics">${ic(s, s[1], 34)}<i>+</i>${ic(linkMove(s), s[1], 34)}</span>
-      <b>${slotName(s)}</b><small>${s[3] ? slotDesc(s) : '② 칸을 채우면 합체돼요'}</small><small class="mn-cd">쿨 ${slotCd(s).toFixed(1)}초</small></button>`).join('')}</div>
-    <div class="mn-sec">궁극기</div>
-    <button class="mn-card mn-ult" data-ultopen style="--c:${ELEMENTS[u.els[0]].color}">
-      <span class="mn-ics">${ul.map(m => ic(m, m[1], 28)).join('<i>+</i>')}<i>=</i><span data-ult></span></span>
-      <b>${LOADOUT.ultName || '이름 없는 궁극기'}</b></button>
+    <div class="mn-list">${sk.map((s, i) => `<button class="mn-row" data-slot="${i}" style="--c:${ELEMENTS[s[1]].color}">
+      <span class="mn-tag">${i + 1}</span><span class="mn-ics">${ic(s, s[1], 28)}<i>+</i>${ic(linkMove(s), s[1], 28)}</span>
+      <span class="mn-txt"><b>${slotName(s)}</b><small>${s[3] ? slotDesc(s) : '② 칸을 채우면 합체돼요'}</small></span><span class="mn-cd">쿨 ${slotCd(s).toFixed(1)}초</span></button>`).join('')}
+      <button class="mn-row mn-ult" data-ultopen style="--c:${ELEMENTS[u.els[0]].color}">
+      <span class="mn-tag">궁</span><span class="mn-ics">${ul.map(m => ic(m, m[1], 24)).join('<i>+</i>')}<i>=</i><span data-ult></span></span>
+      <span class="mn-txt"><b>${LOADOUT.ultName || '이름 없는 궁극기'}</b><small>궁극기 · 재료 3개를 합쳐요</small></span></button></div>
     <button class="lo-go">저장하고 나가기</button>`;
   else if (loMode[0] === 'skills') { const s = sk[loMode[1]], L = linkMove(s), job = !!s[2], c = ELEMENTS[s[1]].color;
     const slotB = (i, m, lab) => `<button class="fz-slot${i === loPart ? ' on' : ''}" data-part="${i}" style="--c:${c}">
