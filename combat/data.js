@@ -67,9 +67,9 @@ const SHAPES = {
   cleave: { name: '베기',   cd: 2.5, dmg: 22, range: 95 },  // 기사: 앞을 넓게 벰
   spin:  { name: '회전베기', cd: 5.0, dmg: 26, r: 100 },   // 기사: 제자리 한 바퀴
   dagger: { name: '투척',   cd: 2.0, dmg: 12 },             // 도적: 빠른 단검 두 개
-  claw:  { name: '할퀴기',  cd: 3.0, dmg: 22 },             // 소환사: 짐승 발톱이 앞으로 뻗음(관통)
-  flock: { name: '새떼',    cd: 5.0, dmg: 8 },              // 소환사: 적을 쫓는 새 5마리
-  stomp: { name: '짓밟기',  cd: 5.0, dmg: 40, r: 100 },    // 소환사: 거대 짐승이 적 자리를 0.4초 뒤 짓밟음
+  smash: { name: '골렘 내려치기', cd: 3.5, dmg: 18, r: 105 },  // 소환사: 골렘이 제자리를 내려침(골렘 없으면 약하게 내 주위)
+  flock: { name: '정령 무리', cd: 5.0, dmg: 7 },          // 소환사: 적을 쫓는 작은 정령 5개
+  stomp: { name: '대지 가시', cd: 5.0, dmg: 36, r: 95 },  // 소환사: 땅의 정령이 적 자리에 0.4초 뒤 가시
 };
 const ELEMENTS = {
   fire:  { name: '화염', color: '#ff7a3a', desc: '2초 동안 불탐' },
@@ -118,15 +118,18 @@ const JOBS = {
                         10: { name: '그림자 분신', act: 'clone', cd: 14, desc: '5초 동안 분신이 내 기본 공격을 따라함' } },
               train: { 5: [{ id: 'a', name: '급소', desc: '치명타 40%' }, { id: 'b', name: '질주', desc: '이동 속도 +20%' }],
                        10: [{ id: 'a', name: '잔상', desc: '회피 무적 +50%' }, { id: 'b', name: '연격', desc: '공격 속도 +30%' }] } },
-  summoner: { name: '소환사', fam: '소환', color: '#ff9ad0', atkDesc: '지팡이 휘두르기',
-              attack: { kind: 'melee', range: 56, arc: 1.4, dmg: 8, cd: 0.35 },
-              passive: '소환수 지속시간 +30%', shapes: { 1: 'claw', 3: 'flock', 7: 'stomp' },
-              skills: { 1: { name: '늑대 계약', act: 'wolf', cd: 8, desc: '늑대가 달려가 물어뜯음(10초)' },
-                        5: { name: '바위 골렘', act: 'golem', cd: 12, desc: '골렘이 적을 끌어당기고 대신 맞음(8초)' },
-                        10: { name: '원소 정령', act: 'elemental', cd: 10, desc: '정령 2마리가 멀리서 사격(10초)' } },
-              train: { 5: [{ id: 'a', name: '무리', desc: '늑대·정령 +1마리' }, { id: 'b', name: '힘', desc: '소환수 위력 +50%' }],
-                       10: [{ id: 'a', name: '수명', desc: '소환수 지속 2배' }, { id: 'b', name: '바위', desc: '골렘 체력 2배' }] } },
+  // 소환사 = 정령술사. 계약한 골렘(땅의 정령)이 늘 곁에 있고, 본인은 약한 정령 화살로 '표식'을 찍어 소환수를 지휘한다.
+  // 균형: 본인 화력은 가장 낮고 체력도 85%. 골렘은 보스를 끌지 못하고, 쓰러지면 잠시 뒤 다시 생긴다.
+  summoner: { name: '소환사', fam: '소환', color: '#ff9ad0', atkDesc: '정령 화살(약함) + 맞힌 적에 표식: 소환수가 집중, 피해 +25%',
+              attack: { kind: 'command', dmg: 5, cd: 0.45, speed: 480 }, hpMul: 0.85,
+              passive: '계약 골렘이 늘 함께함(쓰러지면 8초 뒤 다시)', shapes: { 1: 'smash', 3: 'flock', 7: 'stomp' },
+              skills: { 1: { name: '원소 정령', act: 'elemental', cd: 10, desc: '정령 2마리가 8초 동안 멀리서 사격' },
+                        5: { name: '골렘 거대화', act: 'golemUp', cd: 14, desc: '골렘 회복·부활, 8초 동안 커지고 위력 2배' },
+                        10: { name: '정령 폭풍', act: 'storm', cd: 18, desc: '4초 동안 골렘·정령 주위가 계속 터짐' } },
+              train: { 5: [{ id: 'a', name: '무리', desc: '원소 정령 +1마리' }, { id: 'b', name: '힘', desc: '소환수 위력 +40%' }],
+                       10: [{ id: 'a', name: '재생', desc: '골렘 다시 생김 3초' }, { id: 'b', name: '바위', desc: '골렘 체력 2배' }] } },
 };
+const SUMMON = { golemHp: 60, golemDmg: 7, golemCd: 1.1, golemSpeed: 55, respawn: 8, taunt: 260, markTime: 3, markMul: 1.25 };
 const JOB_CFG = { maxLv: 10, xpPer: lv => 25 * lv, killXp: { charger: 8, shooter: 8, boss: 80 } };
 let PROG = (() => { try { const v = JSON.parse(localStorage.getItem('combat_prog_v2')); if (v && v.xp) { v.train = v.train || {}; return v; } } catch (e) {} return { job: null, xp: {}, train: {} }; })();   // 처음엔 직업 없음 → 시작할 때 고름
 function saveProg() { try { localStorage.setItem('combat_prog_v2', JSON.stringify(PROG)); } catch (e) {} }

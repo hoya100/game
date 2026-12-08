@@ -34,9 +34,9 @@ function reset(mode = 'town') {
   const P = CFG.player;
   setMap(mode === 'town' ? TOWN_MAP : ROOM_MAP);
   S = {
-    mode, paused: false, spirits: [], summons: [], runes: [], totems: [], clone: null, stealth: 0, runXp: 0, runNew: [], runLvUp: 0, skillCd: [0, 0, 0], pshots: [], ultQueue: [],
+    mode, paused: false, spirits: [], summons: [], runes: [], golem: null, golemRespawn: 0, mark: null, storm: null, totems: [], clone: null, stealth: 0, runXp: 0, runNew: [], runLvUp: 0, skillCd: [0, 0, 0], pshots: [], ultQueue: [],
     t: 0, timeScale: 1, slowLeft: 0, wave: 0, dead: false, over: null, endT: 0, slams: [], rings: [], hitstop: 0, shake: 0, edge: null, ultPulse: 0,
-    p: { x: W / 2, y: H - TILE * 2.5, size: P.size, hp: maxHp(), maxHp: maxHp(), face: -Math.PI / 2, stamina: CFG.dodge.staminaMax,
+    p: { x: W / 2, y: H - TILE * 2.5, size: P.size, hp: maxHp(), maxHp: maxHp(),  face: -Math.PI / 2, stamina: CFG.dodge.staminaMax,
          dodgeCd: 0, dodging: 0, dodgeAge: 9, dodgeDir: 0, justUsed: false, invuln: 0, hurt: 0, atkCd: 0, empower: false, casting: 0 },
     ultCd: CFG.ult.cooldown,
     enemies: [], shots: [], fx: [], texts: [], trails: [],
@@ -147,6 +147,7 @@ function press(id) {
     let dmg = A.dmg * (power ? nextHitMul() : 1) * atkDmgMul();
     if (Math.random() < critChance(A)) dmg *= 2;
     if (p.ambush) { dmg *= 3; p.ambush = false; S.stealth = 0; }   // 은신 중 첫 공격
+    if (A.kind === 'command') { commandShot(A, dmg); return; }
     if (A.kind === 'ranged') {
       const c = rangedCount(), sp = A.speed * rangedMul();
       for (let i = 0; i < c; i++) { const a = p.face + (i - (c - 1) / 2) * 0.12;
@@ -433,6 +434,8 @@ function draw() {
   if (S.over === 'dead') ART.shatter(g, S.p, S.endT); else { if (S.stealth > 0) g.globalAlpha = 0.35; ART.player(g, S.p); g.globalAlpha = 1; }
   for (const s of S.spirits) if (s.x) ART.spirit(g, s);
   for (const s of S.summons) ART.summon(g, s);
+  if (S.golem) ART.summon(g, S.golem);
+  if (S.mark && S.mark.t > 0 && S.enemies.includes(S.mark.e)) ART.mark(g, S.mark.e);
   if (S.clone) ART.clone(g, S.clone, S.p.size);
   if (S.p.guard) ART.guard(g, S.p, S.p.guard);
   for (const b of S.pshots) ART.pshot(g, b);

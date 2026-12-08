@@ -28,7 +28,7 @@ const curJob = () => JOBS[PROG.job || 'knight'], curLv = () => PROG.job ? jobLv(
 // 단련: 지금 직업이 lv 갈림길에서 opt를 골랐고 그 레벨에 닿았는가
 const T = (job, lv, opt) => PROG.job === job && (PROG.train[job] || {})[lv] === opt && jobLv(job) >= lv;
 const nextHitMul = () => T('knight', 5, 'a') ? 2 : CFG.just.nextHit, atkDmgMul = () => T('knight', 5, 'b') ? 1.3 : 1;
-const maxHp = () => CFG.player.hp + (T('knight', 10, 'a') ? 30 : 0), ultCut = () => T('knight', 10, 'b') ? 30 : CFG.just.ultCut;
+const maxHp = () => Math.round(CFG.player.hp * (curJob().hpMul || 1)) + (T('knight', 10, 'a') ? 30 : 0), ultCut = () => T('knight', 10, 'b') ? 30 : CFG.just.ultCut;
 const rangedMul = () => T('mage', 5, 'a') ? 1.4 : 1, skillDmgMul = () => T('mage', 5, 'b') ? 1.25 : 1;
 const ultCast = () => T('mage', 10, 'a') ? 0.4 : CFG.ult.cast, rangedCount = () => T('mage', 10, 'b') ? 2 : 1;
 const critChance = A => T('rogue', 5, 'a') ? 0.4 : (A.crit || 0), moveMul = () => T('rogue', 5, 'b') ? 1.2 : 1;
@@ -62,8 +62,8 @@ function updateSpirits(dt) {
   S.spirits.forEach((s, i) => {
     s.life -= dt; s.cd -= dt; s.a += dt * 2.2;
     s.x = p.x + Math.cos(s.a + i * 2) * 36; s.y = p.y + Math.sin(s.a + i * 2) * 36;
-    if (s.cd <= 0) { const t = nearestFrom(s.x, s.y, 380); if (t) { const a = Math.atan2(t.y - s.y, t.x - s.x);
-      S.pshots.push({ x: s.x, y: s.y, vx: Math.cos(a) * 480, vy: Math.sin(a) * 480, r: 5, dmg: 6 * s.mul, els: s.els, life: 0.9, pierce: false, hit: new Set(), dir: a }); s.cd = 0.8; } }
+    if (s.cd <= 0) { const t = summonTarget(s.x, s.y, 380); if (t) { const a = Math.atan2(t.y - s.y, t.x - s.x);
+      S.pshots.push({ x: s.x, y: s.y, vx: Math.cos(a) * 480, vy: Math.sin(a) * 480, r: 5, dmg: 6 * s.mul, els: s.els, life: 0.9, pierce: false, hit: new Set(), dir: a, summon: true }); s.cd = 0.8; } }
   });
   S.spirits = S.spirits.filter(s => s.life > 0);
 }
@@ -122,7 +122,10 @@ function fireShape(shape, els, mul, big, mods = {}) {
     for (const e of S.enemies) if (e.state !== 'spawn' && Math.hypot(e.x - p.x, e.y - p.y) < R + e.r && (arc > 6 || Math.abs(angDiff(Math.atan2(e.y - p.y, e.x - p.x), dir)) < arc / 2)) applyHit(e, dmg, Math.atan2(e.y - p.y, e.x - p.x), els);
   }
   if (shape === 'dagger') { if (big) for (let i = 0; i < 16; i++) shot(dir + i * Math.PI / 8, 7, 800, 0.9, true); else for (let i = 0; i < 2; i++) shot(dir + (i - 0.5) * 0.08, 6, 800, 0.7, false); }
-  if (shape === 'claw') { if (big) for (let i = 0; i < 6; i++) shot(dir + i * Math.PI / 3, 20, 650, 0.6, true); else shot(dir, 16, 650, 0.4, true); }
+  if (shape === 'smash') {   // 골렘 내려치기: 골렘 자리에서(없으면 내 주위에서 약하게)
+    const G = S.golem, x = G ? G.x : p.x, y = G ? G.y : p.y;
+    burst(x, y, big ? 230 : (G ? sh.r : 70), dmg * (G ? 1 : 0.5), els); S.shake = Math.max(S.shake, 5);
+  }
   if (shape === 'flock') { for (let i = 0; i < (big ? 14 : 5); i++) { const a = dir + (Math.random() - 0.5) * 2.4; S.pshots.push({ x: p.x, y: p.y, vx: Math.cos(a) * 360, vy: Math.sin(a) * 360, r: 5, dmg, els, life: 2, pierce: false, hit: new Set(), dir: a, homing: true }); } }
   if (shape === 'stomp') {
     const ts = S.enemies.filter(e => e.state !== 'spawn').slice(0, big ? 4 : 1);
@@ -183,7 +186,8 @@ function updateSkills(dt) {
     b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
     if (b.life <= 0 || hitsWall(b.x, b.y, 2)) { b.dead = true; continue; }
     for (const e of S.enemies) if (e.state !== 'spawn' && !b.hit.has(e) && Math.hypot(e.x - b.x, e.y - b.y) < e.r + b.r) {
-      b.hit.add(e); applyHit(e, b.dmg, b.dir, b.els);
+      b.hit.add(e); applyHit(e, b.dmg * (b.summon && marked(e) ? SUMMON.markMul : 1), b.dir, b.els);
+      if (b.mark) S.mark = { e, t: SUMMON.markTime };
       if (!b.pierce) { b.dead = true; break; }
     }
   }
