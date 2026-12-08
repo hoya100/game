@@ -9,6 +9,8 @@
   canvas { display: block; width: 100vw; height: 100vh; }
   #rotate { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: #07080c;
             color: #ddd; font: 18px sans-serif; text-align: center; z-index: 9; }
+  #shrine { position: fixed; inset: 0; display: none; flex-direction: column; gap: 10px; padding: 10px 14px; box-sizing: border-box; z-index: 5;
+             background: rgba(6,7,12,0.94); color: #e8e2d4; font-family: sans-serif; touch-action: manipulation; }
   #loadout { position: fixed; inset: 0; display: none; gap: 12px; padding: 10px 14px; box-sizing: border-box; z-index: 5;
              background: rgba(6,7,12,0.94); color: #e8e2d4; font-family: sans-serif; touch-action: manipulation; }
   .lo-left { flex: 1.35; display: flex; flex-direction: column; gap: 8px; justify-content: center; min-width: 0; }
@@ -28,6 +30,22 @@
   .lo-opt i { width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
   .lo-opt small { width: 100%; text-align: center; font-size: 10px; color: #7d8294; }
   .lo-title { color: #ffd88a; font-size: 15px; margin-right: 6px; }
+  .lo-opt.lock { opacity: 0.4; cursor: default; }
+  .sh-head { display: flex; align-items: center; gap: 8px; }
+  .sh-x { flex: none; margin-left: auto; padding: 6px 14px; }
+  .sh-cards { flex: 1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; min-height: 0; }
+  .sh-card { display: flex; flex-direction: column; gap: 6px; padding: 10px; background: #141722; border: 1px solid #2a2f40; border-radius: 8px; font-size: 12px; min-height: 0; overflow: auto; }
+  .sh-card.on { border-color: var(--c); box-shadow: 0 0 0 1px var(--c); }
+  .sh-name { display: flex; align-items: baseline; gap: 6px; }
+  .sh-name b { font-size: 17px; color: var(--c); }
+  .sh-name small { color: #8a8fa0; }
+  .sh-name span { margin-left: auto; font-weight: 700; }
+  .sh-bar { height: 5px; background: #0a0c12; border-radius: 3px; overflow: hidden; }
+  .sh-bar i { display: block; height: 100%; background: var(--c); }
+  .sh-row { line-height: 1.45; color: #c8c4b8; }
+  .sh-row em { font-style: normal; color: #8a8fa0; margin-right: 6px; }
+  .sh-row .got { color: #fff; font-weight: 700; } .sh-row .no { color: #666b7a; }
+  .sh-pick { margin-top: auto; flex: none; padding: 8px; }
   .lo-slot.sm { padding: 6px 2px; font-size: 12px; }
   .lo-edit { grid-column: 1 / -1; font-size: 12px; color: #8a8fa0; }
   .lo-edit b { color: #fff; }
@@ -44,11 +62,12 @@
 <body>
 <canvas id="c"></canvas>
 <div id="loadout"></div>
+<div id="shrine"></div>
 <div id="rotate">폰을 가로로 돌려 주세요</div>
-<script src="data.js?v=0.7"></script>
-<script src="art.js?v=0.7"></script>
-<script src="game.js?v=0.7"></script>
-<script src="skills.js?v=0.7"></script>
-<script src="screens.js?v=0.7"></script>
+<script src="data.js?v=0.8"></script>
+<script src="art.js?v=0.8"></script>
+<script src="game.js?v=0.8"></script>
+<script src="skills.js?v=0.8"></script>
+<script src="screens.js?v=0.8"></script>
 </body>
 </html>

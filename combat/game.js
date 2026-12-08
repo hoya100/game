@@ -34,7 +34,7 @@ function reset(mode = 'town') {
   const P = CFG.player;
   setMap(mode === 'town' ? TOWN_MAP : ROOM_MAP);
   S = {
-    mode, paused: false, skillCd: [0, 0, 0], pshots: [], ultQueue: [],
+    mode, paused: false, spirits: [], runXp: 0, runNew: [], runLvUp: 0, skillCd: [0, 0, 0], pshots: [], ultQueue: [],
     t: 0, timeScale: 1, slowLeft: 0, wave: 0, dead: false, over: null, endT: 0, slams: [], rings: [], hitstop: 0, shake: 0, edge: null, ultPulse: 0,
     p: { x: W / 2, y: H - TILE * 2.5, size: P.size, hp: P.hp, face: -Math.PI / 2, stamina: CFG.dodge.staminaMax,
          dodgeCd: 0, dodging: 0, dodgeAge: 9, dodgeDir: 0, justUsed: false, invuln: 0, hurt: 0, atkCd: 0, empower: false, casting: 0 },
@@ -42,7 +42,12 @@ function reset(mode = 'town') {
     enemies: [], shots: [], fx: [], texts: [], trails: [],
     stats: { just: 0, dodges: 0, kills: 0, hits: 0, ults: 0 },
   };
-  if (mode === 'dungeon') nextWave();
+  if (mode === 'dungeon') { sanitizeLoadout(); startRunJob(); nextWave(); }
+}
+function endLines() {   // 끝 화면에 숙련 결과
+  const out = [`${curJob().name} 숙련 +${S.runXp}` + (S.runLvUp ? `  ·  Lv ${S.runLvUp}` : '')];
+  if (S.runNew.length) out.push('새 부품: ' + S.runNew.join(', '));
+  return out;
 }
 function nearSpot() {
   if (S.mode !== 'town') return null;
@@ -51,6 +56,7 @@ function nearSpot() {
 function useSpot() {
   const s = nearSpot(); if (!s || s.locked) return;
   if (s.id === 'forge') openLoadout();
+  if (s.id === 'shrine') openShrine();
   if (s.id === 'gate') reset('dungeon');
 }
 function nextWave() {
@@ -131,19 +137,22 @@ function press(id) {
     p.dodgeDir = (m.x || m.y) ? Math.atan2(m.y, m.x) : p.face;
     p.stamina -= 1; p.dodgeCd = CFG.dodge.cooldown; p.dodging = CFG.dodge.time; p.invuln = CFG.dodge.iframe;
     p.dodgeAge = 0; p.justUsed = false; S.stats.dodges++;
-    if (threatSoon(CFG.just.window)) justDodge();
+    if (threatSoon(justWin())) justDodge();
   } else if (id === 'attack') {
     if (p.atkCd > 0 || p.casting > 0) return;
-    p.atkCd = CFG.attack.cooldown;
-    const tgt = nearest(CFG.attack.range + 60); if (tgt) p.face = Math.atan2(tgt.y - p.y, tgt.x - p.x);
+    const A = curJob().attack;   // 직업마다 기본 공격이 다름
+    p.atkCd = A.cd;
+    const tgt = nearest(A.kind === 'ranged' ? 600 : A.range + 60); if (tgt) p.face = Math.atan2(tgt.y - p.y, tgt.x - p.x);
     const power = p.empower; p.empower = false;
-    const dmg = CFG.attack.damage * (power ? CFG.just.nextHit : 1);
-    S.fx.push({ type: 'slash', x: p.x, y: p.y, dir: p.face, t: 0.15, max: 0.15, power });
+    let dmg = A.dmg * (power ? CFG.just.nextHit : 1);
+    if (A.crit && Math.random() < A.crit) dmg *= 2;
+    if (A.kind === 'ranged') { S.pshots.push({ x: p.x, y: p.y, vx: Math.cos(p.face) * A.speed, vy: Math.sin(p.face) * A.speed, r: power ? 9 : 6, dmg, els: [], life: 1.1, pierce: false, hit: new Set(), dir: p.face }); return; }
+    S.fx.push({ type: 'slash', x: p.x, y: p.y, dir: p.face, t: 0.15, max: 0.15, power, range: A.range, arc: A.arc });
     let hit = false;
     for (const e of S.enemies) {
       if (e.state === 'spawn') continue;
       const d = Math.hypot(e.x - p.x, e.y - p.y), a = Math.abs(angDiff(Math.atan2(e.y - p.y, e.x - p.x), p.face));
-      if (d < CFG.attack.range + e.r && (a < CFG.attack.arc / 2 || d < e.r + p.size / 2 + 4)) { damage(e, dmg, p.face, power ? 1.8 : 1); hit = true; }
+      if (d < A.range + e.r && (a < A.arc / 2 || d < e.r + p.size / 2 + 4)) { damage(e, dmg, p.face, power ? 1.8 : 1); hit = true; }
     }
     if (hit) { S.hitstop = CFG.feel.hitStop * (power ? 1.6 : 1); S.shake = Math.max(S.shake, CFG.feel.shakeHit * (power ? 1.8 : 1)); }
   } else if (id === 'ult') {
@@ -200,7 +209,7 @@ function damage(e, dmg, dir, kb = 1) {
 function hitPlayer(dmg, dir) {
   const p = S.p;
   if (p.invuln > 0) {
-    if (p.dodging > 0 || p.dodgeAge < CFG.just.window + CFG.dodge.time) { if (p.dodgeAge <= CFG.just.window) justDodge(); }
+    if (p.dodging > 0 || p.dodgeAge < justWin() + CFG.dodge.time) { if (p.dodgeAge <= justWin()) justDodge(); }
     return false;
   }
   if (p.hurt > 0) return false;
@@ -221,7 +230,7 @@ function update(rdt) {
   if (S.slowLeft > 0) { S.slowLeft -= rdt; S.timeScale = CFG.just.slow; } else S.timeScale = 1;
   const dt = rdt * S.timeScale, p = S.p;
   // 주인공
-  p.stamina = Math.min(CFG.dodge.staminaMax, p.stamina + CFG.dodge.regen * dt);
+  p.stamina = Math.min(stamMax(), p.stamina + CFG.dodge.regen * dt);
   p.dodgeCd -= dt; p.atkCd -= dt; p.invuln -= dt; p.hurt -= dt; p.dodgeAge += dt;
   S.ultCd = Math.max(0, S.ultCd - dt);
   if (p.casting > 0) {
@@ -289,6 +298,7 @@ function update(rdt) {
   S.shots = S.shots.filter(b => !b.dead);
   updateHazards(dt);
   const before = S.enemies.length;
+  for (const e of S.enemies) if (e.hp <= 0) gainXp(e.kind);
   S.enemies = S.enemies.filter(e => e.hp > 0); S.stats.kills += before - S.enemies.length;
   if (S.mode === 'dungeon' && !S.enemies.length) nextWave();
   for (const f of S.fx) {
@@ -412,6 +422,7 @@ function draw() {
   for (const e of S.enemies) { if (e.state === 'spawn') g.globalAlpha = 0.35; ART.enemy(g, e); g.globalAlpha = 1; }
   if (S.p.casting > 0) ART.charge(g, S.p, 1 - S.p.casting / CFG.ult.cast);
   if (S.over === 'dead') ART.shatter(g, S.p, S.endT); else ART.player(g, S.p);
+  for (const s of S.spirits) if (s.x) ART.spirit(g, s);
   for (const b of S.pshots) ART.pshot(g, b);
   for (const b of S.shots) ART.shot(g, b);
   for (const f of S.fx) ART[f.type](g, f);
@@ -421,7 +432,7 @@ function draw() {
   for (const e of S.enemies) lights.push({ x: e.x, y: e.y, r: 60 });
   for (const f of S.fx) if (f.type === 'wave' && f.delay <= 0) lights.push({ x: f.x, y: f.y, r: f.r + 80 });
   if (S.p.casting > 0) lights.push({ x: S.p.x, y: S.p.y, r: 170 + 120 * (1 - S.p.casting / CFG.ult.cast) });
-  ART.darkness(g, lights, S.t);
+  ART.darkness(g, lights, S.t, S.mode === 'town' ? 0.3 : 0.82);   // 마을은 밝게
   for (const t of torches) ART.torch(g, t.x, t.y, S.t);
   if (S.mode === 'town') { const n = nearSpot(); for (const s of spots) ART.spotLabel(g, s, s === n); }
   // 예고는 어둠 위에 (항상 보이게)
@@ -443,7 +454,7 @@ function drawHud() {
   // 체력·스태미너
   g.fillStyle = 'rgba(0,0,0,0.6)'; g.fillRect(12, 12, 164, 14);
   g.fillStyle = '#d83a3a'; g.fillRect(14, 14, 160 * p.hp / CFG.player.hp, 10);
-  for (let i = 0; i < CFG.dodge.staminaMax; i++) {
+  for (let i = 0; i < stamMax(); i++) {
     const f = Math.max(0, Math.min(1, p.stamina - i));
     g.fillStyle = 'rgba(0,0,0,0.6)'; g.fillRect(12 + i * 30, 30, 26, 8);
     g.fillStyle = f >= 1 ? '#5fd38a' : '#2f6b48'; g.fillRect(13 + i * 30, 31, 24 * f, 6);
@@ -458,18 +469,19 @@ function drawHud() {
   // 버튼
   for (const b of buttons()) {
     let ready = true, frac = 0, txt = b.label;
-    if (b.id === 'ult') { ready = S.ultCd <= 0; frac = S.ultCd / CFG.ult.cooldown; if (!ready) txt = Math.ceil(S.ultCd) + '초'; }
-    let icon = null;
-    if (b.slot !== undefined) { const sk = LOADOUT.skills[b.slot]; icon = [sk[0], [sk[1]]]; ready = S.skillCd[b.slot] <= 0; frac = Math.max(0, S.skillCd[b.slot]) / SHAPES[sk[0]].cd; txt = ''; }
+    if (b.id === 'ult') { ready = S.ultCd <= 0; frac = S.ultCd / CFG.ult.cooldown; }
+    let icon = null, left = 0;
+    if (b.id === 'ult') { left = S.ultCd; txt = ready ? b.label : ''; }
+    if (b.slot !== undefined) { const sk = LOADOUT.skills[b.slot]; icon = [sk[0], [sk[1]]]; left = S.skillCd[b.slot]; ready = left <= 0; frac = Math.max(0, left) / (SHAPES[sk[0]].cd * cdMul()); txt = ''; }
     if (b.id === 'dodge') ready = p.stamina >= 1 && p.dodgeCd <= 0;
     if (b.locked) ready = false;
     g.fillStyle = ready ? (b.id === 'ult' ? 'rgba(120,170,255,0.45)' : 'rgba(255,255,255,0.16)') : 'rgba(255,255,255,0.06)';
     g.beginPath(); g.arc(b.x, b.y, b.r, 0, 7); g.fill();
-    if (frac > 0) { g.fillStyle = 'rgba(0,0,0,0.45)'; g.beginPath(); g.moveTo(b.x, b.y); g.arc(b.x, b.y, b.r, -Math.PI / 2, -Math.PI / 2 + frac * Math.PI * 2); g.fill(); }
     g.strokeStyle = ready ? 'rgba(255,255,255,0.6)' : 'rgba(255,255,255,0.2)'; g.lineWidth = 2; g.beginPath(); g.arc(b.x, b.y, b.r, 0, 7); g.stroke();
+    if (icon) { g.globalAlpha = ready ? 1 : 0.3; ART.skillIcon(g, b.x, b.y, b.r * 1.3, icon[0], icon[1]); g.globalAlpha = 1; }
+    if (frac > 0) ART.cooldown(g, b.x, b.y, b.r, frac, left);   // 쿨타임: 어두운 덮개 + 테두리 진행 막대 + 남은 초
     g.fillStyle = ready ? '#fff' : 'rgba(255,255,255,0.55)'; g.font = `bold ${Math.round(b.r * 0.36)}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillText(txt, b.x, b.y); g.textBaseline = 'alphabetic';
-    if (icon) { g.globalAlpha = ready ? 1 : 0.45; ART.skillIcon(g, b.x, b.y, b.r * 1.3, icon[0], icon[1]); g.globalAlpha = 1; }
     if (b.id === 'ult' && S.ultPulse > 0) { g.strokeStyle = `rgba(255,211,106,${S.ultPulse / 0.6})`; g.lineWidth = 4; g.beginPath(); g.arc(b.x, b.y, b.r + 6 + (0.6 - S.ultPulse) * 20, 0, 7); g.stroke(); }
   }
   const boss = S.enemies.find(e => e.kind === 'boss' && e.state !== 'spawn');
@@ -478,7 +490,7 @@ function drawHud() {
     const k = S.endT / 0.6; ART.edge(g, vw, vh, 'hurt', 1.6 * (1 - k));
     if (S.endT < 0.18) { g.fillStyle = `rgba(150,0,0,${0.35 * (1 - S.endT / 0.18)})`; g.fillRect(0, 0, vw, vh); }
   }
-  if (S.dead) ART.ending(g, vw, vh, S.over, S.over === 'dead' ? S.endT - 0.6 : S.endT);   // 흔들림 없이 천천히 어두워지는 끝 화면
+  if (S.dead) ART.ending(g, vw, vh, S.over, S.over === 'dead' ? S.endT - 0.6 : S.endT, endLines());   // 흔들림 없이 천천히 어두워지는 끝 화면
 }
 
 let last = performance.now();

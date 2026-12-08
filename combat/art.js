@@ -56,12 +56,12 @@ const ART = (() => {
   }
 
   // 어둠: 횃불과 주인공 주변만 밝게
-  function darkness(g, lights, t) {
+  function darkness(g, lights, t, amount = 0.82) {
     const W = ROOM_W * TILE, H = ROOM_H * TILE;
     if (!darkCv) { darkCv = document.createElement('canvas'); darkCv.width = W; darkCv.height = H; }
     const d = darkCv.getContext('2d');
     d.globalCompositeOperation = 'source-over'; d.clearRect(0, 0, W, H);
-    d.fillStyle = 'rgba(4,4,8,0.82)'; d.fillRect(0, 0, W, H);
+    d.fillStyle = `rgba(4,4,8,${amount})`; d.fillRect(0, 0, W, H);
     d.globalCompositeOperation = 'destination-out';
     for (const l of lights) {
       const rr = l.r * (1 + Math.sin(t * 9 + l.x) * 0.04);
@@ -142,7 +142,8 @@ const ART = (() => {
     const a = s.t / s.max;
     g.strokeStyle = s.power ? `rgba(255,211,106,${a})` : `rgba(220,235,255,${a})`;
     g.lineWidth = s.power ? 8 : 5;
-    g.beginPath(); g.arc(s.x, s.y, CFG.attack.range - 8, s.dir - CFG.attack.arc / 2, s.dir + CFG.attack.arc / 2); g.stroke();
+    const R = s.range || CFG.attack.range, A = s.arc || CFG.attack.arc;
+    g.beginPath(); g.arc(s.x, s.y, R - 8, s.dir - A / 2, s.dir + A / 2); g.stroke();
   }
 
   function wave(g, w) {   // 궁극기 충격파 한 겹
@@ -170,7 +171,7 @@ const ART = (() => {
     g.fillStyle = b.invuln > 0 ? '#777' : '#b02a2a'; g.fillRect(x, y, bw * Math.max(0, b.hp) / b.maxHp, 6);
     g.fillStyle = 'rgba(230,220,200,0.85)'; g.font = '13px serif'; g.textAlign = 'left'; g.fillText('이름 없는 파수꾼', x, y - 6);
   }
-  function ending(g, w, h, kind, t) {   // 잔잔한 끝 화면: 천천히 어두워지고 글자가 서서히 떠오름
+  function ending(g, w, h, kind, t, lines = []) {   // 잔잔한 끝 화면: 천천히 어두워지고 글자가 서서히 떠오름
     t = Math.max(0, t); const dark = Math.min(1, t / 2.2), txt = Math.max(0, Math.min(1, (t - 0.7) / 1.6));
     g.fillStyle = `rgba(0,0,0,${0.55 * dark})`; g.fillRect(0, 0, w, h);
     const bandH = 70; g.fillStyle = `rgba(0,0,0,${0.6 * txt})`; g.fillRect(0, h / 2 - bandH / 2, w, bandH);
@@ -178,7 +179,8 @@ const ART = (() => {
     g.fillStyle = kind === 'won' ? `rgba(225,200,140,${txt})` : `rgba(170,30,35,${txt})`;
     g.font = '34px "Gowun Batang", "Nanum Myeongjo", serif';
     g.fillText(kind === 'won' ? '쓰러뜨렸다' : '쓰러졌다', w / 2, h / 2 + 2);
-    if (t > 1.8) { g.fillStyle = `rgba(200,200,200,${Math.min(0.6, (t - 1.8) * 0.6)})`; g.font = '13px sans-serif'; g.fillText('눌러서 다시', w / 2, h / 2 + 58); }
+    g.font = '13px sans-serif'; lines.forEach((l, i) => { g.fillStyle = `rgba(225,205,150,${txt * 0.9})`; g.fillText(l, w / 2, h / 2 + 34 + i * 18); });
+    if (t > 1.8) { g.fillStyle = `rgba(200,200,200,${Math.min(0.6, (t - 1.8) * 0.6)})`; g.font = '13px sans-serif'; g.fillText('눌러서 다시', w / 2, h / 2 + 46 + lines.length * 18); }
     g.textBaseline = 'alphabetic';
   }
   // 스킬 아이콘 자동 생성: 모양 기호 + 성질 색. 성질이 여러 개면(궁극기) 테두리에 색 점
@@ -190,15 +192,28 @@ const ART = (() => {
     if (shape === 'bolt') { g.beginPath(); g.arc(s * 0.2, 0, s * 0.28, 0, 7); g.fill(); g.beginPath(); g.moveTo(-s * 0.6, 0); g.lineTo(-s * 0.1, 0); g.stroke(); }
     if (shape === 'fan') for (let i = -1; i <= 1; i++) { const a = i * 0.45 - 0.0; g.beginPath(); g.moveTo(-s * 0.45, 0); g.lineTo(-s * 0.45 + Math.cos(a) * s, Math.sin(a) * s); g.stroke(); }
     if (shape === 'nova') { g.beginPath(); g.arc(0, 0, s * 0.55, 0, 7); g.stroke(); g.beginPath(); g.arc(0, 0, s * 0.16, 0, 7); g.fill(); }
+    if (shape === 'spirit') { g.beginPath(); g.arc(-s * 0.1, s * 0.05, s * 0.32, 0, 7); g.fill(); g.beginPath(); g.arc(s * 0.45, -s * 0.4, s * 0.12, 0, 7); g.fill(); g.beginPath(); g.arc(-s * 0.55, -s * 0.45, s * 0.09, 0, 7); g.fill(); }
     if (shape === 'lance') { g.beginPath(); g.moveTo(-s * 0.65, 0); g.lineTo(0, -s * 0.22); g.lineTo(s * 0.7, 0); g.lineTo(0, s * 0.22); g.closePath(); g.fill(); }
     if (els.length > 1) els.forEach((k, i) => { const a = -Math.PI / 2 + i * 2 * Math.PI / els.length; g.fillStyle = ELEMENTS[k].color; g.beginPath(); g.arc(Math.cos(a) * s * 0.85, Math.sin(a) * s * 0.85, s * 0.13, 0, 7); g.fill(); });
     g.lineWidth = 1.5; g.strokeStyle = 'rgba(255,255,255,0.35)'; g.beginPath(); g.arc(0, 0, s, 0, 7); g.stroke();
     g.restore();
   }
   function pshot(g, b) {
-    const c = ELEMENTS[b.els[0]].color;
+    const c = b.els.length ? ELEMENTS[b.els[0]].color : '#d8d4ff';
     g.fillStyle = c; g.beginPath(); g.arc(b.x, b.y, b.r, 0, 7); g.fill();
     g.fillStyle = 'rgba(255,255,255,0.8)'; g.beginPath(); g.arc(b.x, b.y, b.r * 0.4, 0, 7); g.fill();
+  }
+  function spirit(g, s) {   // 정령: 작은 빛 구슬
+    const c = s.els.length ? ELEMENTS[s.els[0]].color : '#ffc0e4';
+    g.fillStyle = c; g.globalAlpha = 0.35; g.beginPath(); g.arc(s.x, s.y, 10, 0, 7); g.fill(); g.globalAlpha = 1;
+    g.beginPath(); g.arc(s.x, s.y, 5, 0, 7); g.fill();
+  }
+  function cooldown(g, x, y, r, frac, left) {   // 쿨타임 표시 (잘 보이게)
+    g.fillStyle = 'rgba(0,0,0,0.55)'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+    g.strokeStyle = 'rgba(255,255,255,0.9)'; g.lineWidth = 4; g.lineCap = 'butt';
+    g.beginPath(); g.arc(x, y, r - 3, -Math.PI / 2, -Math.PI / 2 + (1 - frac) * Math.PI * 2); g.stroke();
+    g.fillStyle = '#fff'; g.font = `bold ${Math.round(r * 0.6)}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(left < 1 ? left.toFixed(1) : String(Math.ceil(left)), x, y); g.textBaseline = 'alphabetic';
   }
   function nova(g, f) {
     const k = 1 - f.t / f.max, r = f.R * Math.min(1, k * 2);
@@ -241,5 +256,5 @@ const ART = (() => {
     g.textAlign = 'center'; g.fillText(f.text, f.x, f.y); g.globalAlpha = 1;
   }
 
-  return { room, torch, darkness, player, shatter, spotLabel, enemy, telegraph, shot, slash, wave, skillIcon, pshot, nova, zap, charge, slam, hazRing, ringTell, bossBar, ending, ring, spark, edge, dodgeTrail, popText };
+  return { room, torch, darkness, player, shatter, spotLabel, spirit, cooldown, enemy, telegraph, shot, slash, wave, skillIcon, pshot, nova, zap, charge, slam, hazRing, ringTell, bossBar, ending, ring, spark, edge, dodgeTrail, popText };
 })();

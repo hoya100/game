@@ -29,7 +29,7 @@ const TOWN_MAP = [
   '#..................#',
   '####################',
 ];
-const SPOTS = { F: { id: 'forge', name: '공방', act: '공방 열기' }, G: { id: 'gate', name: '던전 입구', act: '들어가기' }, H: { id: 'shrine', name: '직업 사원', act: '준비 중', locked: true } };
+const SPOTS = { F: { id: 'forge', name: '공방', act: '공방 열기' }, G: { id: 'gate', name: '던전 입구', act: '들어가기' }, H: { id: 'shrine', name: '직업 사원', act: '직업 사원' } };
 const CFG = {
   player: { hp: 100, speed: 210, size: 26 },
   dodge: { speed: 620, time: 0.18, iframe: 0.28, cooldown: 0.6, staminaMax: 3, regen: 1 },
@@ -78,3 +78,26 @@ const DEFAULT_LOADOUT = { skills: [['bolt', 'fire'], ['nova', 'ice'], ['lance', 
 // 내 스킬 구성 (브라우저에 저장)
 let LOADOUT = (() => { try { const v = JSON.parse(localStorage.getItem('combat_loadout_v1')); if (v && v.skills && v.skills.length === 3) { if (!v.ult) v.ult = DEFAULT_LOADOUT.ult.map(x => [...x]); return v; } } catch (e) {} return JSON.parse(JSON.stringify(DEFAULT_LOADOUT)); })();
 function saveLoadout() { try { localStorage.setItem('combat_loadout_v1', JSON.stringify(LOADOUT)); } catch (e) {} }
+
+// ---------------- 직업 (직업 사원) ----------------
+// 직업 = 표 한 줄: 기본 공격, 패시브, 숙련 레벨마다 여는 부품. 연 부품은 어느 직업에서든 섞어 쓸 수 있다(직업 섞기 자유).
+// 처음부터 있는 부품: 모양 '탄', 성질 '화염'. 숙련은 그 직업으로 적을 쓰러뜨리면 오른다.
+const STARTER = { shape: ['bolt'], el: ['fire'] };
+const JOBS = {
+  knight:   { name: '기사',   fam: '전사', color: '#e0b060', atkDesc: '넓게 베기',
+              attack: { kind: 'melee', range: 64, arc: 1.4, dmg: 12, cd: 0.32 },
+              passive: lv => `저스트 회피 판정 +${lv >= 10 ? '0.10' : '0.05'}초`, unlock: { 1: ['shape', 'lance'], 5: ['el', 'wind'] } },
+  mage:     { name: '마법사', fam: '마법', color: '#a596ff', atkDesc: '마력탄 쏘기(멀리서 안전, 약함)',
+              attack: { kind: 'ranged', dmg: 9, cd: 0.4, speed: 540 },
+              passive: lv => `스킬 쿨타임 -${lv >= 10 ? 35 : 20}%`, unlock: { 1: ['shape', 'nova'], 5: ['el', 'ice'] } },
+  rogue:    { name: '도적',   fam: '기동', color: '#7fe0a0', atkDesc: '빠른 찌르기, 25% 치명타(×2)',
+              attack: { kind: 'melee', range: 52, arc: 1.1, dmg: 8, cd: 0.2, crit: 0.25 },
+              passive: lv => `회피 스태미너 ${lv >= 10 ? 5 : 4}칸`, unlock: { 1: ['shape', 'fan'], 5: ['el', 'bolt'] } },
+  summoner: { name: '소환사', fam: '소환', color: '#ff9ad0', atkDesc: '지팡이 휘두르기',
+              attack: { kind: 'melee', range: 56, arc: 1.4, dmg: 8, cd: 0.35 },
+              passive: lv => `정령 ${lv >= 10 ? 2 : 1}마리가 따라다니며 공격${lv >= 5 ? ' (위력 +50%)' : ''}`, unlock: { 1: ['shape', 'spirit'] } },
+};
+const JOB_CFG = { maxLv: 10, xpPer: lv => 25 * lv, killXp: { charger: 8, shooter: 8, boss: 80 } };
+SHAPES.spirit = { name: '정령', cd: 7, dmg: 10, life: 6 };   // 소환: 따라다니며 쏘는 정령
+let PROG = (() => { try { const v = JSON.parse(localStorage.getItem('combat_prog_v1')); if (v && v.xp) return v; } catch (e) {} return { job: 'knight', xp: { knight: 0 } }; })();
+function saveProg() { try { localStorage.setItem('combat_prog_v1', JSON.stringify(PROG)); } catch (e) {} }
