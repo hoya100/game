@@ -24,7 +24,7 @@ function sanitizeLoadout() {   // 잠겼거나 다른 직업 것은 그 직업 �
   const s1 = curJob().shapes[1];
   for (const list of [LOADOUT.skills, LOADOUT.ult]) for (const s of list) {
     if (s[2] && !uniqueOpen(s[2])) s[2] = null;
-    if (s[3] && (list === LOADOUT.ult || s[2] || s[3][0] !== 's' || !partOpen('shape', s[3].slice(2)))) s.length = 3;   // 합체는 기본 스킬끼리만
+    if (s[3] && (list === LOADOUT.ult || (s[3][0] === 'u' ? !uniqueOpen(s[3].slice(2)) : !partOpen('shape', s[3].slice(2))))) s.length = 3;
     if (!partOpen('el', s[1])) s[1] = defEl();
     if (!s[2] && !partOpen('shape', s[0])) s[0] = s1;
   }
@@ -44,9 +44,9 @@ const slotIcon = s => s[2] ? 'J:' + uniqueDef(s[2]).name[0] : s[0];   // 직업 
 const moveCd = s => (s[2] ? uniqueDef(s[2]).cd : SHAPES[s[0]].cd * (slotMods(s).cd || 1)) * cdMul();
 // 장착 칸 s[3] = 이어서 나가는 두 번째 스킬 ('s:모양' 또는 'u:직업:레벨')
 const linkMove = s => !s[3] ? null : s[3][0] === 's' ? [s[3].slice(2), s[1]] : ['bolt', s[1], s[3].slice(2)];
-const slotCd = s => moveCd(s) + (s[3] && !s[2] ? moveCd(linkMove(s)) * SKILL_CFG.linkCd : 0);
+const slotCd = s => moveCd(s) + (s[3] ? moveCd(linkMove(s)) * SKILL_CFG.linkCd : 0);
 const uniqueOpen = uid => { const [j, l] = uid.split(':'); return j === PROG.job && jobLv(j) >= +l; };   // 그 직업일 때만
-const slotName = s => (s[2] ? uniqueDef(s[2]).name : skillName(s[0], s[1])) + (s[3] && !s[2] ? ' + ' + moveName(linkMove(s)) : '');
+const slotName = s => (s[2] ? uniqueDef(s[2]).name : skillName(s[0], s[1])) + (s[3] ? ' + ' + moveName(linkMove(s)) : '');
 const slotMods = s => s[2] ? {} : {};
 const justWin = () => CFG.just.window + (PROG.job === 'knight' ? 0.05 : 0);
 const stamMax = () => CFG.dodge.staminaMax + (PROG.job === 'rogue' ? 1 : 0);
@@ -100,10 +100,9 @@ function castSkill(i) {
   if (S.skillCd[i] > 0 || p.casting > 0 || p.lunge || p.leap) return;
   const s = LOADOUT.skills[i], [shape, el] = s, mods = slotMods(s);
   S.skillCd[i] = slotCd(s);
-  if (s[2]) { doAction(uniqueDef(s[2]).act, [el], skillDmgMul()); return; }
-  const L = linkMove(s);   // 합체: ①이 가는 길, ②가 닿은 곳에서 터지는 것
-  FUSE = L && !L[2] ? { shape: L[0], els: [el], mul: skillDmgMul() * SKILL_CFG.fuseMul } : null;
-  fireShape(shape, [el], (mods.dmg || 1) * skillDmgMul(), false, mods); FUSE = null;
+  const L = linkMove(s);   // 합체: ①이 가는 길, ②가 닿은 곳에서 터지는 것 (기본·직업 스킬 모두)
+  FUSE = L ? { shape: L[2] ? 'u:' + L[2] : L[0], els: [el], mul: skillDmgMul() * SKILL_CFG.fuseMul } : null;
+  if (s[2]) doAction(uniqueDef(s[2]).act, [el], skillDmgMul()); else fireShape(shape, [el], (mods.dmg || 1) * skillDmgMul(), false, mods); FUSE = null;
 }
 function releaseUlt() {
   const u = ultParts();
@@ -123,8 +122,32 @@ const PL_DESC = { bolt: '탄이 튀어 나가요', dagger: '단검 두 개가 �
   cleave: '부채꼴로 베어요', lance: '앞으로 검기가 뻗어요', charge: '짐승 정령이 뛰쳐나가요', fist: '골렘 주먹이 솟아요', sprite: '작은 정령이 생겨요' };
 const PATH_DESC = { bolt: '탄이 맞은 곳에서', dagger: '단검이 꽂힌 곳에서', fan: '세 갈래 탄이 맞은 곳마다', nova: '파동에 맞은 적마다', spin: '회전베기에 맞은 적마다',
   cleave: '베기에 맞은 적마다', lance: '돌진하는 길을 따라', charge: '정령이 지나가며 맞힌 곳에서', fist: '주먹이 솟은 자리에서', sprite: '정령의 탄이 맞은 곳에서' };
-function fuseDesc(s) { const L = linkMove(s); return L && !L[2] && !s[2] ? `${PATH_DESC[s[0]]} ${PL_DESC[L[0]]}` : null; }
+const JOB_PATH = { guard: '막아 낸 적에게', stance: '반격한 적마다', leap: '내려찍은 자리에서', blink: '떠난 자리에서', rune: '마법진이 터진 자리에서', meteor: '유성이 떨어진 곳마다',
+  smoke: '연막 속에서', knives: '표창이 맞은 곳에서', clone: '분신이 벤 적에게', taunt: '골렘 자리에서', golemUp: '커진 골렘이 친 적에게', king: '정령왕이 터뜨린 곳마다' };
+const JOB_PL = { guard: '방패 충격파가 밀어내요', stance: '반격 베기가 일어나요', leap: '작은 내려찍기가 일어나요', blink: '작은 폭발이 일어나요', rune: '마법진이 생겨 곧 터져요', meteor: '다음 적에게 유성이 떨어져요',
+  smoke: '연막이 퍼져 적이 느려져요', knives: '표창 세 개가 튀어요', clone: '그림자가 나와 한 번 베요', taunt: '골렘이 뛰어와 도발해요', golemUp: '큰 골렘 주먹이 솟아요', king: '정령왕의 빛이 내리쳐요' };
+const actOf = m => m[2] ? uniqueDef(m[2]).act : null;
+function fuseDesc(s) { const L = linkMove(s); if (!L) return null; const a = s[2] ? JOB_PATH[actOf(s)] : PATH_DESC[s[0]], b = L[2] ? JOB_PL[actOf(L)] : PL_DESC[L[0]]; return `${a} ${b}`; }
 function firePayload(P, x, y, dir, ex) {
+  const F = FUSE; FUSE = null; try { firePayload2(P, x, y, dir, ex); } finally { FUSE = F; }
+}
+function jobPayload(act, x, y, dir, ex, mul, els) {   // 직업 스킬이 ②일 때: 그 자리에서 작게
+  const d = 25 * mul, t = nearestFrom(x, y, 400, ex), aim = t ? Math.atan2(t.y - y, t.x - x) : dir;
+  if (act === 'guard') burst(x, y, 70, d * 0.6, [...els, 'wind']);
+  if (act === 'stance') { S.fx.push({ type: 'slash', x, y, dir, t: 0.2, max: 0.2, power: true, range: 75, arc: 6.3 }); burst(x, y, 75, d, els); }
+  if (act === 'leap') { burst(x, y, 90, d * 1.2, els); S.shake = Math.max(S.shake, 5); }
+  if (act === 'blink') burst(x, y, 60, d, els);
+  if (act === 'rune') S.runes.push({ x, y, t: 0.8, max: 0.8, r: 90, dmg: d * 1.6, els });
+  if (act === 'meteor') S.runes.push({ x: t ? t.x : x, y: t ? t.y : y, t: 0.5, max: 0.5, r: 80, dmg: d * 1.4, els });
+  if (act === 'smoke') { S.fx.push({ type: 'nova', x, y, R: 90, color: '#556', t: 0.4, max: 0.4 }); for (const e of S.enemies) if (Math.hypot(e.x - x, e.y - y) < 90 + e.r) e.slow = 2.5; }
+  if (act === 'knives') for (let i = -1; i <= 1; i++) { const a = aim + i * 0.12; S.pshots.push({ x, y, vx: Math.cos(a) * 720, vy: Math.sin(a) * 720, r: 5, dmg: d * 0.5, els, life: 0.5, pierce: true, hit: new Set(ex ? [ex] : []), dir: a }); }
+  if (act === 'clone') { const e = t && Math.hypot(t.x - x, t.y - y) < 140 ? t : ex; if (e) { S.fx.push({ type: 'slash', x: e.x, y: e.y, dir: aim, t: 0.15, max: 0.15, range: 50, arc: 2 }); applyHit(e, d * 1.2, aim, els); } }
+  if (act === 'taunt') { if (S.golem) { S.golem.x = x; S.golem.y = y; S.golemTaunt = Math.max(S.golemTaunt || 0, 1.5); } burst(x, y, 60, d * 0.6, els); }
+  if (act === 'golemUp') S.runes.push({ x, y, t: 0.35, max: 0.35, r: 80, dmg: d * 1.4 * sumPow(), els, fist: true });
+  if (act === 'king') { S.fx.push({ type: 'zap', x: S.p.x, y: S.p.y - 40, x2: x, y2: y, t: 0.2, max: 0.2 }); burst(x, y, 100, d * 1.2 * sumPow(), els); }
+}
+function firePayload2(P, x, y, dir, ex) {
+  if (P.shape.startsWith('u:')) return jobPayload(uniqueDef(P.shape.slice(2)).act, x, y, dir, ex, P.mul, P.els);
   const sh = SHAPES[P.shape], dmg = sh.dmg * P.mul, els = P.els, t = nearestFrom(x, y, 400, ex), aim = t ? Math.atan2(t.y - y, t.x - x) : dir;
   const shot = (a, o) => S.pshots.push(Object.assign({ x, y, vx: Math.cos(a) * 560, vy: Math.sin(a) * 560, r: 7, dmg, els, life: 0.6, pierce: false, hit: new Set(ex ? [ex] : []), dir: a }, o));
   const k = P.shape;
