@@ -83,44 +83,42 @@ function saveLoadout() { try { localStorage.setItem('combat_loadout_v1', JSON.st
 // 직업 = 표 한 줄: 기본 공격, 패시브, 숙련 레벨마다 여는 부품. 연 부품은 어느 직업에서든 섞어 쓸 수 있다(직업 섞기 자유).
 // 처음부터 있는 부품: 모양 '탄', 성질 '화염'. 숙련은 그 직업으로 적을 쓰러뜨리면 오른다.
 const STARTER = { shape: ['bolt'], el: ['fire'] };
-// skills: 숙련 Lv1/5/10에 얻는 고유 스킬(모양·성질 + 특별 보정 mods). 얻은 스킬은 다른 직업에서도 장착 가능.
+// skills: 숙련 Lv1/5/10에 얻는 직업 고유 동작 스킬(act). 성질은 공방에서 따로 골라 붙인다. 얻은 스킬은 다른 직업에서도 장착 가능(궁극기 재료는 안 됨).
 // train: Lv5·Lv10 단련 갈림길. 둘 중 하나를 고르고(언제든 바꿀 수 있음), 그 직업일 때 효과가 붙는다.
-// mods: dmg 위력 배수, cd 쿨 배수, r 범위 배수, count 개수, size 크기, pierce 관통, invuln 무적, dist 거리, width 폭
 const JOBS = {
   knight:   { name: '기사',   fam: '전사', color: '#e0b060', atkDesc: '넓게 베기',
               attack: { kind: 'melee', range: 64, arc: 1.4, dmg: 12, cd: 0.32 },
               passive: '저스트 회피 판정 +0.05초', unlock: { 1: ['shape', 'lance'], 5: ['el', 'wind'] },
-              skills: { 1: { name: '방패 돌진', shape: 'lance', el: 'wind', mods: { invuln: true, dmg: 1.2 } },
-                        5: { name: '회전 베기', shape: 'nova', el: 'wind', mods: { r: 0.8, dmg: 1.5, cd: 0.7 } },
-                        10: { name: '심판의 일격', shape: 'lance', el: 'bolt', mods: { dmg: 2.2, width: 1.8, cd: 1.5 } } },
+              skills: { 1: { name: '방패 막기', act: 'guard', cd: 4, desc: '0.6초 정면 방어, 막자마자 반격(저스트 효과)' },
+                        5: { name: '도약 내려찍기', act: 'leap', cd: 6, desc: '가까운 적에게 뛰어올라 내려찍기(공중 무적)' },
+                        10: { name: '반격 자세', act: 'stance', cd: 16, desc: '4초 동안 모든 공격을 막고 자동 반격' } },
               train: { 5: [{ id: 'a', name: '받아치기', desc: '저스트 후 다음 공격 ×2' }, { id: 'b', name: '검술', desc: '기본 공격 +30%' }],
                        10: [{ id: 'a', name: '수호', desc: '최대 체력 +30' }, { id: 'b', name: '궁극', desc: '저스트 때 궁극기 -30초' }] } },
   mage:     { name: '마법사', fam: '마법', color: '#a596ff', atkDesc: '마력탄 쏘기(멀리서 안전, 약함)',
               attack: { kind: 'ranged', dmg: 9, cd: 0.4, speed: 540 },
               passive: '스킬 쿨타임 -20%', unlock: { 1: ['shape', 'nova'], 5: ['el', 'ice'] },
-              skills: { 1: { name: '마력 폭발', shape: 'nova', el: 'fire', mods: { r: 1.4 } },
-                        5: { name: '서리 부채', shape: 'fan', el: 'ice', mods: { count: 5 } },
-                        10: { name: '유성', shape: 'bolt', el: 'fire', mods: { dmg: 3, size: 2.2, pierce: true, cd: 1.6 } } },
+              skills: { 1: { name: '순간이동', act: 'blink', cd: 3.5, desc: '짧게 순간이동, 떠난 자리에 작은 폭발' },
+                        5: { name: '지연 폭발', act: 'rune', cd: 5, desc: '적 발밑에 마법진, 1초 뒤 큰 폭발' },
+                        10: { name: '유성우', act: 'meteor', cd: 12, desc: '적 셋에게 차례로 유성이 떨어짐' } },
               train: { 5: [{ id: 'a', name: '사거리', desc: '마력탄 속도·사거리 +40%' }, { id: 'b', name: '집중', desc: '스킬 위력 +25%' }],
                        10: [{ id: 'a', name: '시전', desc: '궁극기 시전 0.4초' }, { id: 'b', name: '연발', desc: '마력탄 2발' }] } },
   rogue:    { name: '도적',   fam: '기동', color: '#7fe0a0', atkDesc: '빠른 찌르기, 25% 치명타(×2)',
               attack: { kind: 'melee', range: 52, arc: 1.1, dmg: 8, cd: 0.2, crit: 0.25 },
               passive: '회피 스태미너 4칸', unlock: { 1: ['shape', 'fan'], 5: ['el', 'bolt'] },
-              skills: { 1: { name: '그림자 찌르기', shape: 'lance', el: 'bolt', mods: { invuln: true, dist: 1.3, cd: 0.7 } },
-                        5: { name: '칼날 부채', shape: 'fan', el: 'wind', mods: { count: 5, dmg: 0.9 } },
-                        10: { name: '번개 연격', shape: 'bolt', el: 'bolt', mods: { count: 3, cd: 0.8 } } },
+              skills: { 1: { name: '연막', act: 'smoke', cd: 8, desc: '2.5초 은신(적이 놓침), 은신 중 첫 공격 ×3' },
+                        5: { name: '표창', act: 'knives', cd: 3, desc: '관통하는 표창 3개' },
+                        10: { name: '그림자 분신', act: 'clone', cd: 14, desc: '5초 동안 분신이 내 기본 공격을 따라함' } },
               train: { 5: [{ id: 'a', name: '급소', desc: '치명타 40%' }, { id: 'b', name: '질주', desc: '이동 속도 +20%' }],
                        10: [{ id: 'a', name: '잔상', desc: '회피 무적 +50%' }, { id: 'b', name: '연격', desc: '공격 속도 +30%' }] } },
   summoner: { name: '소환사', fam: '소환', color: '#ff9ad0', atkDesc: '지팡이 휘두르기',
               attack: { kind: 'melee', range: 56, arc: 1.4, dmg: 8, cd: 0.35 },
-              passive: '정령 1마리가 따라다니며 공격', unlock: { 1: ['shape', 'spirit'] },
-              skills: { 1: { name: '불씨 정령', shape: 'spirit', el: 'fire', mods: {} },
-                        5: { name: '서리 정령', shape: 'spirit', el: 'ice', mods: { count: 2 } },
-                        10: { name: '정령 폭풍', shape: 'spirit', el: 'bolt', mods: { count: 4, cd: 1.5 } } },
-              train: { 5: [{ id: 'a', name: '무리', desc: '따라다니는 정령 +1' }, { id: 'b', name: '힘', desc: '정령 위력 +50%' }],
-                       10: [{ id: 'a', name: '수명', desc: '정령 스킬 지속 2배' }, { id: 'b', name: '공명', desc: '정령에 1번 스킬 성질' }] } },
+              passive: '소환수 지속시간 +30%', unlock: {},
+              skills: { 1: { name: '늑대 계약', act: 'wolf', cd: 8, desc: '늑대가 달려가 물어뜯음(10초)' },
+                        5: { name: '바위 골렘', act: 'golem', cd: 12, desc: '골렘이 적을 끌어당기고 대신 맞음(8초)' },
+                        10: { name: '원소 정령', act: 'elemental', cd: 10, desc: '정령 2마리가 멀리서 사격(10초)' } },
+              train: { 5: [{ id: 'a', name: '무리', desc: '늑대·정령 +1마리' }, { id: 'b', name: '힘', desc: '소환수 위력 +50%' }],
+                       10: [{ id: 'a', name: '수명', desc: '소환수 지속 2배' }, { id: 'b', name: '바위', desc: '골렘 체력 2배' }] } },
 };
 const JOB_CFG = { maxLv: 10, xpPer: lv => 25 * lv, killXp: { charger: 8, shooter: 8, boss: 80 } };
-SHAPES.spirit = { name: '정령', cd: 7, dmg: 10, life: 6 };   // 소환: 따라다니며 쏘는 정령
 let PROG = (() => { try { const v = JSON.parse(localStorage.getItem('combat_prog_v2')); if (v && v.xp) { v.train = v.train || {}; return v; } } catch (e) {} return { job: null, xp: {}, train: {} }; })();   // 처음엔 직업 없음 → 시작할 때 고름
 function saveProg() { try { localStorage.setItem('combat_prog_v2', JSON.stringify(PROG)); } catch (e) {} }

@@ -34,7 +34,7 @@ function reset(mode = 'town') {
   const P = CFG.player;
   setMap(mode === 'town' ? TOWN_MAP : ROOM_MAP);
   S = {
-    mode, paused: false, spirits: [], runXp: 0, runNew: [], runLvUp: 0, skillCd: [0, 0, 0], pshots: [], ultQueue: [],
+    mode, paused: false, spirits: [], summons: [], runes: [], clone: null, stealth: 0, runXp: 0, runNew: [], runLvUp: 0, skillCd: [0, 0, 0], pshots: [], ultQueue: [],
     t: 0, timeScale: 1, slowLeft: 0, wave: 0, dead: false, over: null, endT: 0, slams: [], rings: [], hitstop: 0, shake: 0, edge: null, ultPulse: 0,
     p: { x: W / 2, y: H - TILE * 2.5, size: P.size, hp: maxHp(), maxHp: maxHp(), face: -Math.PI / 2, stamina: CFG.dodge.staminaMax,
          dodgeCd: 0, dodging: 0, dodgeAge: 9, dodgeDir: 0, justUsed: false, invuln: 0, hurt: 0, atkCd: 0, empower: false, casting: 0 },
@@ -146,6 +146,7 @@ function press(id) {
     const power = p.empower; p.empower = false;
     let dmg = A.dmg * (power ? nextHitMul() : 1) * atkDmgMul();
     if (Math.random() < critChance(A)) dmg *= 2;
+    if (p.ambush) { dmg *= 3; p.ambush = false; S.stealth = 0; }   // 은신 중 첫 공격
     if (A.kind === 'ranged') {
       const c = rangedCount(), sp = A.speed * rangedMul();
       for (let i = 0; i < c; i++) { const a = p.face + (i - (c - 1) / 2) * 0.12;
@@ -153,6 +154,7 @@ function press(id) {
       return;
     }
     S.fx.push({ type: 'slash', x: p.x, y: p.y, dir: p.face, t: 0.15, max: 0.15, power, range: A.range, arc: A.arc });
+    cloneAttack(A, dmg);
     let hit = false;
     for (const e of S.enemies) {
       if (e.state === 'spawn') continue;
@@ -213,6 +215,7 @@ function damage(e, dmg, dir, kb = 1) {
 // 공격이 주인공에 닿았을 때. 반환 true = 공격이 소모됨
 function hitPlayer(dmg, dir) {
   const p = S.p;
+  if (tryGuard(dir)) return true;   // 기사 막기·반격 자세
   if (p.invuln > 0) {
     if (p.dodging > 0 || p.dodgeAge < justWin() + CFG.dodge.time) { if (p.dodgeAge <= justWin()) justDodge(); }
     return false;
@@ -249,7 +252,7 @@ function update(rdt) {
     p.dodging -= dt;
     S.trails.push({ x: p.x, y: p.y, a: 1 });
     moveBody(p, Math.cos(p.dodgeDir) * CFG.dodge.speed * dt, Math.sin(p.dodgeDir) * CFG.dodge.speed * dt, p.size / 2);
-  } else if (!p.lunge) {
+  } else if (!p.lunge && !p.leap) {
     const m = moveInput();
     if (m.x || m.y) { p.face = Math.atan2(m.y, m.x); moveBody(p, m.x * CFG.player.speed * moveMul() * dt, m.y * CFG.player.speed * moveMul() * dt, p.size / 2); }
   }
@@ -259,7 +262,8 @@ function update(rdt) {
   for (const e of S.enemies) {
     const dt = dt0 * (e.slow > 0 ? SKILL_CFG.slowMul : 1);
     e.slow -= dt0; tickBurn(e, dt0);
-    const c = CFG.enemies[e.kind], dx = p.x - e.x, dy = p.y - e.y, d = Math.hypot(dx, dy), toP = Math.atan2(dy, dx);
+    const tg = enemyTarget(e);   // 보통은 주인공, 은신·골렘이면 다른 곳
+    const c = CFG.enemies[e.kind], dx = tg.x - e.x, dy = tg.y - e.y, d = Math.hypot(dx, dy), toP = Math.atan2(dy, dx);
     e.flash -= dt; e.timer -= dt;
     if (e.state === 'spawn') { if (e.timer <= 0) { e.state = e.kind === 'boss' ? 'idle' : 'move'; e.timer = 0.5; } continue; }
     if (e.kind === 'boss') { updateBoss(e, dt, d, toP); continue; }
@@ -272,7 +276,7 @@ function update(rdt) {
         if (e.timer <= 0) { e.state = 'dash'; e.timer = c.dashTime; e.vx = Math.cos(e.aim) * c.dash; e.vy = Math.sin(e.aim) * c.dash; e.hitDone = false; }
       } else if (e.state === 'dash') {
         const blocked = moveBody(e, e.vx * dt, e.vy * dt, e.r * 0.7);
-        if (!e.hitDone && d < e.r + p.size / 2) { if (hitPlayer(c.damage, e.aim)) e.hitDone = true; }
+        if (!e.hitDone && Math.hypot(p.x - e.x, p.y - e.y) < e.r + p.size / 2) { if (hitPlayer(c.damage, e.aim)) e.hitDone = true; }
         if (e.timer <= 0 || blocked) { e.state = 'move'; e.timer = c.rest; }
       }
     } else {
@@ -358,7 +362,7 @@ function updateBoss(b, dt, d, toP) {
     if (b.timer <= 0) { b.state = 'dash'; b.timer = B.dash.time; b.vx = Math.cos(b.aim) * B.dash.speed; b.vy = Math.sin(b.aim) * B.dash.speed; b.hitDone = false; }
   } else if (b.state === 'dash') {
     const blocked = moveBody(b, b.vx * dt, b.vy * dt, b.r * 0.7);
-    if (!b.hitDone && d < b.r + p.size / 2 && hitPlayer(B.dash.damage, b.aim)) b.hitDone = true;
+    if (!b.hitDone && Math.hypot(p.x - b.x, p.y - b.y) < b.r + p.size / 2 && hitPlayer(B.dash.damage, b.aim)) b.hitDone = true;
     if (b.timer <= 0 || blocked) {
       if (--b.count > 0) { b.state = 'windup'; b.timer = (P2 ? B.dash.windup2 : B.dash.windup) * 0.8; }
       else { b.state = 'idle'; b.timer = P2 ? B.idle2 : B.idle; }
@@ -426,8 +430,11 @@ function draw() {
   for (const t of S.trails) ART.dodgeTrail(g, t);
   for (const e of S.enemies) { if (e.state === 'spawn') g.globalAlpha = 0.35; ART.enemy(g, e); g.globalAlpha = 1; }
   if (S.p.casting > 0) ART.charge(g, S.p, 1 - S.p.casting / S.p.castMax);
-  if (S.over === 'dead') ART.shatter(g, S.p, S.endT); else ART.player(g, S.p);
+  if (S.over === 'dead') ART.shatter(g, S.p, S.endT); else { if (S.stealth > 0) g.globalAlpha = 0.35; ART.player(g, S.p); g.globalAlpha = 1; }
   for (const s of S.spirits) if (s.x) ART.spirit(g, s);
+  for (const s of S.summons) ART.summon(g, s);
+  if (S.clone) ART.clone(g, S.clone, S.p.size);
+  if (S.p.guard) ART.guard(g, S.p, S.p.guard);
   for (const b of S.pshots) ART.pshot(g, b);
   for (const b of S.shots) ART.shot(g, b);
   for (const f of S.fx) ART[f.type](g, f);
@@ -448,6 +455,7 @@ function draw() {
   for (const e of S.enemies) if (e.kind === 'boss') drawBossTells(e);
   for (const s of S.slams) ART.slam(g, s, 1 - s.t / s.max);
   for (const h of S.rings) ART.hazRing(g, h);
+  for (const r of S.runes) ART.rune(g, r);
   for (const f of S.texts) ART.popText(g, f);
   if (S.timeScale < 1) { g.fillStyle = 'rgba(120,160,255,0.10)'; g.fillRect(0, 0, W, H); }
   drawHud();
@@ -477,7 +485,7 @@ function drawHud() {
     if (b.id === 'ult') { ready = S.ultCd <= 0; frac = S.ultCd / CFG.ult.cooldown; }
     let icon = null, left = 0;
     if (b.id === 'ult') { left = S.ultCd; txt = ready ? b.label : ''; }
-    if (b.slot !== undefined) { const sk = LOADOUT.skills[b.slot]; icon = [sk[0], [sk[1]]]; left = S.skillCd[b.slot]; ready = left <= 0; frac = Math.max(0, left) / (SHAPES[sk[0]].cd * (slotMods(sk).cd || 1) * cdMul()); txt = ''; }
+    if (b.slot !== undefined) { const sk = LOADOUT.skills[b.slot]; icon = [slotIcon(sk), [sk[1]]]; left = S.skillCd[b.slot]; ready = left <= 0; frac = Math.max(0, left) / slotCd(sk); txt = ''; }
     if (b.id === 'dodge') ready = p.stamina >= 1 && p.dodgeCd <= 0;
     if (b.locked) ready = false;
     g.fillStyle = ready ? (b.id === 'ult' ? 'rgba(120,170,255,0.45)' : 'rgba(255,255,255,0.16)') : 'rgba(255,255,255,0.06)';

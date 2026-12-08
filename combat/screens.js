@@ -11,7 +11,7 @@ function iconCanvas(shape, els, size = 34) {
 function slotBtn(group, i, s, small) {
   const on = loSel[0] === group && loSel[1] === i;
   return `<button class="lo-slot${small ? ' sm' : ''}${on ? ' on' : ''}" data-g="${group}" data-i="${i}" style="--c:${ELEMENTS[s[1]].color}">
-    <span class="lo-num">${group === 'ult' ? '재료 ' : ''}${i + 1}</span><span data-ic="${s[0]},${s[1]},${small ? 22 : 28}"></span><b>${slotName(s)}</b></button>`;
+    <span class="lo-num">${group === 'ult' ? '재료 ' : ''}${i + 1}</span><span data-ic="${slotIcon(s)},${s[1]},${small ? 22 : 28}"></span><b>${slotName(s)}</b></button>`;
 }
 function lockBtn(kind, k) {   // 잠긴 부품: 어느 직업 몇 레벨에서 열리는지
   const s = partSource(kind, k), name = (kind === 'shape' ? SHAPES : ELEMENTS)[k].name;
@@ -26,18 +26,18 @@ function renderLoadout() {
     <div class="lo-cap"><b class="lo-title">공방</b> 장착 스킬</div>
     <div class="lo-slots">${sk.map((s, i) => slotBtn('skills', i, s)).join('')}</div>
     <div class="lo-pick">
-      <div class="lo-edit">바꾸는 칸: <b>${editing}</b> · ${slotName(cur)} <span>(${ELEMENTS[cur[1]].desc}, 쿨 ${(SHAPES[cur[0]].cd * (slotMods(cur).cd || 1)).toFixed(1)}초)</span></div>
+      <div class="lo-edit">바꾸는 칸: <b>${editing}</b> · ${slotName(cur)} <span>(${cur[2] ? uniqueDef(cur[2]).desc + ' + ' + ELEMENTS[cur[1]].name : ELEMENTS[cur[1]].desc}, 쿨 ${slotCd(cur).toFixed(1)}초)</span></div>
       <div class="lo-lab">모양</div>
       <div class="lo-line">${Object.keys(SHAPES).map(k => partOpen('shape', k)
         ? `<button class="lo-opt${!cur[2] && cur[0] === k ? ' on' : ''}" data-shape="${k}" style="--c:${ELEMENTS[cur[1]].color}"><span data-ic="${k},${cur[1]},20"></span>${SHAPES[k].name}</button>`
         : lockBtn('shape', k)).join('')}</div>
       <div class="lo-lab">성질</div>
       <div class="lo-line">${Object.keys(ELEMENTS).map(k => partOpen('el', k)
-        ? `<button class="lo-opt${!cur[2] && cur[1] === k ? ' on' : ''}" data-el="${k}" style="--c:${ELEMENTS[k].color}"><i></i>${ELEMENTS[k].name}</button>`
+        ? `<button class="lo-opt${cur[1] === k ? ' on' : ''}" data-el="${k}" style="--c:${ELEMENTS[k].color}"><i></i>${ELEMENTS[k].name}</button>`
         : lockBtn('el', k)).join('')}</div>
-      <div class="lo-lab">직업<br>스킬</div>
-      <div class="lo-line lo-uniq">${uniq.length ? uniq.map(u => `<button class="lo-opt${cur[2] === u ? ' on' : ''}" data-uid="${u}" style="--c:${JOBS[u.split(':')[0]].color}"><span data-ic="${uniqueDef(u).shape},${uniqueDef(u).el},20"></span>${uniqueDef(u).name}</button>`).join('')
-        : '<span class="lo-cap">직업 숙련 Lv1·5·10에 생겨요</span>'}</div>
+      ${loSel[0] === 'ult' ? '' : `<div class="lo-lab">직업<br>스킬</div>
+      <div class="lo-line lo-uniq">${uniq.length ? uniq.map(u => `<button class="lo-opt${cur[2] === u ? ' on' : ''}" data-uid="${u}" style="--c:${JOBS[u.split(':')[0]].color}"><span data-ic="J:${uniqueDef(u).name[0]},${cur[1]},20"></span>${uniqueDef(u).name}</button>`).join('')
+        : '<span class="lo-cap">직업 숙련 Lv1·5·10에 생겨요</span>'}</div>`}
     </div>
   </div>
   <div class="lo-right">
@@ -54,8 +54,8 @@ function renderLoadout() {
   LO.querySelector('.lo-rec').onclick = () => { const s = ultSuggest(); inp.value = LOADOUT.ultName = s[loSug++ % s.length]; };
   LO.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { loSel = [b.dataset.g, +b.dataset.i]; renderLoadout(); });
   LO.querySelectorAll('[data-shape]').forEach(b => b.onclick = () => { cur[0] = b.dataset.shape; cur.length = 2; renderLoadout(); });
-  LO.querySelectorAll('[data-el]').forEach(b => b.onclick = () => { cur[1] = b.dataset.el; cur.length = 2; renderLoadout(); });
-  LO.querySelectorAll('[data-uid]').forEach(b => b.onclick = () => { const d = uniqueDef(b.dataset.uid); cur.splice(0, 3, d.shape, d.el, b.dataset.uid); renderLoadout(); });
+  LO.querySelectorAll('[data-el]').forEach(b => b.onclick = () => { cur[1] = b.dataset.el; renderLoadout(); });
+  LO.querySelectorAll('[data-uid]').forEach(b => b.onclick = () => { cur.splice(0, 3, 'bolt', cur[1], b.dataset.uid); renderLoadout(); });
   LO.querySelector('.lo-go').onclick = () => { LOADOUT.ultName = inp.value.trim(); saveLoadout(); LO.style.display = 'none'; S.paused = false; };
 }
 function openLoadout() { S.paused = true; sanitizeLoadout(); renderLoadout(); LO.style.display = 'flex'; }

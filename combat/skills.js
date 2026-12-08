@@ -12,7 +12,9 @@ function partSource(kind, key) {   // 이 부품을 여는 직업·레벨 (처�
 function partOpen(kind, key) { const s = partSource(kind, key); return !s || (s.id && PROG.xp[s.id] !== undefined && jobLv(s.id) >= s.lv); }   // Lv1 부품은 그 직업을 골라 보면 열림
 function sanitizeLoadout() {   // 잠긴 부품은 기본 부품으로
   for (const list of [LOADOUT.skills, LOADOUT.ult]) for (const s of list) {
-    if (s[2]) { if (!uniqueOpen(s[2])) s.splice(0, 3, 'bolt', 'fire'); continue; }
+    if (s[2] && (list === LOADOUT.ult || !JOBS[s[2].split(':')[0]] || !uniqueOpen(s[2]))) s.length = 2;   // 궁극기 재료엔 직업 스킬 불가
+    if (s[2]) { if (!partOpen('el', s[1])) s[1] = 'fire'; continue; }
+    if (!SHAPES[s[0]]) s[0] = 'bolt';
     if (!partOpen('shape', s[0])) s[0] = 'bolt'; if (!partOpen('el', s[1])) s[1] = 'fire';
   }
 }
@@ -27,9 +29,11 @@ const critChance = A => T('rogue', 5, 'a') ? 0.4 : (A.crit || 0), moveMul = () =
 const iframeMul = () => T('rogue', 10, 'a') ? 1.5 : 1, atkCdMul = () => T('rogue', 10, 'b') ? 0.7 : 1;
 // 직업 고유 스킬: 칸에는 [모양, 성질, 'job:lv'] 로 들어간다
 const uniqueDef = uid => { const [j, l] = uid.split(':'); return JOBS[j].skills[l]; };
+const slotIcon = s => s[2] ? 'J:' + uniqueDef(s[2]).name[0] : s[0];   // 직업 스킬 아이콘은 이름 첫 글자
+const slotCd = s => (s[2] ? uniqueDef(s[2]).cd : SHAPES[s[0]].cd * (slotMods(s).cd || 1)) * cdMul();
 const uniqueOpen = uid => { const [j, l] = uid.split(':'); return PROG.xp[j] !== undefined && jobLv(j) >= +l; };
 const slotName = s => s[2] ? uniqueDef(s[2]).name : skillName(s[0], s[1]);
-const slotMods = s => s[2] ? uniqueDef(s[2]).mods : {};
+const slotMods = s => s[2] ? {} : {};
 const justWin = () => CFG.just.window + (PROG.job === 'knight' ? 0.05 : 0);
 const stamMax = () => CFG.dodge.staminaMax + (PROG.job === 'rogue' ? 1 : 0);
 const cdMul = () => PROG.job === 'mage' ? 0.8 : 1;
@@ -56,8 +60,7 @@ function updateSpirits(dt) {
 function nearestFrom(x, y, maxD) { let best = null, bd = maxD; for (const e of S.enemies) { const d = Math.hypot(e.x - x, e.y - y); if (d < bd && e.state !== 'spawn') { bd = d; best = e; } } return best; }
 function startRunJob() {   // 던전 시작 때 직업 패시브 적용
   S.p.stamina = stamMax();
-  if (PROG.job === 'summoner') for (let i = 0; i < (T('summoner', 5, 'a') ? 2 : 1); i++)
-    addSpirit(T('summoner', 10, 'b') ? [LOADOUT.skills[0][1]] : [], T('summoner', 5, 'b') ? 1.5 : 1, Infinity);
+
 }
 
 const skillName = (shape, el) => ELEMENTS[el].name + ' ' + SHAPES[shape].name;
@@ -72,8 +75,9 @@ function ultSuggest() {   // 추천 이름 (유저가 바꿀 수 있음)
 
 function castSkill(i) {
   const p = S.p;
-  if (S.skillCd[i] > 0 || p.casting > 0 || p.lunge) return;
+  if (S.skillCd[i] > 0 || p.casting > 0 || p.lunge || p.leap) return;
   const s = LOADOUT.skills[i], [shape, el] = s, mods = slotMods(s);
+  if (s[2]) { S.skillCd[i] = slotCd(s); doAction(uniqueDef(s[2]).act, [el], skillDmgMul()); return; }
   S.skillCd[i] = SHAPES[shape].cd * (mods.cd || 1) * cdMul();
   fireShape(shape, [el], (mods.dmg || 1) * skillDmgMul(), false, mods);
 }
@@ -96,7 +100,7 @@ function fireShape(shape, els, mul, big, mods = {}) {
     S.fx.push({ type: 'nova', x: p.x, y: p.y, R, color: ELEMENTS[els[0]].color, t: big ? 0.5 : 0.3, max: big ? 0.5 : 0.3 });
     for (const e of S.enemies) if (e.state !== 'spawn' && Math.hypot(e.x - p.x, e.y - p.y) < R + e.r) applyHit(e, dmg, Math.atan2(e.y - p.y, e.x - p.x), els);
   }
-  if (shape === 'spirit') { const c = big ? 4 : (n || 1), life = (big ? 8 : sh.life) * (T('summoner', 10, 'a') ? 2 : 1); for (let i = 0; i < c; i++) addSpirit(els, mul * sh.dmg / 6 * (T('summoner', 5, 'b') ? 1.5 : 1), life); }
+  if (shape === 'spirit' && false) { const c = big ? 4 : (n || 1), life = (big ? 8 : sh.life) * (T('summoner', 10, 'a') ? 2 : 1); for (let i = 0; i < c; i++) addSpirit(els, mul * sh.dmg / 6 * (T('summoner', 5, 'b') ? 1.5 : 1), life); }
   if (shape === 'lance') {
     const dist = big ? 320 : sh.dist * (mods.dist || 1);
     p.lunge = { dir, left: dist, speed: big ? 1400 : 1000, dmg, els, hit: new Set(), width: big ? 60 : 32 * (mods.width || 1) };
@@ -129,7 +133,7 @@ function tickBurn(e, dt) {
 function updateSkills(dt) {
   const p = S.p;
   for (let i = 0; i < 3; i++) S.skillCd[i] -= dt;
-  updateSpirits(dt);
+  updateSpirits(dt); updateJobSkills(dt);
   for (const q of S.ultQueue) { q.t -= dt; if (q.t <= 0) { fireShape(q.shape, q.els, SKILL_CFG.ultMul, true); q.done = true; } }
   S.ultQueue = S.ultQueue.filter(q => !q.done);
   if (p.lunge) {
