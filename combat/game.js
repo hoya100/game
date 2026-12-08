@@ -27,7 +27,7 @@ let S;
 function reset() {
   const P = CFG.player;
   S = {
-    t: 0, timeScale: 1, slowLeft: 0, wave: 0, dead: false, hitstop: 0, shake: 0, edge: null, ultPulse: 0,
+    t: 0, timeScale: 1, slowLeft: 0, wave: 0, dead: false, over: null, endT: 0, slams: [], rings: [], hitstop: 0, shake: 0, edge: null, ultPulse: 0,
     p: { x: W / 2, y: H - TILE * 2.5, size: P.size, hp: P.hp, face: -Math.PI / 2, stamina: CFG.dodge.staminaMax,
          dodgeCd: 0, dodging: 0, dodgeAge: 9, dodgeDir: 0, justUsed: false, invuln: 0, hurt: 0, atkCd: 0, empower: false, casting: 0 },
     ultCd: CFG.ult.cooldown,
@@ -37,7 +37,11 @@ function reset() {
   nextWave();
 }
 function nextWave() {
-  const list = CFG.waves[Math.min(S.wave, CFG.waves.length - 1)]; S.wave++;
+  if (S.wave >= CFG.waves.length) {
+    if (S.bossSpawned) { S.over = 'won'; S.dead = true; return; }
+    S.bossSpawned = true; spawnBoss(); return;
+  }
+  const list = CFG.waves[S.wave]; S.wave++;
   list.forEach((kind, i) => {
     let x, y, n = 0;
     do { x = TILE * (2 + Math.random() * (ROOM_W - 4)); y = TILE * (2 + Math.random() * (ROOM_H - 4)); n++; }
@@ -54,7 +58,7 @@ addEventListener('keydown', e => {
   if (e.code === 'Space' || e.code === 'KeyK') press('dodge');
   if (e.code === 'KeyJ') press('attack');
   if (e.code === 'KeyL') press('ult');
-  if (S.dead && e.code === 'Enter') reset();
+  if (S.dead && S.endT > 1.8 && e.code === 'Enter') reset();
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
 function buttons() {   // 화면 좌표(CSS px)
@@ -67,7 +71,7 @@ function buttons() {   // 화면 좌표(CSS px)
 }
 cv.addEventListener('pointerdown', e => {
   e.preventDefault();
-  if (S.dead) { reset(); return; }
+  if (S.dead) { if (S.endT > 1.8) reset(); return; }
   const b = buttons().find(b => Math.hypot(e.clientX - b.x, e.clientY - b.y) < b.r * 1.15);
   if (b) { press(b.id); return; }
   if (e.clientX < vw * 0.5 && stick.id === null) { stick.id = e.pointerId; stick.sx = e.clientX; stick.sy = e.clientY; stick.dx = stick.dy = 0; }
@@ -135,7 +139,10 @@ function threatSoon(win) {
     return false;
   };
   for (const b of S.shots) if (hitPath(b.x, b.y, b.vx, b.vy, b.r, 0)) return true;
+  for (const s of S.slams) if (s.t <= win && Math.hypot(s.x - p.x, s.y - p.y) < s.r + rad) return true;
+  for (const h of S.rings) { const d = Math.hypot(h.x - p.x, h.y - p.y); for (let t = 0; t <= win; t += step) if (Math.abs(d - (h.r + h.speed * t)) < h.band + rad) return true; }
   for (const e of S.enemies) {
+    if (e.kind === 'boss') { if (bossThreat(e, win, hitPath)) return true; continue; }
     const c = CFG.enemies[e.kind];
     if (e.kind === 'charger' && e.state === 'dash' && !e.hitDone && hitPath(e.x, e.y, e.vx, e.vy, e.r, 0)) return true;
     if (e.state === 'windup' && e.timer <= win) {
@@ -152,9 +159,11 @@ function nearest(maxD) {
 }
 const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 function damage(e, dmg, dir, kb = 1) {
+  if (e.invuln > 0) { S.fx.push({ type: 'spark', x: e.x, y: e.y, dir, t: 0.12, max: 0.12, dim: true }); return; }
   e.hp -= dmg; e.flash = 0.1;
+  if (e.kind === 'boss') { kb *= 0.12; bossCheckPhase(e); }
   for (let i = 0, k = CFG.feel.knock * kb; i < 4; i++) moveBody(e, Math.cos(dir) * k / 4, Math.sin(dir) * k / 4, e.r * 0.7);
-  if (e.state === 'windup' && kb > 1) { e.state = 'move'; e.timer = 0.6; }   // 강한 공격은 예고 끊기
+  if (e.kind !== 'boss' && e.state === 'windup' && kb > 1) { e.state = 'move'; e.timer = 0.6; }   // 강한 공격은 예고 끊기
   S.fx.push({ type: 'spark', x: e.x, y: e.y, dir, t: 0.2, max: 0.2 });
 }
 // 공격이 주인공에 닿았을 때. 반환 true = 공격이 소모됨
@@ -168,7 +177,7 @@ function hitPlayer(dmg, dir) {
   p.hp -= dmg; p.hurt = CFG.hurtInvuln; S.stats.hits++;
   moveBody(p, Math.cos(dir) * 24, Math.sin(dir) * 24, p.size / 2);
   S.edge = { kind: 'hurt', t: 0.4, max: 0.4 }; S.hitstop = CFG.feel.hurtStop; S.shake = CFG.feel.shakeHurt;
-  if (p.hp <= 0) { p.hp = 0; S.dead = true; }
+  if (p.hp <= 0) { p.hp = 0; S.dead = true; S.over = 'dead'; S.shake = 0; S.hitstop = 0; S.edge = null; S.slowLeft = 0; }
   return true;
 }
 
@@ -204,7 +213,8 @@ function update(rdt) {
   for (const e of S.enemies) {
     const c = CFG.enemies[e.kind], dx = p.x - e.x, dy = p.y - e.y, d = Math.hypot(dx, dy), toP = Math.atan2(dy, dx);
     e.flash -= dt; e.timer -= dt;
-    if (e.state === 'spawn') { if (e.timer <= 0) { e.state = 'move'; e.timer = 0.5; } continue; }
+    if (e.state === 'spawn') { if (e.timer <= 0) { e.state = e.kind === 'boss' ? 'idle' : 'move'; e.timer = 0.5; } continue; }
+    if (e.kind === 'boss') { updateBoss(e, dt, d, toP); continue; }
     if (e.kind === 'charger') {
       if (e.state === 'move') {
         moveBody(e, Math.cos(toP) * c.speed * dt, Math.sin(toP) * c.speed * dt, e.r * 0.7);
@@ -243,6 +253,7 @@ function update(rdt) {
     else if (Math.hypot(b.x - p.x, b.y - p.y) < b.r + p.size / 2 && hitPlayer(b.dmg, b.dir)) b.dead = true;
   }
   S.shots = S.shots.filter(b => !b.dead);
+  updateHazards(dt);
   const before = S.enemies.length;
   S.enemies = S.enemies.filter(e => e.hp > 0); S.stats.kills += before - S.enemies.length;
   if (!S.enemies.length) nextWave();
@@ -252,13 +263,108 @@ function update(rdt) {
     f.r += CFG.ult.waveSpeed * dt;
     for (const e of S.enemies) if (!f.hit.has(e) && Math.hypot(e.x - f.x, e.y - f.y) < f.r + e.r) {
       f.hit.add(e); damage(e, CFG.ult.waveDamage, Math.atan2(e.y - f.y, e.x - f.x), CFG.ult.knock / CFG.feel.knock);
-      if (e.state !== 'spawn') { e.state = 'move'; e.timer = 1; }
+      if (e.state !== 'spawn' && e.kind !== 'boss') { e.state = 'move'; e.timer = 1; }
     }
     if (f.r > CFG.ult.maxR) f.t = 0;
   }
   S.fx = S.fx.filter(f => f.t > 0);
   for (const f of S.texts) { f.t -= rdt; f.y -= 30 * rdt; } S.texts = S.texts.filter(f => f.t > 0);
   for (const f of S.trails) f.a -= rdt * 6; S.trails = S.trails.filter(f => f.a > 0);
+}
+
+// ---------------- 보스 ----------------
+function spawnBoss() {
+  const B = CFG.boss;
+  S.enemies.push({ kind: 'boss', x: W / 2, y: TILE * 3, r: B.r, hp: B.hp, maxHp: B.hp, phase: 1, state: 'spawn', timer: 1.4,
+    aim: 0, vx: 0, vy: 0, flash: 0, invuln: 0, count: 0, volley: 0, last: '', hitDone: false });
+}
+function bossCheckPhase(b) {
+  if (b.phase === 1 && b.hp <= b.maxHp / 2) {
+    b.phase = 2; b.invuln = CFG.boss.phaseInvuln; b.state = 'roar'; b.timer = CFG.boss.phaseInvuln;
+    S.shots = []; S.slams = [];
+    S.rings.push({ x: b.x, y: b.y, r: b.r, speed: 420, band: 14, maxR: 260, damage: 10, hitDone: false, soft: true });   // 밀쳐내는 작은 파동
+  }
+}
+function bossPick(b) {
+  const list = b.phase === 1 ? ['dash', 'slam', 'fan'] : ['dash', 'slam', 'fan', 'ring'];
+  const opts = list.filter(x => x !== b.last), k = opts[Math.floor(Math.random() * opts.length)];
+  b.last = k; return k;
+}
+function updateBoss(b, dt, d, toP) {
+  const B = CFG.boss, p = S.p, P2 = b.phase === 2;
+  b.invuln -= dt;
+  if (b.state === 'roar') { if (b.timer <= 0) { b.state = 'idle'; b.timer = 0.4; } return; }
+  if (b.state === 'idle') {
+    if (d > 90) moveBody(b, Math.cos(toP) * B.speed * dt, Math.sin(toP) * B.speed * dt, b.r * 0.7);
+    if (b.timer <= 0) {
+      const k = bossPick(b);
+      if (k === 'dash') { b.state = 'windup'; b.count = B.dash.count; b.timer = P2 ? B.dash.windup2 : B.dash.windup; b.aim = toP; }
+      if (k === 'slam') { b.state = 'slam'; b.count = P2 ? 1 + B.slam.extra2 : 1; b.timer = 0; }
+      if (k === 'fan') { b.state = 'fan'; b.volley = P2 ? B.fan.volley2 : 1; b.timer = B.fan.windup; b.aim = toP; }
+      if (k === 'ring') { b.state = 'ringPrep'; b.timer = B.ring.windup; }
+    }
+  } else if (b.state === 'windup') {
+    const w = P2 ? B.dash.windup2 : B.dash.windup;
+    if (b.timer > w * 0.3) b.aim = toP;
+    if (b.timer <= 0) { b.state = 'dash'; b.timer = B.dash.time; b.vx = Math.cos(b.aim) * B.dash.speed; b.vy = Math.sin(b.aim) * B.dash.speed; b.hitDone = false; }
+  } else if (b.state === 'dash') {
+    const blocked = moveBody(b, b.vx * dt, b.vy * dt, b.r * 0.7);
+    if (!b.hitDone && d < b.r + p.size / 2 && hitPlayer(B.dash.damage, b.aim)) b.hitDone = true;
+    if (b.timer <= 0 || blocked) {
+      if (--b.count > 0) { b.state = 'windup'; b.timer = (P2 ? B.dash.windup2 : B.dash.windup) * 0.8; }
+      else { b.state = 'idle'; b.timer = P2 ? B.idle2 : B.idle; }
+    }
+  } else if (b.state === 'slam') {   // 주인공 발밑에 차례로 표시
+    if (b.timer <= 0) {
+      if (b.count-- > 0) { S.slams.push({ x: p.x, y: p.y, r: B.slam.r, t: B.slam.time, max: B.slam.time }); b.timer = 0.45; }
+      else { b.state = 'idle'; b.timer = (P2 ? B.idle2 : B.idle) + 0.4; }
+    }
+  } else if (b.state === 'fan') {
+    if (b.timer > B.fan.windup * 0.3) b.aim = toP;
+    if (b.timer <= 0) {
+      const n = P2 ? B.fan.n2 : B.fan.n;
+      for (let i = 0; i < n; i++) { const a = b.aim + (i - (n - 1) / 2) * B.fan.spread;
+        S.shots.push({ x: b.x, y: b.y, vx: Math.cos(a) * B.fan.speed, vy: Math.sin(a) * B.fan.speed, r: 8, dmg: B.fan.damage, dir: a }); }
+      if (--b.volley > 0) { b.timer = B.fan.windup * 0.7; } else { b.state = 'idle'; b.timer = P2 ? B.idle2 : B.idle; }
+    }
+  } else if (b.state === 'ringPrep') {
+    if (b.timer <= 0) {
+      S.rings.push({ x: b.x, y: b.y, r: b.r, speed: B.ring.speed, band: B.ring.band, maxR: B.ring.maxR, damage: B.ring.damage, hitDone: false });
+      b.state = 'idle'; b.timer = B.idle2 + 0.5;
+    }
+  }
+}
+function updateHazards(dt) {
+  const p = S.p;
+  for (const s of S.slams) {
+    s.t -= dt;
+    if (s.t <= 0) { if (Math.hypot(s.x - p.x, s.y - p.y) < s.r + p.size / 2) hitPlayer(CFG.boss.slam.damage, Math.atan2(p.y - s.y, p.x - s.x)); S.shake = Math.max(S.shake, 5); }
+  }
+  S.slams = S.slams.filter(s => s.t > 0);
+  for (const h of S.rings) {
+    h.r += h.speed * dt;
+    const d = Math.hypot(h.x - p.x, h.y - p.y);
+    if (!h.hitDone && Math.abs(d - h.r) < h.band + p.size / 2 && hitPlayer(h.damage, Math.atan2(p.y - h.y, p.x - h.x))) h.hitDone = true;
+  }
+  S.rings = S.rings.filter(h => h.r < h.maxR);
+}
+function bossThreat(b, win, hitPath) {
+  const B = CFG.boss;
+  if (b.state === 'dash' && !b.hitDone && hitPath(b.x, b.y, b.vx, b.vy, b.r, 0)) return true;
+  if (b.state === 'windup' && b.timer <= win && hitPath(b.x, b.y, Math.cos(b.aim) * B.dash.speed, Math.sin(b.aim) * B.dash.speed, b.r, b.timer)) return true;
+  if (b.state === 'fan' && b.timer <= win) {
+    const n = b.phase === 2 ? B.fan.n2 : B.fan.n;
+    for (let i = 0; i < n; i++) { const a = b.aim + (i - (n - 1) / 2) * B.fan.spread;
+      if (hitPath(b.x, b.y, Math.cos(a) * B.fan.speed, Math.sin(a) * B.fan.speed, 8, b.timer)) return true; }
+  }
+  return false;
+}
+function drawBossTells(b) {
+  const B = CFG.boss;
+  if (b.state === 'windup') { const w = b.phase === 2 ? B.dash.windup2 : B.dash.windup; ART.telegraph(g, b.x, b.y, b.aim, B.dash.speed * B.dash.time, b.r * 2, Math.min(1, 1 - b.timer / w)); }
+  if (b.state === 'fan') { const n = b.phase === 2 ? B.fan.n2 : B.fan.n, k = Math.min(1, 1 - b.timer / B.fan.windup);
+    for (let i = 0; i < n; i++) ART.telegraph(g, b.x, b.y, b.aim + (i - (n - 1) / 2) * B.fan.spread, 300, 5, k); }
+  if (b.state === 'ringPrep') ART.ringTell(g, b, 1 - b.timer / B.ring.windup);
 }
 
 // ---------------- 그리기 ----------------
@@ -281,7 +387,14 @@ function draw() {
   if (S.p.casting > 0) lights.push({ x: S.p.x, y: S.p.y, r: 170 + 120 * (1 - S.p.casting / CFG.ult.cast) });
   ART.darkness(g, lights, S.t);
   for (const t of torches) ART.torch(g, t.x, t.y, S.t);
-  for (const e of S.enemies) if (e.state === 'windup') ART.telegraph(g, e, 1 - e.timer / CFG.enemies[e.kind].windup);   // 예고는 어둠 위에 (항상 보이게)
+  // 예고는 어둠 위에 (항상 보이게)
+  for (const e of S.enemies) if (e.kind !== 'boss' && e.state === 'windup') {
+    const c = CFG.enemies[e.kind], ch = e.kind === 'charger';
+    ART.telegraph(g, e.x, e.y, e.aim, ch ? c.dash * c.dashTime : 520, ch ? e.r * 2 : 6, 1 - e.timer / c.windup);
+  }
+  for (const e of S.enemies) if (e.kind === 'boss') drawBossTells(e);
+  for (const s of S.slams) ART.slam(g, s, 1 - s.t / s.max);
+  for (const h of S.rings) ART.hazRing(g, h);
   for (const f of S.texts) ART.popText(g, f);
   if (S.timeScale < 1) { g.fillStyle = 'rgba(120,160,255,0.10)'; g.fillRect(0, 0, W, H); }
   drawHud();
@@ -318,19 +431,16 @@ function drawHud() {
     g.fillText(txt, b.x, b.y); g.textBaseline = 'alphabetic';
     if (b.id === 'ult' && S.ultPulse > 0) { g.strokeStyle = `rgba(255,211,106,${S.ultPulse / 0.6})`; g.lineWidth = 4; g.beginPath(); g.arc(b.x, b.y, b.r + 6 + (0.6 - S.ultPulse) * 20, 0, 7); g.stroke(); }
   }
-  if (S.dead) {
-    g.fillStyle = 'rgba(0,0,0,0.7)'; g.fillRect(0, 0, vw, vh); g.textAlign = 'center';
-    g.fillStyle = '#e0464f'; g.font = 'bold 32px sans-serif'; g.fillText('쓰러졌다', vw / 2, vh / 2 - 10);
-    g.fillStyle = '#bbb'; g.font = '14px sans-serif';
-    g.fillText(`${S.wave}번째 무리 · 처치 ${S.stats.kills} · 저스트 회피 ${S.stats.just}  —  눌러서 다시`, vw / 2, vh / 2 + 22);
-  }
+  const boss = S.enemies.find(e => e.kind === 'boss' && e.state !== 'spawn');
+  if (boss && !S.dead) ART.bossBar(g, vw, vh, boss);
+  if (S.dead) ART.ending(g, vw, vh, S.over, S.endT);   // 흔들림 없이 천천히 어두워지는 끝 화면
 }
 
 let last = performance.now();
 function frame(now) {
   const rdt = Math.min(0.05, (now - last) / 1000); last = now;
-  if (!S.dead) update(rdt);
+  if (!S.dead) update(rdt); else S.endT += rdt;
   draw(); requestAnimationFrame(frame);
 }
 reset(); requestAnimationFrame(frame);
-window.__proto = { get S() { return S; }, press, reset, update, threatSoon };
+window.__proto = { get S() { return S; }, press, reset, update, threatSoon, spawnBoss: () => { S.enemies = []; S.wave = CFG.waves.length; S.bossSpawned = true; spawnBoss(); } };

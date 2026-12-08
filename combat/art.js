@@ -81,22 +81,21 @@ const ART = (() => {
 
   function enemy(g, e) {
     g.fillStyle = 'rgba(0,0,0,0.35)'; g.beginPath(); g.arc(e.x + 3, e.y + 5, e.r, 0, 7); g.fill();
-    g.fillStyle = e.flash > 0 ? '#fff' : (e.kind === 'charger' ? '#d8343a' : '#a0242e');
+    if (e.kind === 'boss' && e.phase === 2) { g.fillStyle = 'rgba(255,60,40,0.25)'; g.beginPath(); g.arc(e.x, e.y, e.r + 8 + Math.sin(performance.now() / 120) * 3, 0, 7); g.fill(); }
+    g.fillStyle = e.flash > 0 ? '#fff' : e.kind === 'boss' ? (e.invuln > 0 ? '#5a4a50' : '#8e1b22') : (e.kind === 'charger' ? '#d8343a' : '#a0242e');
     g.beginPath(); g.arc(e.x, e.y, e.r, 0, 7); g.fill();
     g.strokeStyle = '#3a0b0e'; g.lineWidth = 2; g.stroke();
     if (e.kind === 'shooter') { g.fillStyle = '#ffb0a0'; g.beginPath(); g.arc(e.x, e.y, 5, 0, 7); g.fill(); }
     // 체력 막대
-    if (e.hp < e.maxHp) {
+    if (e.hp < e.maxHp && e.kind !== 'boss') {
       g.fillStyle = '#000'; g.fillRect(e.x - 16, e.y - e.r - 9, 32, 4);
       g.fillStyle = '#e04a4a'; g.fillRect(e.x - 16, e.y - e.r - 9, 32 * e.hp / e.maxHp, 4);
     }
   }
 
   // 공격 예고: 점점 차오르는 선(돌진 경로·조준선)
-  function telegraph(g, e, prog) {
-    const len = e.kind === 'charger' ? CFG.enemies.charger.dash * CFG.enemies.charger.dashTime : 520;
-    const w = e.kind === 'charger' ? e.r * 2 : 6;
-    g.save(); g.translate(e.x, e.y); g.rotate(e.aim);
+  function telegraph(g, x, y, aim, len, w, prog) {
+    g.save(); g.translate(x, y); g.rotate(aim);
     g.fillStyle = 'rgba(255,60,60,0.13)'; g.fillRect(0, -w / 2, len, w);
     g.fillStyle = `rgba(255,70,70,${0.25 + prog * 0.45})`; g.fillRect(0, -w / 2, len * prog, w);
     g.restore();
@@ -120,6 +119,36 @@ const ART = (() => {
     g.fillStyle = `rgba(140,190,255,${0.18 * a})`; g.beginPath(); g.arc(w.x, w.y, w.r, 0, 7); g.fill();
     g.strokeStyle = `rgba(235,245,255,${a})`; g.lineWidth = 10 * a + 2; g.beginPath(); g.arc(w.x, w.y, w.r, 0, 7); g.stroke();
   }
+  function slam(g, s, k) {   // 내려찍기 예고: 원 안쪽이 차오름
+    g.fillStyle = 'rgba(255,60,60,0.12)'; g.beginPath(); g.arc(s.x, s.y, s.r, 0, 7); g.fill();
+    g.fillStyle = `rgba(255,70,70,${0.2 + k * 0.4})`; g.beginPath(); g.arc(s.x, s.y, s.r * k, 0, 7); g.fill();
+    g.strokeStyle = 'rgba(255,90,90,0.7)'; g.lineWidth = 2; g.beginPath(); g.arc(s.x, s.y, s.r, 0, 7); g.stroke();
+  }
+  function hazRing(g, h) {   // 보스 원형 충격파
+    g.strokeStyle = h.soft ? 'rgba(255,150,120,0.5)' : 'rgba(255,90,70,0.85)'; g.lineWidth = h.band * 2;
+    g.beginPath(); g.arc(h.x, h.y, h.r, 0, 7); g.stroke();
+  }
+  function ringTell(g, b, k) {   // 충격파 예고: 보스 주위로 붉은 원이 모임
+    g.strokeStyle = `rgba(255,80,60,${0.3 + k * 0.6})`; g.lineWidth = 3;
+    g.beginPath(); g.arc(b.x, b.y, b.r + 60 * (1 - k) + 6, 0, 7); g.stroke();
+  }
+  function bossBar(g, w, h, b) {   // 화면 아래쪽 보스 체력
+    const bw = Math.min(420, w * 0.5), x = (w - bw) / 2, y = h - 26;
+    g.fillStyle = 'rgba(0,0,0,0.6)'; g.fillRect(x - 2, y - 2, bw + 4, 10);
+    g.fillStyle = b.invuln > 0 ? '#777' : '#b02a2a'; g.fillRect(x, y, bw * Math.max(0, b.hp) / b.maxHp, 6);
+    g.fillStyle = 'rgba(230,220,200,0.85)'; g.font = '13px serif'; g.textAlign = 'left'; g.fillText('이름 없는 파수꾼', x, y - 6);
+  }
+  function ending(g, w, h, kind, t) {   // 잔잔한 끝 화면: 천천히 어두워지고 글자가 서서히 떠오름
+    const dark = Math.min(1, t / 2.2), txt = Math.max(0, Math.min(1, (t - 0.7) / 1.6));
+    g.fillStyle = `rgba(0,0,0,${0.55 * dark})`; g.fillRect(0, 0, w, h);
+    const bandH = 70; g.fillStyle = `rgba(0,0,0,${0.6 * txt})`; g.fillRect(0, h / 2 - bandH / 2, w, bandH);
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = kind === 'won' ? `rgba(225,200,140,${txt})` : `rgba(170,30,35,${txt})`;
+    g.font = '34px "Gowun Batang", "Nanum Myeongjo", serif';
+    g.fillText(kind === 'won' ? '쓰러뜨렸다' : '쓰러졌다', w / 2, h / 2 + 2);
+    if (t > 1.8) { g.fillStyle = `rgba(200,200,200,${Math.min(0.6, (t - 1.8) * 0.6)})`; g.font = '13px sans-serif'; g.fillText('눌러서 다시', w / 2, h / 2 + 58); }
+    g.textBaseline = 'alphabetic';
+  }
   function charge(g, p, k) {   // 궁극기 시전: 빛이 모여듦 (이 동안 무방비)
     const r = 70 * (1 - k) + 18;
     g.strokeStyle = `rgba(160,200,255,${0.3 + k * 0.6})`; g.lineWidth = 3;
@@ -130,9 +159,9 @@ const ART = (() => {
     const k = 1 - f.t / f.max;
     g.strokeStyle = `rgba(255,211,106,${1 - k})`; g.lineWidth = 4; g.beginPath(); g.arc(f.x, f.y, 20 + k * 70, 0, 7); g.stroke();
   }
-  function spark(g, f) {   // 타격 불꽃
+  function spark(g, f) {   // 타격 불꽃 (dim = 무적이라 튕겨남)
     const k = 1 - f.t / f.max;
-    g.fillStyle = `rgba(255,240,210,${1 - k})`;
+    g.fillStyle = f.dim ? `rgba(150,150,160,${1 - k})` : `rgba(255,240,210,${1 - k})`;
     for (let i = -2; i <= 2; i++) { const a = f.dir + i * 0.45, d = 8 + k * 26; g.fillRect(f.x + Math.cos(a) * d - 2, f.y + Math.sin(a) * d - 2, 4, 4); }
   }
   function edge(g, w, h, kind, a) {   // 화면 가장자리 빛 (글자 대신 신호)
@@ -151,5 +180,5 @@ const ART = (() => {
     g.textAlign = 'center'; g.fillText(f.text, f.x, f.y); g.globalAlpha = 1;
   }
 
-  return { room, torch, darkness, player, enemy, telegraph, shot, slash, wave, charge, ring, spark, edge, dodgeTrail, popText };
+  return { room, torch, darkness, player, enemy, telegraph, shot, slash, wave, charge, slam, hazRing, ringTell, bossBar, ending, ring, spark, edge, dodgeTrail, popText };
 })();
