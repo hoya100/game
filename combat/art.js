@@ -114,10 +114,32 @@ const ART = (() => {
     g.beginPath(); g.arc(s.x, s.y, CFG.attack.range - 8, s.dir - CFG.attack.arc / 2, s.dir + CFG.attack.arc / 2); g.stroke();
   }
 
-  function blast(g, b) {   // 궁극기: 원형 폭발
-    const k = 1 - b.t / b.max, r = CFG.ult.radius * Math.min(1, k * 2.2);
-    g.fillStyle = `rgba(140,190,255,${0.35 * (1 - k)})`; g.beginPath(); g.arc(b.x, b.y, r, 0, 7); g.fill();
-    g.strokeStyle = `rgba(230,240,255,${1 - k})`; g.lineWidth = 6; g.beginPath(); g.arc(b.x, b.y, r, 0, 7); g.stroke();
+  function wave(g, w) {   // 궁극기 충격파 한 겹
+    if (w.delay > 0) return;
+    const a = Math.max(0, 1 - w.r / CFG.ult.maxR);
+    g.fillStyle = `rgba(140,190,255,${0.18 * a})`; g.beginPath(); g.arc(w.x, w.y, w.r, 0, 7); g.fill();
+    g.strokeStyle = `rgba(235,245,255,${a})`; g.lineWidth = 10 * a + 2; g.beginPath(); g.arc(w.x, w.y, w.r, 0, 7); g.stroke();
+  }
+  function charge(g, p, k) {   // 궁극기 시전: 빛이 모여듦 (이 동안 무방비)
+    const r = 70 * (1 - k) + 18;
+    g.strokeStyle = `rgba(160,200,255,${0.3 + k * 0.6})`; g.lineWidth = 3;
+    g.beginPath(); g.arc(p.x, p.y, r, 0, 7); g.stroke();
+    for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283 + k * 4; g.fillStyle = '#cfe0ff'; g.fillRect(p.x + Math.cos(a) * r - 2, p.y + Math.sin(a) * r - 2, 4, 4); }
+  }
+  function ring(g, f) {   // 저스트 회피 고리
+    const k = 1 - f.t / f.max;
+    g.strokeStyle = `rgba(255,211,106,${1 - k})`; g.lineWidth = 4; g.beginPath(); g.arc(f.x, f.y, 20 + k * 70, 0, 7); g.stroke();
+  }
+  function spark(g, f) {   // 타격 불꽃
+    const k = 1 - f.t / f.max;
+    g.fillStyle = `rgba(255,240,210,${1 - k})`;
+    for (let i = -2; i <= 2; i++) { const a = f.dir + i * 0.45, d = 8 + k * 26; g.fillRect(f.x + Math.cos(a) * d - 2, f.y + Math.sin(a) * d - 2, 4, 4); }
+  }
+  function edge(g, w, h, kind, a) {   // 화면 가장자리 빛 (글자 대신 신호)
+    const c = kind === 'hurt' ? '220,40,40' : kind === 'just' ? '255,200,90' : '170,210,255';
+    const gr = g.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.35, w / 2, h / 2, Math.max(w, h) * 0.7);
+    gr.addColorStop(0, `rgba(${c},0)`); gr.addColorStop(1, `rgba(${c},${0.5 * a})`);
+    g.fillStyle = gr; g.fillRect(0, 0, w, h);
   }
 
   function dodgeTrail(g, t) {
@@ -129,5 +151,5 @@ const ART = (() => {
     g.textAlign = 'center'; g.fillText(f.text, f.x, f.y); g.globalAlpha = 1;
   }
 
-  return { room, torch, darkness, player, enemy, telegraph, shot, slash, blast, dodgeTrail, popText };
+  return { room, torch, darkness, player, enemy, telegraph, shot, slash, wave, charge, ring, spark, edge, dodgeTrail, popText };
 })();

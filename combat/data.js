@@ -20,7 +20,10 @@ const CFG = {
   dodge: { speed: 620, time: 0.18, iframe: 0.28, cooldown: 0.6, staminaMax: 3, regen: 1 },
   just: { window: 0.15, slow: 0.3, slowTime: 0.45, ultCut: 20, nextHit: 1.5 },   // ultCut = 궁극기 쿨다운 단축(초)
   attack: { range: 64, arc: 1.4, damage: 12, cooldown: 0.32 },
-  ult: { cooldown: 75, radius: 280, damage: 90, cast: 0.35 },
+  // 궁극기: 0.8초 무방비 시전 → 충격파 3겹이 방 전체를 휩쓸음
+  ult: { cooldown: 75, cast: 0.8, waves: 3, waveGap: 0.16, waveSpeed: 1100, maxR: 640, waveDamage: 40, knock: 46 },
+  // 손맛: 타격 정지(초)·화면 흔들림(px)·넉백(px)
+  feel: { hitStop: 0.055, hurtStop: 0.1, ultStop: 0.16, shakeHit: 4, shakeHurt: 10, shakeUlt: 18, knock: 20 },
   hurtInvuln: 0.5,
   enemies: {
     // 돌진형: 다가오다 멈칫(예고선) → 일직선 돌진

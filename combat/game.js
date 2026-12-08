@@ -27,7 +27,7 @@ let S;
 function reset() {
   const P = CFG.player;
   S = {
-    t: 0, timeScale: 1, slowLeft: 0, wave: 0, dead: false,
+    t: 0, timeScale: 1, slowLeft: 0, wave: 0, dead: false, hitstop: 0, shake: 0, edge: null, ultPulse: 0,
     p: { x: W / 2, y: H - TILE * 2.5, size: P.size, hp: P.hp, face: -Math.PI / 2, stamina: CFG.dodge.staminaMax,
          dodgeCd: 0, dodging: 0, dodgeAge: 9, dodgeDir: 0, justUsed: false, invuln: 0, hurt: 0, atkCd: 0, empower: false, casting: 0 },
     ultCd: CFG.ult.cooldown,
@@ -105,11 +105,13 @@ function press(id) {
     const power = p.empower; p.empower = false;
     const dmg = CFG.attack.damage * (power ? CFG.just.nextHit : 1);
     S.fx.push({ type: 'slash', x: p.x, y: p.y, dir: p.face, t: 0.15, max: 0.15, power });
+    let hit = false;
     for (const e of S.enemies) {
       if (e.state === 'spawn') continue;
       const d = Math.hypot(e.x - p.x, e.y - p.y), a = Math.abs(angDiff(Math.atan2(e.y - p.y, e.x - p.x), p.face));
-      if (d < CFG.attack.range + e.r && (a < CFG.attack.arc / 2 || d < e.r + p.size / 2 + 4)) damage(e, dmg, p.face);
+      if (d < CFG.attack.range + e.r && (a < CFG.attack.arc / 2 || d < e.r + p.size / 2 + 4)) { damage(e, dmg, p.face, power ? 1.8 : 1); hit = true; }
     }
+    if (hit) { S.hitstop = CFG.feel.hitStop * (power ? 1.6 : 1); S.shake = Math.max(S.shake, CFG.feel.shakeHit * (power ? 1.8 : 1)); }
   } else if (id === 'ult') {
     if (S.ultCd > 0 || p.casting > 0) return;
     S.ultCd = CFG.ult.cooldown; p.casting = CFG.ult.cast; S.stats.ults++;
@@ -121,8 +123,9 @@ function justDodge() {
   S.slowLeft = CFG.just.slowTime; p.empower = true;
   S.ultCd = Math.max(0, S.ultCd - CFG.just.ultCut);
   p.invuln = Math.max(p.invuln, CFG.dodge.iframe + 0.1);
-  S.texts.push({ text: '저스트!', x: p.x, y: p.y - 30, t: 0.8, color: '#ffd36a', size: 22 });
-  S.texts.push({ text: `궁극기 -${CFG.just.ultCut}초`, x: p.x, y: p.y - 52, t: 0.8, color: '#9cc4ff', size: 13 });
+  // 글자 대신: 주인공에서 퍼지는 고리 + 화면 가장자리 금빛 + 궁극기 버튼 반짝임
+  S.fx.push({ type: 'ring', x: p.x, y: p.y, t: 0.45, max: 0.45 });
+  S.edge = { kind: 'just', t: 0.45, max: 0.45 }; S.ultPulse = 0.6;
 }
 // 회피를 누른 순간, win초 안에 맞을 공격이 있었나 (가만히 있었다고 가정하고 예측)
 function threatSoon(win) {
@@ -148,9 +151,11 @@ function nearest(maxD) {
   return best;
 }
 const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
-function damage(e, dmg, dir) {
-  e.hp -= dmg; e.flash = 0.1; moveBody(e, Math.cos(dir) * 10, Math.sin(dir) * 10, e.r * 0.7);
-  S.texts.push({ text: String(Math.round(dmg)), x: e.x, y: e.y - e.r - 12, t: 0.5, color: '#fff', size: 14 });
+function damage(e, dmg, dir, kb = 1) {
+  e.hp -= dmg; e.flash = 0.1;
+  for (let i = 0, k = CFG.feel.knock * kb; i < 4; i++) moveBody(e, Math.cos(dir) * k / 4, Math.sin(dir) * k / 4, e.r * 0.7);
+  if (e.state === 'windup' && kb > 1) { e.state = 'move'; e.timer = 0.6; }   // 강한 공격은 예고 끊기
+  S.fx.push({ type: 'spark', x: e.x, y: e.y, dir, t: 0.2, max: 0.2 });
 }
 // 공격이 주인공에 닿았을 때. 반환 true = 공격이 소모됨
 function hitPlayer(dmg, dir) {
@@ -162,7 +167,7 @@ function hitPlayer(dmg, dir) {
   if (p.hurt > 0) return false;
   p.hp -= dmg; p.hurt = CFG.hurtInvuln; S.stats.hits++;
   moveBody(p, Math.cos(dir) * 24, Math.sin(dir) * 24, p.size / 2);
-  S.texts.push({ text: '-' + dmg, x: p.x, y: p.y - 26, t: 0.6, color: '#ff6a6a', size: 16 });
+  S.edge = { kind: 'hurt', t: 0.4, max: 0.4 }; S.hitstop = CFG.feel.hurtStop; S.shake = CFG.feel.shakeHurt;
   if (p.hp <= 0) { p.hp = 0; S.dead = true; }
   return true;
 }
@@ -170,6 +175,9 @@ function hitPlayer(dmg, dir) {
 // ---------------- 갱신 ----------------
 function update(rdt) {
   S.t += rdt;
+  S.shake = Math.max(0, S.shake - rdt * 45); S.ultPulse -= rdt;
+  if (S.edge && (S.edge.t -= rdt) <= 0) S.edge = null;
+  if (S.hitstop > 0) { S.hitstop -= rdt; return; }   // 타격 정지: 잠깐 멈춰서 묵직하게
   if (S.slowLeft > 0) { S.slowLeft -= rdt; S.timeScale = CFG.just.slow; } else S.timeScale = 1;
   const dt = rdt * S.timeScale, p = S.p;
   // 주인공
@@ -179,8 +187,10 @@ function update(rdt) {
   if (p.casting > 0) {
     p.casting -= dt;
     if (p.casting <= 0) {
-      S.fx.push({ type: 'blast', x: p.x, y: p.y, t: 0.5, max: 0.5 });
-      for (const e of S.enemies) if (Math.hypot(e.x - p.x, e.y - p.y) < CFG.ult.radius + e.r) damage(e, CFG.ult.damage, Math.atan2(e.y - p.y, e.x - p.x));
+      const U = CFG.ult;
+      for (let i = 0; i < U.waves; i++) S.fx.push({ type: 'wave', x: p.x, y: p.y, r: 0, delay: i * U.waveGap, hit: new Set(), t: 9, max: 9 });
+      S.hitstop = CFG.feel.ultStop; S.shake = CFG.feel.shakeUlt; S.edge = { kind: 'ult', t: 0.5, max: 0.5 };
+      S.shots = [];   // 충격파가 날아오던 돌도 지움
     }
   } else if (p.dodging > 0) {
     p.dodging -= dt;
@@ -236,7 +246,17 @@ function update(rdt) {
   const before = S.enemies.length;
   S.enemies = S.enemies.filter(e => e.hp > 0); S.stats.kills += before - S.enemies.length;
   if (!S.enemies.length) nextWave();
-  for (const f of S.fx) f.t -= dt; S.fx = S.fx.filter(f => f.t > 0);
+  for (const f of S.fx) {
+    if (f.type !== 'wave') { f.t -= dt; continue; }
+    if (f.delay > 0) { f.delay -= dt; continue; }
+    f.r += CFG.ult.waveSpeed * dt;
+    for (const e of S.enemies) if (!f.hit.has(e) && Math.hypot(e.x - f.x, e.y - f.y) < f.r + e.r) {
+      f.hit.add(e); damage(e, CFG.ult.waveDamage, Math.atan2(e.y - f.y, e.x - f.x), CFG.ult.knock / CFG.feel.knock);
+      if (e.state !== 'spawn') { e.state = 'move'; e.timer = 1; }
+    }
+    if (f.r > CFG.ult.maxR) f.t = 0;
+  }
+  S.fx = S.fx.filter(f => f.t > 0);
   for (const f of S.texts) { f.t -= rdt; f.y -= 30 * rdt; } S.texts = S.texts.filter(f => f.t > 0);
   for (const f of S.trails) f.a -= rdt * 6; S.trails = S.trails.filter(f => f.a > 0);
 }
@@ -245,17 +265,20 @@ function update(rdt) {
 function draw() {
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   g.fillStyle = '#07080c'; g.fillRect(0, 0, vw, vh);
-  g.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * ox, dpr * oy);
+  const sx = (Math.random() - 0.5) * 2 * S.shake, sy = (Math.random() - 0.5) * 2 * S.shake;
+  g.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * (ox + sx), dpr * (oy + sy));
   ART.room(g, ROOM_MAP);
   for (const t of S.trails) ART.dodgeTrail(g, t);
   for (const e of S.enemies) { if (e.state === 'spawn') g.globalAlpha = 0.35; ART.enemy(g, e); g.globalAlpha = 1; }
+  if (S.p.casting > 0) ART.charge(g, S.p, 1 - S.p.casting / CFG.ult.cast);
   ART.player(g, S.p);
   for (const b of S.shots) ART.shot(g, b);
-  for (const f of S.fx) f.type === 'slash' ? ART.slash(g, f) : ART.blast(g, f);
+  for (const f of S.fx) ART[f.type](g, f);
   const lights = torches.map(t => ({ x: t.x, y: t.y, r: 230, warm: true }));
   lights.push({ x: S.p.x, y: S.p.y, r: 170 });
   for (const e of S.enemies) lights.push({ x: e.x, y: e.y, r: 60 });
-  for (const f of S.fx) if (f.type === 'blast') lights.push({ x: f.x, y: f.y, r: CFG.ult.radius * 1.3 });
+  for (const f of S.fx) if (f.type === 'wave' && f.delay <= 0) lights.push({ x: f.x, y: f.y, r: f.r + 80 });
+  if (S.p.casting > 0) lights.push({ x: S.p.x, y: S.p.y, r: 170 + 120 * (1 - S.p.casting / CFG.ult.cast) });
   ART.darkness(g, lights, S.t);
   for (const t of torches) ART.torch(g, t.x, t.y, S.t);
   for (const e of S.enemies) if (e.state === 'windup') ART.telegraph(g, e, 1 - e.timer / CFG.enemies[e.kind].windup);   // 예고는 어둠 위에 (항상 보이게)
@@ -266,6 +289,7 @@ function draw() {
 function drawHud() {
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   const p = S.p;
+  if (S.edge) ART.edge(g, vw, vh, S.edge.kind, S.edge.t / S.edge.max);
   // 체력·스태미너
   g.fillStyle = 'rgba(0,0,0,0.6)'; g.fillRect(12, 12, 164, 14);
   g.fillStyle = '#d83a3a'; g.fillRect(14, 14, 160 * p.hp / CFG.player.hp, 10);
@@ -292,6 +316,7 @@ function drawHud() {
     g.strokeStyle = ready ? 'rgba(255,255,255,0.6)' : 'rgba(255,255,255,0.2)'; g.lineWidth = 2; g.beginPath(); g.arc(b.x, b.y, b.r, 0, 7); g.stroke();
     g.fillStyle = ready ? '#fff' : 'rgba(255,255,255,0.55)'; g.font = `bold ${Math.round(b.r * 0.36)}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillText(txt, b.x, b.y); g.textBaseline = 'alphabetic';
+    if (b.id === 'ult' && S.ultPulse > 0) { g.strokeStyle = `rgba(255,211,106,${S.ultPulse / 0.6})`; g.lineWidth = 4; g.beginPath(); g.arc(b.x, b.y, b.r + 6 + (0.6 - S.ultPulse) * 20, 0, 7); g.stroke(); }
   }
   if (S.dead) {
     g.fillStyle = 'rgba(0,0,0,0.7)'; g.fillRect(0, 0, vw, vh); g.textAlign = 'center';
