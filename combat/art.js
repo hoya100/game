@@ -32,6 +32,11 @@ const ART = (() => {
             r.fillStyle = '#5b5f6b'; r.fillRect(px + 10, py + 6, TILE - 20, 12); r.fillRect(px + 18, py + 18, TILE - 36, 10);
             r.fillStyle = '#ff8a2a'; r.fillRect(px + 6, py + TILE - 10, 8, 6);
           }
+          if (ch === 'C') {                       // 화톳불: 엇갈린 장작 + 불씨
+            r.fillStyle = '#4a3020'; r.save(); r.translate(px + TILE / 2, py + TILE / 2 + 8); r.rotate(0.5); r.fillRect(-16, -4, 32, 8); r.rotate(-1); r.fillRect(-16, -4, 32, 8); r.restore();
+            r.fillStyle = '#ff8a2a'; r.beginPath(); r.moveTo(px + TILE / 2, py + 8); r.lineTo(px + TILE / 2 + 10, py + TILE / 2 + 8); r.lineTo(px + TILE / 2 - 10, py + TILE / 2 + 8); r.fill();
+            r.fillStyle = '#ffd27a'; r.beginPath(); r.moveTo(px + TILE / 2, py + 18); r.lineTo(px + TILE / 2 + 5, py + TILE / 2 + 6); r.lineTo(px + TILE / 2 - 5, py + TILE / 2 + 6); r.fill();
+          }
           if (ch === 'H') {                       // 직업 사원: 꺼진 돌 제단
             r.fillStyle = '#34333d'; r.fillRect(px + 4, py + 10, TILE - 8, TILE - 12);
             r.fillStyle = '#44434f'; r.fillRect(px + 4, py + 10, TILE - 8, 6);

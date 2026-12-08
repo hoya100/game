@@ -42,29 +42,39 @@ function reset(mode = 'town') {
     enemies: [], shots: [], fx: [], texts: [], trails: [],
     stats: { just: 0, dodges: 0, kills: 0, hits: 0, ults: 0 },
   };
-  if (mode === 'dungeon') { sanitizeLoadout(); startRunJob(); nextWave(); }
+  if (mode === 'dungeon') { sanitizeLoadout(); startRunJob(); S.potions = CFG.potion.max; S.checkpoint = null; enterRoom(0); }
+}
+function enterRoom(i) {   // 방 옮기기: 숙련·체력·쿨은 그대로, 방 안 것만 새로
+  const R = DUNGEON[i]; S.room = i; setMap(R.map); spots.forEach(s => { if (s.id === 'gate') { s.name = '다음 방'; s.act = '나아가기'; } }); S.roomWaves = R.waves || []; S.wave = 0; S.bossSpawned = false; S.cleared = !!R.rest;
+  Object.assign(S, { enemies: [], shots: [], pshots: [], runes: [], summons: [], spirits: [], plQueue: [], ultQueue: [], slams: [], rings: [], fx: [], trails: [], mark: null, clone: null, king: null });
+  const p = S.p; p.x = W / 2; p.y = H - TILE * 2.5; p.lunge = null; p.leap = null; if (S.golem) { S.golem.x = p.x + 40; S.golem.y = p.y; }
+  if (R.boss) { S.bossSpawned = true; spawnBoss(); } else if (!R.rest) nextWave();
+}
+function afterEnd() {   // 끝 화면 다음: 화톳불에서 쉬었으면 거기서 다시, 아니면 마을로
+  if (S.over === 'dead' && S.checkpoint != null) { const p = S.p; Object.assign(S, { dead: false, over: null, endT: 0 }); p.hp = p.maxHp; p.hurt = 0; p.invuln = 1; S.potions = CFG.potion.max; enterRoom(S.checkpoint); }
+  else reset('town');
 }
 function endLines() {   // 끝 화면에 숙련 결과
   const out = [`${jobTitle()} 숙련 +${S.runXp}` + (S.runLvUp ? `  ·  Lv ${S.runLvUp}` : '')];
-  if (S.runNew.length) out.push('새 부품: ' + S.runNew.join(', '));
+  if (S.runNew.length) out.push('새로 얻음: ' + S.runNew.join(', '));
+  if (S.over === 'dead' && S.checkpoint != null) out.push('화톳불에서 다시 일어난다');
   return out;
 }
 function nearSpot() {
-  if (S.mode !== 'town') return null;
+  if (S.mode !== 'town' && !S.cleared) return null;
   return spots.find(s => Math.hypot(s.x - S.p.x, s.y - S.p.y) < 85) || null;
 }
 function useSpot() {
-  const s = nearSpot(); if (!s || s.locked) return;
+  const s = nearSpot(); if (!s || s.locked || (S.mode === 'dungeon' && !S.cleared)) return;
   if (s.id === 'forge') { if (!PROG.job) openShrine(true); else openLoadout(); }
   if (s.id === 'shrine') openShrine();
-  if (s.id === 'gate') reset('dungeon');
+  if (s.id === 'gate') { if (S.mode === 'town') reset('dungeon'); else enterRoom(S.room + 1); }
+  if (s.id === 'fire') { const p = S.p; p.hp = p.maxHp; S.potions = CFG.potion.max; S.checkpoint = S.room; S.fx.push({ type: 'nova', x: s.x, y: s.y, R: 120, color: '#ffb060', t: 0.6, max: 0.6 }); }
 }
 function nextWave() {
-  if (S.wave >= CFG.waves.length) {
-    if (S.bossSpawned) { S.over = 'won'; S.dead = true; return; }
-    S.bossSpawned = true; spawnBoss(); return;
-  }
-  const list = CFG.waves[S.wave]; S.wave++;
+  if (S.bossSpawned) { S.over = 'won'; S.dead = true; return; }
+  if (S.wave >= S.roomWaves.length) { S.cleared = true; return; }   // 방을 비움: 문이 열린다
+  const list = S.roomWaves[S.wave]; S.wave++;
   list.forEach((kind, i) => {
     let x, y, n = 0;
     do { x = TILE * (2 + Math.random() * (ROOM_W - 4)); y = TILE * (2 + Math.random() * (ROOM_H - 4)); n++; }
@@ -82,7 +92,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyJ') press('attack');
   if (e.code === 'KeyL') press('ult');
   if (e.code === 'KeyU') press('skill0'); if (e.code === 'KeyI') press('skill1'); if (e.code === 'KeyO') press('skill2');
-  if (S.dead && S.endT > 2.4 && e.code === 'Enter') reset('town');
+  if (S.dead && S.endT > 2.4 && e.code === 'Enter') afterEnd();
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
 function buttons() {   // 화면 좌표(CSS px)
@@ -92,19 +102,22 @@ function buttons() {   // 화면 좌표(CSS px)
     if (sp) out.push({ id: 'act', x: vw - r * 1.5, y: vh - r * 1.5, r: r * 1.1, label: sp.act, locked: sp.locked });
     return out;
   }
+  const sp = S && S.mode === 'dungeon' && nearSpot();
   return [
+    sp ? { id: 'act', x: vw - r * 1.5, y: vh - r * 1.5, r: r * 1.1, label: sp.act } :
     { id: 'attack', x: vw - r * 1.5, y: vh - r * 1.5, r: r * 1.1, label: '공격' },
     { id: 'dodge', x: vw - r * 4.0, y: vh - r * 1.2, r: r * 0.95, label: '회피' },
     { id: 'ult', x: vw - r * 1.3, y: vh - r * 5.6, r: r * 0.9, label: '궁극기' },
     { id: 'skill0', x: vw - r * 5.4, y: vh - r * 2.9, r: r * 0.75, slot: 0 },
     { id: 'skill1', x: vw - r * 3.9, y: vh - r * 3.6, r: r * 0.75, slot: 1 },
     { id: 'skill2', x: vw - r * 2.6, y: vh - r * 4.4, r: r * 0.75, slot: 2 },
+    { id: 'potion', x: vw - r * 6.2, y: vh - r * 1.0, r: r * 0.6, label: '약 ' + (S ? S.potions : 0) },
   ];
 }
 cv.addEventListener('pointerdown', e => {
   e.preventDefault();
   if (S.paused) return;
-  if (S.dead) { if (S.endT > 2.4) reset('town'); return; }
+  if (S.dead) { if (S.endT > 2.4) afterEnd(); return; }
   const b = buttons().find(b => Math.hypot(e.clientX - b.x, e.clientY - b.y) < b.r * 1.15);
   if (b) { press(b.id); return; }
   if (e.clientX < vw * 0.5 && stick.id === null) { stick.id = e.pointerId; stick.sx = e.clientX; stick.sy = e.clientY; stick.dx = stick.dy = 0; }
@@ -127,7 +140,8 @@ function moveInput() {
 // ---------------- 행동 ----------------
 function press(id) {
   if (!S || S.dead || S.paused) return;
-  if (id === 'act' || (S.mode === 'town' && id === 'attack')) { useSpot(); return; }
+  if (id === 'act' || (id === 'attack' && (S.mode === 'town' || nearSpot()))) { useSpot(); return; }
+  if (id === 'potion') { const p = S.p; if (S.potions > 0 && !(p.drink > 0) && p.hp < p.maxHp) { S.potions--; p.drink = CFG.potion.time; } return; }
   if (S.mode === 'town' && id !== 'dodge') return;
   if (id.startsWith('skill')) { castSkill(+id.slice(5)); return; }
   const p = S.p;
@@ -242,6 +256,7 @@ function update(rdt) {
   p.stamina = Math.min(stamMax(), p.stamina + CFG.dodge.regen * dt);
   p.dodgeCd -= dt; p.atkCd -= dt; p.invuln -= dt; p.hurt -= dt; p.dodgeAge += dt;
   S.ultCd = Math.max(0, S.ultCd - dt);
+  if (p.drink > 0) { const k = Math.min(p.drink, dt); p.drink -= dt; p.hp = Math.min(p.maxHp, p.hp + CFG.potion.heal * k / CFG.potion.time); }
   if (p.casting > 0) {
     p.casting -= dt;
     if (p.casting <= 0) {
@@ -255,7 +270,7 @@ function update(rdt) {
     moveBody(p, Math.cos(p.dodgeDir) * CFG.dodge.speed * dt, Math.sin(p.dodgeDir) * CFG.dodge.speed * dt, p.size / 2);
   } else if (!p.lunge && !p.leap) {
     const m = moveInput();
-    if (m.x || m.y) { p.face = Math.atan2(m.y, m.x); moveBody(p, m.x * CFG.player.speed * moveMul() * dt, m.y * CFG.player.speed * moveMul() * dt, p.size / 2); }
+    if (m.x || m.y) { p.face = Math.atan2(m.y, m.x); { const sl = p.drink > 0 ? 0.35 : 1; moveBody(p, m.x * CFG.player.speed * moveMul() * sl * dt, m.y * CFG.player.speed * moveMul() * sl * dt, p.size / 2); } }
   }
   updateSkills(dt);
   // 적
@@ -444,13 +459,13 @@ function draw() {
   for (const f of S.fx) ART[f.type](g, f);
   const lights = torches.map(t => ({ x: t.x, y: t.y, r: 230, warm: true }));
   lights.push({ x: S.p.x, y: S.p.y, r: 170 });
-  for (const s of spots) lights.push({ x: s.x, y: s.y + (s.id === 'gate' ? 30 : 0), r: s.locked ? 70 : 140, warm: s.id === 'forge' });
+  for (const s of spots) lights.push({ x: s.x, y: s.y + (s.id === 'gate' ? 30 : 0), r: s.locked ? 70 : 140, warm: s.id === 'forge' || s.id === 'fire' });
   for (const e of S.enemies) lights.push({ x: e.x, y: e.y, r: 60 });
   for (const f of S.fx) if (f.type === 'wave' && f.delay <= 0) lights.push({ x: f.x, y: f.y, r: f.r + 80 });
   if (S.p.casting > 0) lights.push({ x: S.p.x, y: S.p.y, r: 170 + 120 * (1 - S.p.casting / S.p.castMax) });
   ART.darkness(g, lights, S.t, S.mode === 'town' ? 0.3 : 0.82);   // 마을은 밝게
   for (const t of torches) ART.torch(g, t.x, t.y, S.t);
-  if (S.mode === 'town') { const n = nearSpot(); for (const s of spots) ART.spotLabel(g, s, s === n); }
+  if (S.mode === 'town' || S.cleared) { const n = nearSpot(); for (const s of spots) ART.spotLabel(g, s, s === n); }
   // 예고는 어둠 위에 (항상 보이게)
   for (const e of S.enemies) if (e.kind !== 'boss' && e.state === 'windup') {
     const c = CFG.enemies[e.kind], ch = e.kind === 'charger';
@@ -478,7 +493,7 @@ function drawHud() {
     g.fillStyle = f >= 1 ? '#5fd38a' : '#2f6b48'; g.fillRect(13 + i * 30, 31, 24 * f, 6);
   }
   g.fillStyle = 'rgba(220,220,230,0.6)'; g.font = '12px ' + FONT; g.textAlign = 'right';
-  if (S.mode === 'dungeon') g.fillText(`${S.wave}번째 무리 · 저스트 ${S.stats.just}`, vw - 12, 22);
+  if (S.mode === 'dungeon') g.fillText(`${S.room + 1} / ${DUNGEON.length}번째 방 · 저스트 ${S.stats.just}`, vw - 12, 22);
   // 조이스틱
   if (stick.id !== null) {
     g.strokeStyle = 'rgba(255,255,255,0.25)'; g.lineWidth = 2; g.beginPath(); g.arc(stick.sx, stick.sy, 50, 0, 7); g.stroke();
@@ -518,4 +533,4 @@ function frame(now) {
   draw(); requestAnimationFrame(frame);
 }
 // 시작은 screens.js 맨 끝에서 (모든 파일이 읽힌 뒤)
-window.__proto = { get S() { return S; }, press, reset, update, threatSoon, startDungeon: () => reset('dungeon'), spawnBoss: () => { reset('dungeon'); S.enemies = []; S.wave = CFG.waves.length; S.bossSpawned = true; spawnBoss(); } };
+window.__proto = { get S() { return S; }, press, reset, update, threatSoon, startDungeon: () => reset('dungeon'), spawnBoss: () => { reset('dungeon'); enterRoom(DUNGEON.length - 1); }, enterRoom: i => enterRoom(i) };
