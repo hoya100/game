@@ -11,7 +11,7 @@ function iconCanvas(shape, els, size = 34) {
 function slotBtn(group, i, s, small) {
   const on = loSel[0] === group && loSel[1] === i;
   return `<button class="lo-slot${small ? ' sm' : ''}${on ? ' on' : ''}" data-g="${group}" data-i="${i}" style="--c:${ELEMENTS[s[1]].color}">
-    <span class="lo-num">${group === 'ult' ? '재료 ' : ''}${i + 1}</span><span data-ic="${s[0]},${s[1]},${small ? 30 : 40}"></span><b>${skillName(s[0], s[1])}</b></button>`;
+    <span class="lo-num">${group === 'ult' ? '재료 ' : ''}${i + 1}</span><span data-ic="${s[0]},${s[1]},${small ? 30 : 40}"></span><b>${slotName(s)}</b></button>`;
 }
 function lockBtn(kind, k) {   // 잠긴 부품: 어느 직업 몇 레벨에서 열리는지
   const s = partSource(kind, k), name = (kind === 'shape' ? SHAPES : ELEMENTS)[k].name;
@@ -19,6 +19,7 @@ function lockBtn(kind, k) {   // 잠긴 부품: 어느 직업 몇 레벨에서 �
 }
 function renderLoadout() {
   const sk = LOADOUT.skills, ul = LOADOUT.ult, cur = LOADOUT[loSel[0]][loSel[1]], u = ultParts();
+  const uniq = Object.keys(JOBS).flatMap(j => Object.keys(JOBS[j].skills).map(l => j + ':' + l)).filter(uniqueOpen);
   const editing = loSel[0] === 'ult' ? `궁극기 재료 ${loSel[1] + 1}` : `스킬 ${loSel[1] + 1}`;
   LO.innerHTML = `
   <div class="lo-left">
@@ -28,12 +29,15 @@ function renderLoadout() {
       <div class="lo-edit">바꾸는 칸: <b>${editing}</b></div>
       <div class="lo-lab">모양</div>
       <div class="lo-line">${Object.keys(SHAPES).map(k => partOpen('shape', k)
-        ? `<button class="lo-opt${cur[0] === k ? ' on' : ''}" data-shape="${k}" style="--c:${ELEMENTS[cur[1]].color}"><span data-ic="${k},${cur[1]},26"></span>${SHAPES[k].name}</button>`
+        ? `<button class="lo-opt${!cur[2] && cur[0] === k ? ' on' : ''}" data-shape="${k}" style="--c:${ELEMENTS[cur[1]].color}"><span data-ic="${k},${cur[1]},26"></span>${SHAPES[k].name}</button>`
         : lockBtn('shape', k)).join('')}</div>
       <div class="lo-lab">성질</div>
       <div class="lo-line">${Object.keys(ELEMENTS).map(k => partOpen('el', k)
-        ? `<button class="lo-opt${cur[1] === k ? ' on' : ''}" data-el="${k}" style="--c:${ELEMENTS[k].color}"><i></i>${ELEMENTS[k].name}<small>${ELEMENTS[k].desc}</small></button>`
+        ? `<button class="lo-opt${!cur[2] && cur[1] === k ? ' on' : ''}" data-el="${k}" style="--c:${ELEMENTS[k].color}"><i></i>${ELEMENTS[k].name}<small>${ELEMENTS[k].desc}</small></button>`
         : lockBtn('el', k)).join('')}</div>
+      <div class="lo-lab">직업<br>스킬</div>
+      <div class="lo-line lo-uniq">${uniq.length ? uniq.map(u => `<button class="lo-opt${cur[2] === u ? ' on' : ''}" data-uid="${u}" style="--c:${JOBS[u.split(':')[0]].color}"><span data-ic="${uniqueDef(u).shape},${uniqueDef(u).el},22"></span>${uniqueDef(u).name}</button>`).join('')
+        : '<span class="lo-cap">직업 숙련 Lv1·5·10에 생겨요</span>'}</div>
     </div>
   </div>
   <div class="lo-right">
@@ -49,30 +53,40 @@ function renderLoadout() {
   inp.oninput = () => { LOADOUT.ultName = inp.value; };
   LO.querySelector('.lo-rec').onclick = () => { const s = ultSuggest(); inp.value = LOADOUT.ultName = s[loSug++ % s.length]; };
   LO.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { loSel = [b.dataset.g, +b.dataset.i]; renderLoadout(); });
-  LO.querySelectorAll('[data-shape]').forEach(b => b.onclick = () => { cur[0] = b.dataset.shape; renderLoadout(); });
-  LO.querySelectorAll('[data-el]').forEach(b => b.onclick = () => { cur[1] = b.dataset.el; renderLoadout(); });
+  LO.querySelectorAll('[data-shape]').forEach(b => b.onclick = () => { cur[0] = b.dataset.shape; cur.length = 2; renderLoadout(); });
+  LO.querySelectorAll('[data-el]').forEach(b => b.onclick = () => { cur[1] = b.dataset.el; cur.length = 2; renderLoadout(); });
+  LO.querySelectorAll('[data-uid]').forEach(b => b.onclick = () => { const d = uniqueDef(b.dataset.uid); cur.splice(0, 3, d.shape, d.el, b.dataset.uid); renderLoadout(); });
   LO.querySelector('.lo-go').onclick = () => { LOADOUT.ultName = inp.value.trim(); saveLoadout(); LO.style.display = 'none'; S.paused = false; };
 }
 function openLoadout() { S.paused = true; sanitizeLoadout(); renderLoadout(); LO.style.display = 'flex'; }
 
-// 직업 사원: 직업 고르기 + 숙련 확인. 연 부품은 직업을 바꿔도 남는다.
+// 직업 사원: 직업 고르기, 숙련·고유 스킬 확인, Lv5·Lv10 단련 고르기. 처음 시작하면 여기서 직업부터 고른다.
 const SH = document.getElementById('shrine');
+let shFirst = false;
 function renderShrine() {
-  SH.innerHTML = `<div class="sh-head"><b class="lo-title">직업 사원</b><span class="lo-cap">숙련은 그 직업으로 적을 쓰러뜨리면 올라요. 연 부품은 직업을 바꿔도 공방에 남아요.</span><button class="lo-opt sh-x">나가기</button></div>
-  <div class="sh-cards">${Object.keys(JOBS).map(id => { const J = JOBS[id], lv = jobLv(id), on = PROG.job === id;
+  const head = shFirst ? '<b class="lo-title">직업을 고르세요</b><span class="lo-cap">나중에 직업 사원에서 언제든 바꿀 수 있어요. 얻은 스킬과 부품은 직업을 바꿔도 남아요.</span>'
+    : '<b class="lo-title">직업 사원</b><span class="lo-cap">숙련은 그 직업으로 적을 쓰러뜨리면 올라요. 단련은 언제든 다시 고를 수 있어요.</span><button class="lo-opt sh-x">나가기</button>';
+  SH.innerHTML = `<div class="sh-head">${head}</div>
+  <div class="sh-cards">${Object.keys(JOBS).map(id => { const J = JOBS[id], lv = jobLv(id), on = PROG.job === id, used = PROG.xp[id] !== undefined, tr = PROG.train[id] || {};
     return `<div class="sh-card${on ? ' on' : ''}" style="--c:${J.color}">
       <div class="sh-name"><b>${J.name}</b><small>${J.fam}</small><span>Lv ${lv}</span></div>
       <div class="sh-bar"><i style="width:${Math.round(jobXpFrac(id) * 100)}%"></i></div>
       <div class="sh-row"><em>공격</em>${J.atkDesc}</div>
-      <div class="sh-row"><em>패시브</em>${J.passive(lv)}</div>
-      <div class="sh-row"><em>부품</em>${Object.keys(J.unlock).map(l => { const u = J.unlock[l], nm = (u[0] === 'shape' ? SHAPES : ELEMENTS)[u[1]].name;
-        return `<span class="${PROG.xp[id] !== undefined && lv >= +l ? 'got' : 'no'}">Lv${l} ${nm}</span>`; }).join(' ')}</div>
+      <div class="sh-row"><em>패시브</em>${J.passive}</div>
+      <div class="sh-row"><em>스킬</em>${Object.keys(J.skills).map(l => `<span class="${used && lv >= +l ? 'got' : 'no'}">Lv${l} ${J.skills[l].name}</span>`).join(' · ')}</div>
+      ${shFirst ? '' : [5, 10].map(l => `<div class="sh-tr"><em>Lv${l} 단련</em>${J.train[l].map(o =>
+        `<button class="lo-opt${tr[l] === o.id ? ' on' : ''}" data-tr="${id},${l},${o.id}" ${lv < l || !used ? 'disabled' : ''}><b>${o.name}</b><small>${o.desc}</small></button>`).join('')}</div>`).join('')}
       <button class="lo-opt sh-pick${on ? ' on' : ''}" data-job="${id}" ${on ? 'disabled' : ''}>${on ? '사용 중' : '이 직업으로'}</button>
     </div>`; }).join('')}</div>`;
-  SH.querySelector('.sh-x').onclick = () => { SH.style.display = 'none'; S.paused = false; };
-  SH.querySelectorAll('[data-job]').forEach(b => b.onclick = () => { PROG.job = b.dataset.job; if (PROG.xp[PROG.job] === undefined) PROG.xp[PROG.job] = 0; saveProg(); renderShrine(); });
+  const x = SH.querySelector('.sh-x'); if (x) x.onclick = () => { SH.style.display = 'none'; S.paused = false; };
+  SH.querySelectorAll('[data-job]').forEach(b => b.onclick = () => {
+    PROG.job = b.dataset.job; if (PROG.xp[PROG.job] === undefined) PROG.xp[PROG.job] = 0; saveProg();
+    if (shFirst) { shFirst = false; SH.style.display = 'none'; S.paused = false; } else renderShrine();
+  });
+  SH.querySelectorAll('[data-tr]').forEach(b => b.onclick = () => { const [j, l, o] = b.dataset.tr.split(','); (PROG.train[j] = PROG.train[j] || {})[l] = o; saveProg(); renderShrine(); });
 }
-function openShrine() { S.paused = true; renderShrine(); SH.style.display = 'flex'; }
+function openShrine(first) { shFirst = !!first; S.paused = true; renderShrine(); SH.style.display = 'flex'; }
 
 // 모든 스크립트가 읽힌 뒤 게임 시작 (먼저 시작하면 다른 파일의 함수가 아직 없어서 검은 화면이 됨)
 reset(); requestAnimationFrame(frame);
+if (!PROG.job) openShrine(true);   // 처음 시작: 직업부터

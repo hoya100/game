@@ -36,7 +36,7 @@ function reset(mode = 'town') {
   S = {
     mode, paused: false, spirits: [], runXp: 0, runNew: [], runLvUp: 0, skillCd: [0, 0, 0], pshots: [], ultQueue: [],
     t: 0, timeScale: 1, slowLeft: 0, wave: 0, dead: false, over: null, endT: 0, slams: [], rings: [], hitstop: 0, shake: 0, edge: null, ultPulse: 0,
-    p: { x: W / 2, y: H - TILE * 2.5, size: P.size, hp: P.hp, face: -Math.PI / 2, stamina: CFG.dodge.staminaMax,
+    p: { x: W / 2, y: H - TILE * 2.5, size: P.size, hp: maxHp(), maxHp: maxHp(), face: -Math.PI / 2, stamina: CFG.dodge.staminaMax,
          dodgeCd: 0, dodging: 0, dodgeAge: 9, dodgeDir: 0, justUsed: false, invuln: 0, hurt: 0, atkCd: 0, empower: false, casting: 0 },
     ultCd: CFG.ult.cooldown,
     enemies: [], shots: [], fx: [], texts: [], trails: [],
@@ -55,7 +55,7 @@ function nearSpot() {
 }
 function useSpot() {
   const s = nearSpot(); if (!s || s.locked) return;
-  if (s.id === 'forge') openLoadout();
+  if (s.id === 'forge') { if (!PROG.job) openShrine(true); else openLoadout(); }
   if (s.id === 'shrine') openShrine();
   if (s.id === 'gate') reset('dungeon');
 }
@@ -135,18 +135,23 @@ function press(id) {
     if (p.dodgeCd > 0 || p.stamina < 1 || p.casting > 0 || p.lunge) return;
     const m = moveInput();
     p.dodgeDir = (m.x || m.y) ? Math.atan2(m.y, m.x) : p.face;
-    p.stamina -= 1; p.dodgeCd = CFG.dodge.cooldown; p.dodging = CFG.dodge.time; p.invuln = CFG.dodge.iframe;
+    p.stamina -= 1; p.dodgeCd = CFG.dodge.cooldown; p.dodging = CFG.dodge.time; p.invuln = CFG.dodge.iframe * iframeMul();
     p.dodgeAge = 0; p.justUsed = false; S.stats.dodges++;
     if (threatSoon(justWin())) justDodge();
   } else if (id === 'attack') {
     if (p.atkCd > 0 || p.casting > 0) return;
     const A = curJob().attack;   // 직업마다 기본 공격이 다름
-    p.atkCd = A.cd;
+    p.atkCd = A.cd * atkCdMul();
     const tgt = nearest(A.kind === 'ranged' ? 600 : A.range + 60); if (tgt) p.face = Math.atan2(tgt.y - p.y, tgt.x - p.x);
     const power = p.empower; p.empower = false;
-    let dmg = A.dmg * (power ? CFG.just.nextHit : 1);
-    if (A.crit && Math.random() < A.crit) dmg *= 2;
-    if (A.kind === 'ranged') { S.pshots.push({ x: p.x, y: p.y, vx: Math.cos(p.face) * A.speed, vy: Math.sin(p.face) * A.speed, r: power ? 9 : 6, dmg, els: [], life: 1.1, pierce: false, hit: new Set(), dir: p.face }); return; }
+    let dmg = A.dmg * (power ? nextHitMul() : 1) * atkDmgMul();
+    if (Math.random() < critChance(A)) dmg *= 2;
+    if (A.kind === 'ranged') {
+      const c = rangedCount(), sp = A.speed * rangedMul();
+      for (let i = 0; i < c; i++) { const a = p.face + (i - (c - 1) / 2) * 0.12;
+        S.pshots.push({ x: p.x, y: p.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: power ? 9 : 6, dmg, els: [], life: 1.1 * rangedMul(), pierce: false, hit: new Set(), dir: a }); }
+      return;
+    }
     S.fx.push({ type: 'slash', x: p.x, y: p.y, dir: p.face, t: 0.15, max: 0.15, power, range: A.range, arc: A.arc });
     let hit = false;
     for (const e of S.enemies) {
@@ -157,14 +162,14 @@ function press(id) {
     if (hit) { S.hitstop = CFG.feel.hitStop * (power ? 1.6 : 1); S.shake = Math.max(S.shake, CFG.feel.shakeHit * (power ? 1.8 : 1)); }
   } else if (id === 'ult') {
     if (S.ultCd > 0 || p.casting > 0) return;
-    S.ultCd = CFG.ult.cooldown; p.casting = CFG.ult.cast; S.stats.ults++;
+    S.ultCd = CFG.ult.cooldown; p.casting = p.castMax = ultCast(); S.stats.ults++;
   }
 }
 function justDodge() {
   const p = S.p; if (p.justUsed) return;
   p.justUsed = true; S.stats.just++;
   S.slowLeft = CFG.just.slowTime; p.empower = true;
-  S.ultCd = Math.max(0, S.ultCd - CFG.just.ultCut);
+  S.ultCd = Math.max(0, S.ultCd - ultCut());
   p.invuln = Math.max(p.invuln, CFG.dodge.iframe + 0.1);
   // 글자 대신: 주인공에서 퍼지는 고리 + 화면 가장자리 금빛 + 궁극기 버튼 반짝임
   S.fx.push({ type: 'ring', x: p.x, y: p.y, t: 0.45, max: 0.45 });
@@ -246,7 +251,7 @@ function update(rdt) {
     moveBody(p, Math.cos(p.dodgeDir) * CFG.dodge.speed * dt, Math.sin(p.dodgeDir) * CFG.dodge.speed * dt, p.size / 2);
   } else if (!p.lunge) {
     const m = moveInput();
-    if (m.x || m.y) { p.face = Math.atan2(m.y, m.x); moveBody(p, m.x * CFG.player.speed * dt, m.y * CFG.player.speed * dt, p.size / 2); }
+    if (m.x || m.y) { p.face = Math.atan2(m.y, m.x); moveBody(p, m.x * CFG.player.speed * moveMul() * dt, m.y * CFG.player.speed * moveMul() * dt, p.size / 2); }
   }
   updateSkills(dt);
   // 적
@@ -420,7 +425,7 @@ function draw() {
   ART.room(g, MAP);
   for (const t of S.trails) ART.dodgeTrail(g, t);
   for (const e of S.enemies) { if (e.state === 'spawn') g.globalAlpha = 0.35; ART.enemy(g, e); g.globalAlpha = 1; }
-  if (S.p.casting > 0) ART.charge(g, S.p, 1 - S.p.casting / CFG.ult.cast);
+  if (S.p.casting > 0) ART.charge(g, S.p, 1 - S.p.casting / S.p.castMax);
   if (S.over === 'dead') ART.shatter(g, S.p, S.endT); else ART.player(g, S.p);
   for (const s of S.spirits) if (s.x) ART.spirit(g, s);
   for (const b of S.pshots) ART.pshot(g, b);
@@ -431,7 +436,7 @@ function draw() {
   for (const s of spots) lights.push({ x: s.x, y: s.y + (s.id === 'gate' ? 30 : 0), r: s.locked ? 70 : 140, warm: s.id === 'forge' });
   for (const e of S.enemies) lights.push({ x: e.x, y: e.y, r: 60 });
   for (const f of S.fx) if (f.type === 'wave' && f.delay <= 0) lights.push({ x: f.x, y: f.y, r: f.r + 80 });
-  if (S.p.casting > 0) lights.push({ x: S.p.x, y: S.p.y, r: 170 + 120 * (1 - S.p.casting / CFG.ult.cast) });
+  if (S.p.casting > 0) lights.push({ x: S.p.x, y: S.p.y, r: 170 + 120 * (1 - S.p.casting / S.p.castMax) });
   ART.darkness(g, lights, S.t, S.mode === 'town' ? 0.3 : 0.82);   // 마을은 밝게
   for (const t of torches) ART.torch(g, t.x, t.y, S.t);
   if (S.mode === 'town') { const n = nearSpot(); for (const s of spots) ART.spotLabel(g, s, s === n); }
@@ -453,7 +458,7 @@ function drawHud() {
   if (S.edge) ART.edge(g, vw, vh, S.edge.kind, S.edge.t / S.edge.max);
   // 체력·스태미너
   g.fillStyle = 'rgba(0,0,0,0.6)'; g.fillRect(12, 12, 164, 14);
-  g.fillStyle = '#d83a3a'; g.fillRect(14, 14, 160 * p.hp / CFG.player.hp, 10);
+  g.fillStyle = '#d83a3a'; g.fillRect(14, 14, 160 * p.hp / p.maxHp, 10);
   for (let i = 0; i < stamMax(); i++) {
     const f = Math.max(0, Math.min(1, p.stamina - i));
     g.fillStyle = 'rgba(0,0,0,0.6)'; g.fillRect(12 + i * 30, 30, 26, 8);
@@ -472,7 +477,7 @@ function drawHud() {
     if (b.id === 'ult') { ready = S.ultCd <= 0; frac = S.ultCd / CFG.ult.cooldown; }
     let icon = null, left = 0;
     if (b.id === 'ult') { left = S.ultCd; txt = ready ? b.label : ''; }
-    if (b.slot !== undefined) { const sk = LOADOUT.skills[b.slot]; icon = [sk[0], [sk[1]]]; left = S.skillCd[b.slot]; ready = left <= 0; frac = Math.max(0, left) / (SHAPES[sk[0]].cd * cdMul()); txt = ''; }
+    if (b.slot !== undefined) { const sk = LOADOUT.skills[b.slot]; icon = [sk[0], [sk[1]]]; left = S.skillCd[b.slot]; ready = left <= 0; frac = Math.max(0, left) / (SHAPES[sk[0]].cd * (slotMods(sk).cd || 1) * cdMul()); txt = ''; }
     if (b.id === 'dodge') ready = p.stamina >= 1 && p.dodgeCd <= 0;
     if (b.locked) ready = false;
     g.fillStyle = ready ? (b.id === 'ult' ? 'rgba(120,170,255,0.45)' : 'rgba(255,255,255,0.16)') : 'rgba(255,255,255,0.06)';

@@ -11,12 +11,28 @@ function partSource(kind, key) {   // 이 부품을 여는 직업·레벨 (처�
 }
 function partOpen(kind, key) { const s = partSource(kind, key); return !s || (s.id && PROG.xp[s.id] !== undefined && jobLv(s.id) >= s.lv); }   // Lv1 부품은 그 직업을 골라 보면 열림
 function sanitizeLoadout() {   // 잠긴 부품은 기본 부품으로
-  for (const list of [LOADOUT.skills, LOADOUT.ult]) for (const s of list) { if (!partOpen('shape', s[0])) s[0] = 'bolt'; if (!partOpen('el', s[1])) s[1] = 'fire'; }
+  for (const list of [LOADOUT.skills, LOADOUT.ult]) for (const s of list) {
+    if (s[2]) { if (!uniqueOpen(s[2])) s.splice(0, 3, 'bolt', 'fire'); continue; }
+    if (!partOpen('shape', s[0])) s[0] = 'bolt'; if (!partOpen('el', s[1])) s[1] = 'fire';
+  }
 }
-const curJob = () => JOBS[PROG.job], curLv = () => jobLv(PROG.job);
-const justWin = () => CFG.just.window + (PROG.job === 'knight' ? (curLv() >= 10 ? 0.1 : 0.05) : 0);
-const stamMax = () => CFG.dodge.staminaMax + (PROG.job === 'rogue' ? (curLv() >= 10 ? 2 : 1) : 0);
-const cdMul = () => PROG.job === 'mage' ? (curLv() >= 10 ? 0.65 : 0.8) : 1;
+const curJob = () => JOBS[PROG.job || 'knight'], curLv = () => PROG.job ? jobLv(PROG.job) : 1;
+// 단련: 지금 직업이 lv 갈림길에서 opt를 골랐고 그 레벨에 닿았는가
+const T = (job, lv, opt) => PROG.job === job && (PROG.train[job] || {})[lv] === opt && jobLv(job) >= lv;
+const nextHitMul = () => T('knight', 5, 'a') ? 2 : CFG.just.nextHit, atkDmgMul = () => T('knight', 5, 'b') ? 1.3 : 1;
+const maxHp = () => CFG.player.hp + (T('knight', 10, 'a') ? 30 : 0), ultCut = () => T('knight', 10, 'b') ? 30 : CFG.just.ultCut;
+const rangedMul = () => T('mage', 5, 'a') ? 1.4 : 1, skillDmgMul = () => T('mage', 5, 'b') ? 1.25 : 1;
+const ultCast = () => T('mage', 10, 'a') ? 0.4 : CFG.ult.cast, rangedCount = () => T('mage', 10, 'b') ? 2 : 1;
+const critChance = A => T('rogue', 5, 'a') ? 0.4 : (A.crit || 0), moveMul = () => T('rogue', 5, 'b') ? 1.2 : 1;
+const iframeMul = () => T('rogue', 10, 'a') ? 1.5 : 1, atkCdMul = () => T('rogue', 10, 'b') ? 0.7 : 1;
+// 직업 고유 스킬: 칸에는 [모양, 성질, 'job:lv'] 로 들어간다
+const uniqueDef = uid => { const [j, l] = uid.split(':'); return JOBS[j].skills[l]; };
+const uniqueOpen = uid => { const [j, l] = uid.split(':'); return PROG.xp[j] !== undefined && jobLv(j) >= +l; };
+const slotName = s => s[2] ? uniqueDef(s[2]).name : skillName(s[0], s[1]);
+const slotMods = s => s[2] ? uniqueDef(s[2]).mods : {};
+const justWin = () => CFG.just.window + (PROG.job === 'knight' ? 0.05 : 0);
+const stamMax = () => CFG.dodge.staminaMax + (PROG.job === 'rogue' ? 1 : 0);
+const cdMul = () => PROG.job === 'mage' ? 0.8 : 1;
 function gainXp(kind) {
   const before = jobLv(PROG.job);
   PROG.xp[PROG.job] = (PROG.xp[PROG.job] || 0) + (JOB_CFG.killXp[kind] || 0); S.runXp += JOB_CFG.killXp[kind] || 0;
@@ -40,7 +56,8 @@ function updateSpirits(dt) {
 function nearestFrom(x, y, maxD) { let best = null, bd = maxD; for (const e of S.enemies) { const d = Math.hypot(e.x - x, e.y - y); if (d < bd && e.state !== 'spawn') { bd = d; best = e; } } return best; }
 function startRunJob() {   // 던전 시작 때 직업 패시브 적용
   S.p.stamina = stamMax();
-  if (PROG.job === 'summoner') for (let i = 0; i < (curLv() >= 10 ? 2 : 1); i++) addSpirit([], curLv() >= 5 ? 1.5 : 1, Infinity);
+  if (PROG.job === 'summoner') for (let i = 0; i < (T('summoner', 5, 'a') ? 2 : 1); i++)
+    addSpirit(T('summoner', 10, 'b') ? [LOADOUT.skills[0][1]] : [], T('summoner', 5, 'b') ? 1.5 : 1, Infinity);
 }
 
 const skillName = (shape, el) => ELEMENTS[el].name + ' ' + SHAPES[shape].name;
@@ -56,9 +73,9 @@ function ultSuggest() {   // 추천 이름 (유저가 바꿀 수 있음)
 function castSkill(i) {
   const p = S.p;
   if (S.skillCd[i] > 0 || p.casting > 0 || p.lunge) return;
-  const [shape, el] = LOADOUT.skills[i];
-  S.skillCd[i] = SHAPES[shape].cd * cdMul();
-  fireShape(shape, [el], 1, false);
+  const s = LOADOUT.skills[i], [shape, el] = s, mods = slotMods(s);
+  S.skillCd[i] = SHAPES[shape].cd * (mods.cd || 1) * cdMul();
+  fireShape(shape, [el], (mods.dmg || 1) * skillDmgMul(), false, mods);
 }
 function releaseUlt() {
   const u = ultParts();
@@ -67,22 +84,23 @@ function releaseUlt() {
 }
 function aimDir() { const p = S.p, t = nearest(600); return t ? Math.atan2(t.y - p.y, t.x - p.x) : p.face; }
 
-function fireShape(shape, els, mul, big) {
+function fireShape(shape, els, mul, big, mods = {}) {
   const p = S.p, sh = SHAPES[shape], dmg = sh.dmg * mul, dir = aimDir();
   p.face = dir;
   const shot = (a, r, speed, life, pierce) => S.pshots.push({ x: p.x, y: p.y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, r, dmg, els, life, pierce, hit: new Set(), dir: a });
-  if (shape === 'bolt') { if (big) for (let i = 0; i < 8; i++) shot(dir + i * Math.PI / 4, 16, 600, 1.2, true); else shot(dir, 9, 560, 0.9, false); }
-  if (shape === 'fan') { if (big) for (let i = 0; i < 16; i++) shot(dir + i * Math.PI / 8, 12, 520, 1.2, true); else for (let i = -1; i <= 1; i++) shot(dir + i * 0.3, 8, 520, 0.5, false); }
+  const n = mods.count, sz = mods.size || 1;
+  if (shape === 'bolt') { if (big) for (let i = 0; i < 8; i++) shot(dir + i * Math.PI / 4, 16, 600, 1.2, true); else { const c = n || 1; for (let i = 0; i < c; i++) shot(dir + (i - (c - 1) / 2) * 0.15, 9 * sz, 560, 0.9, !!mods.pierce); } }
+  if (shape === 'fan') { if (big) for (let i = 0; i < 16; i++) shot(dir + i * Math.PI / 8, 12, 520, 1.2, true); else { const c = n || 3, sp = c > 3 ? 0.22 : 0.3; for (let i = 0; i < c; i++) shot(dir + (i - (c - 1) / 2) * sp, 8 * sz, 520, 0.5, !!mods.pierce); } }
   if (shape === 'nova') {
-    const R = big ? 420 : sh.r;
+    const R = big ? 420 : sh.r * (mods.r || 1);
     S.fx.push({ type: 'nova', x: p.x, y: p.y, R, color: ELEMENTS[els[0]].color, t: big ? 0.5 : 0.3, max: big ? 0.5 : 0.3 });
     for (const e of S.enemies) if (e.state !== 'spawn' && Math.hypot(e.x - p.x, e.y - p.y) < R + e.r) applyHit(e, dmg, Math.atan2(e.y - p.y, e.x - p.x), els);
   }
-  if (shape === 'spirit') { const n = big ? 4 : 1; for (let i = 0; i < n; i++) addSpirit(els, (big ? SKILL_CFG.ultMul : 1) * sh.dmg / 6, big ? 8 : sh.life); }
+  if (shape === 'spirit') { const c = big ? 4 : (n || 1), life = (big ? 8 : sh.life) * (T('summoner', 10, 'a') ? 2 : 1); for (let i = 0; i < c; i++) addSpirit(els, mul * sh.dmg / 6 * (T('summoner', 5, 'b') ? 1.5 : 1), life); }
   if (shape === 'lance') {
-    const dist = big ? 320 : sh.dist;
-    p.lunge = { dir, left: dist, speed: big ? 1400 : 1000, dmg, els, hit: new Set(), width: big ? 60 : 32 };
-    if (big) p.invuln = Math.max(p.invuln, dist / 1400 + 0.1);
+    const dist = big ? 320 : sh.dist * (mods.dist || 1);
+    p.lunge = { dir, left: dist, speed: big ? 1400 : 1000, dmg, els, hit: new Set(), width: big ? 60 : 32 * (mods.width || 1) };
+    if (big || mods.invuln) p.invuln = Math.max(p.invuln, dist / 1400 + 0.1);
   }
   if (big) S.shake = Math.max(S.shake, CFG.feel.shakeUlt * 0.7);
 }
