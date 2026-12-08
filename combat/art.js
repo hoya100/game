@@ -300,5 +300,41 @@ const ART = (() => {
     g.textAlign = 'center'; g.fillText(f.text, f.x, f.y); g.globalAlpha = 1;
   }
 
-  return { room, torch, darkness, player, shatter, spotLabel, spirit, summon, mark, king, totem, clone, guard, rune, cooldown, enemy, telegraph, shot, slash, wave, skillIcon, pshot, nova, zap, charge, slam, hazRing, ringTell, bossBar, ending, ring, spark, edge, dodgeTrail, popText };
+  // 공방 미리보기: ①(가는 길)이 어디에 닿고, 그 자리에서 ②가 어떻게 터지는지 작은 그림으로 반복
+  function fusePreview(g, W, H, a, b, t, col) {
+    const T = t % 2.2, P = { x: 40, y: H / 2 }, E = [{ x: W - 70, y: H * 0.25 }, { x: W - 45, y: H / 2 }, { x: W - 70, y: H * 0.75 }];
+    if (a === 'spin' || a === 'cleave') P.x = W - 120;
+    g.clearRect(0, 0, W, H); g.fillStyle = '#0b0d14'; g.fillRect(0, 0, W, H);
+    const lerp = (p, q, k) => ({ x: p.x + (q.x - p.x) * k, y: p.y + (q.y - p.y) * k });
+    const dot = (q, r, c) => { g.fillStyle = c; g.beginPath(); g.arc(q.x, q.y, r, 0, 7); g.fill(); };
+    const ring = (q, r, c, al) => { g.globalAlpha = al; g.strokeStyle = c; g.lineWidth = 3; g.beginPath(); g.arc(q.x, q.y, r, 0, 7); g.stroke(); g.globalAlpha = 1; };
+    const k1 = Math.min(1, T / 0.6);   // ① 진행
+    let hits = [], me = P;
+    if (a === 'bolt' || a === 'dagger' || a === 'sprite') { const s = a === 'sprite' ? { x: P.x + 18, y: P.y - 22 } : P; if (a === 'sprite') dot(s, 6, '#9cf0d8');
+      if (k1 < 1) dot(lerp(s, E[0], k1), a === 'dagger' ? 3 : 5, col); hits = [E[0]]; }
+    if (a === 'fan') { E.forEach(e => k1 < 1 && dot(lerp(P, e, k1), 4, col)); hits = E; }
+    if (a === 'lance') { me = lerp(P, { x: W - 110, y: P.y }, k1); g.globalAlpha = 0.3; g.fillStyle = col; g.fillRect(P.x, P.y - 3, me.x - P.x, 6); g.globalAlpha = 1;
+      hits = [0.35, 0.65, 1].map(k => lerp(P, { x: W - 110, y: P.y }, k)); }
+    if (a === 'charge') { if (k1 < 1) { const q = lerp(P, { x: W + 10, y: P.y }, k1); g.fillStyle = col; g.beginPath(); g.moveTo(q.x + 9, q.y); g.lineTo(q.x - 7, q.y - 7); g.lineTo(q.x - 7, q.y + 7); g.fill(); } hits = [E[1]]; }
+    if (a === 'nova') { if (k1 < 1) ring(P, k1 * (W - 60), col, 1 - k1); hits = E; }
+    if (a === 'spin') { if (k1 < 1) ring(P, 20 + k1 * 70, col, 1 - k1); hits = E; }
+    if (a === 'cleave') { if (k1 < 1) { g.globalAlpha = 1 - k1; g.strokeStyle = col; g.lineWidth = 4; g.beginPath(); g.arc(P.x, P.y, 85, -1.1, 1.1); g.stroke(); g.globalAlpha = 1; } hits = E; }
+    if (a === 'fist') { if (k1 > 0.4 && k1 < 1) { g.fillStyle = col; g.fillRect(E[0].x - 7, E[0].y - 18 * (k1 - 0.4) / 0.6, 14, 18 * (k1 - 0.4) / 0.6); } hits = [E[0]]; }
+    E.forEach(e => dot(e, 9, '#8a3a3a'));
+    g.fillStyle = '#e8e2d4'; g.fillRect(me.x - 7, me.y - 7, 14, 14);
+    if (!b || T < 0.6) return;
+    const k2 = Math.min(1, (T - 0.6) / 0.6), next = q => E.find(e => e !== q && Math.hypot(e.x - q.x, e.y - q.y) > 5) || E[1];
+    for (const h of hits) {   // ② 터짐
+      dot(h, 3, '#fff');
+      if (b === 'nova' || b === 'spin') ring(h, 8 + k2 * 30, '#ffd88a', 1 - k2);
+      if (b === 'cleave') { g.globalAlpha = 1 - k2; g.strokeStyle = '#ffd88a'; g.lineWidth = 3; g.beginPath(); g.arc(h.x, h.y, 26, -1, 1); g.stroke(); g.globalAlpha = 1; }
+      if (b === 'bolt' || b === 'dagger' || b === 'charge' || b === 'lance') { const n = next(h); if (k2 < 1) dot(lerp(h, n, k2), b === 'charge' ? 6 : 4, '#ffd88a');
+        if (b === 'lance') { g.globalAlpha = 1 - k2; g.strokeStyle = '#ffd88a'; g.lineWidth = 3; g.beginPath(); g.moveTo(h.x, h.y); g.lineTo(n.x, n.y); g.stroke(); g.globalAlpha = 1; } }
+      if (b === 'fan') [-0.5, 0, 0.5].forEach(o => k2 < 1 && dot({ x: h.x + Math.cos(o + Math.PI) * 30 * k2, y: h.y + Math.sin(o + Math.PI) * 30 * k2 }, 3, '#ffd88a'));
+      if (b === 'fist') { const q = next(h); g.fillStyle = '#ffd88a'; g.fillRect(q.x - 6, q.y - 16 * k2, 12, 16 * k2); }
+      if (b === 'sprite') dot({ x: h.x, y: h.y - 14 * k2 }, 5, '#9cf0d8');
+    }
+  }
+
+  return { fusePreview, room, torch, darkness, player, shatter, spotLabel, spirit, summon, mark, king, totem, clone, guard, rune, cooldown, enemy, telegraph, shot, slash, wave, skillIcon, pshot, nova, zap, charge, slam, hazRing, ringTell, bossBar, ending, ring, spark, edge, dodgeTrail, popText };
 })();

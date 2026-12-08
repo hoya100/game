@@ -49,12 +49,19 @@ function renderLoadout() {
     <button class="lo-card lo-ultc" data-ultopen style="--c:${ELEMENTS[u.els[0]].color}"><span data-ult></span>
       <span class="lo-ct"><b>${LOADOUT.ultName || '이름 없는 궁극기'}</b><small>재료: ${ul.map(slotName).join(' + ')}</small></span></button>
     <button class="lo-go">저장하고 나가기</button>`;
-  else if (loMode[0] === 'skills') h = `
-    <div class="lo-head"><button class="lo-back">← 뒤로</button><b class="lo-title">스킬 ${loMode[1] + 1} 만들기</b><span class="lo-cap">① 가는 길 + ② 닿은 곳에서 터지는 것</span></div>
-    <div class="lo-row">${(sk[loMode[1]][2] ? [0] : [0, 1]).map(i => { const s = sk[loMode[1]], m = i ? linkMove(s) : s;
-      return `<button class="lo-slot${i === loPart ? ' on' : ''}" data-part="${i}" style="--c:${ELEMENTS[s[1]].color}"><span class="lo-num">${i ? '② 터짐' : '① 길'}</span>${m ? `<span data-ic="${slotIcon(m)},${s[1]},22"></span><b>${moveName(m)}</b>` : '<b class="lo-none">없음</b>'}</button>`; }).join('')}</div>
-    ${picker(sk[loMode[1]], loPart === 1)}
-    <button class="lo-go">완료</button>`;
+  else if (loMode[0] === 'skills') { const s = sk[loMode[1]], L = linkMove(s), job = !!s[2], c = ELEMENTS[s[1]].color;
+    const slotB = (i, m, lab) => `<button class="fz-slot${i === loPart && !job ? ' on' : ''}" data-part="${i}" style="--c:${c}"${i && job ? ' disabled' : ''}>
+      <small>${lab}</small>${m ? `<span data-ic="${slotIcon(m)},${s[1]},40"></span><b>${moveName(m)}</b>` : `<span class="fz-empty">?</span><b class="lo-none">${i && job ? '직업 스킬은 혼자' : '비어 있음'}</b>`}</button>`;
+    const tile = (k, ic, name, on) => `<button class="fz-tile${on ? ' on' : ''}" data-pick="${k}" style="--c:${c}"><span data-ic="${ic},${s[1]},30"></span>${name}</button>`;
+    const shapes = skillChoices().filter(x => x.k[0] === 's'), jobs = skillChoices().filter(x => x.k[0] === 'u');
+    h = `
+    <div class="lo-head"><button class="lo-back">← 뒤로</button><b class="lo-title">스킬 ${loMode[1] + 1} 만들기</b></div>
+    <div class="fz-eq">${slotB(0, s, '① 어디로')}<span class="fz-op">+</span>${slotB(1, job ? null : L, '② 닿으면 터짐')}<span class="fz-op">=</span>
+      <div class="fz-res"><canvas class="fz-cv" width="220" height="90"></canvas><b>${slotName(s)}</b><small>${slotDesc(s)} · 쿨 ${slotCd(s).toFixed(1)}초</small></div></div>
+    <div class="lo-cap">기본 스킬 · 눌러서 <b style="color:#fff">${loPart ? '②' : '①'}</b>에 넣기</div>
+    <div class="fz-tiles">${shapes.map(x => tile(x.k, x.s[0], SHAPES[x.s[0]].name, loPart ? s[3] === x.k : !job && choiceKey(s) === x.k)).join('')}${loPart ? `<button class="fz-tile" data-pick="">② 비우기</button>` : ''}</div>
+    ${jobs.length ? `<div class="lo-cap">직업 스킬 · 합체 없이 혼자 써요</div><div class="fz-tiles">${jobs.map(x => tile(x.k, slotIcon(x.s), uniqueDef(x.s[2]).name, choiceKey(s) === x.k)).join('')}</div>` : ''}
+    <button class="lo-go">완료</button>`; }
   else h = `
     <div class="lo-head"><button class="lo-back">← 뒤로</button><b class="lo-title">궁극기 만들기</b></div>
     <div class="lo-rule">${u.names.map((n, i) => '①②③'[i] + ' ' + n).join(' → ')} 순서로 크게 터져요${u.els.some(k => k !== 'none') ? ', ' + u.els.filter(k => k !== 'none').map(k => `<em style="color:${ELEMENTS[k].color}">${ELEMENTS[k].name}</em>`).join(' + ') + ' 효과가 모두 붙어요' : ''} (위력 ×${SKILL_CFG.ultMul})</div>
@@ -76,10 +83,17 @@ function renderLoadout() {
   const uo = LO.querySelector('[data-ultopen]'); if (uo) uo.onclick = () => { loUlt = 0; go(['ult']); };
   LO.querySelectorAll('[data-ui]').forEach(b => b.onclick = () => { loUlt = +b.dataset.ui; go(['ult']); });
   LO.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => { const k = b.dataset.pick;
-    if (loMode[0] === 'skills' && loPart === 1) { if (k) cur[3] = k; else cur.length = Math.min(cur.length, 3); return renderLoadout(); }
-    const [t, v] = k.split(/:(.*)/); if (t === 's') { cur[0] = v; cur[2] = null; } else { cur[0] = 'bolt'; cur[2] = v; }
+    if (loMode[0] === 'skills' && loPart === 1 && (!k || k[0] === 's')) { if (k) cur[3] = k; else cur.length = Math.min(cur.length, 3); return renderLoadout(); }
+    const [t, v] = k.split(/:(.*)/); if (t === 's') { cur[0] = v; cur[2] = null; } else { cur[0] = 'bolt'; cur[2] = v; cur.length = 3; }
     if (loMode[0] === 'skills') loPart = t === 's' && !cur[3] ? 1 : 0; renderLoadout(); });   // 첫 스킬을 고르면 바로 ② 고르기로
   LO.querySelectorAll('[data-el]').forEach(b => b.onclick = () => { cur[1] = b.dataset.el; renderLoadout(); });
+  const cv = LO.querySelector('.fz-cv');
+  if (cv) { cv.width = cv.clientWidth || 220; cv.height = cv.clientHeight || 64; const g = cv.getContext('2d'), L = linkMove(cur), a = cur[2] ? null : cur[0], t0 = performance.now();
+    const loop = () => { if (!cv.isConnected || LO.style.display === 'none') return;
+      if (a) ART.fusePreview(g, cv.width, cv.height, a, L && !L[2] ? L[0] : null, (performance.now() - t0) / 1000, ELEMENTS[cur[1]].color === '#c9cfdc' ? '#9cc4ff' : ELEMENTS[cur[1]].color);
+      else { g.fillStyle = '#0b0d14'; g.fillRect(0, 0, cv.width, cv.height); }
+      requestAnimationFrame(loop); };
+    loop(); }
   const back = LO.querySelector('.lo-back'); if (back) back.onclick = () => go(null);
   LO.querySelector('.lo-go').onclick = () => { if (loMode) return go(null);
     saveLoadout(); LO.style.display = 'none'; S.paused = false; };
