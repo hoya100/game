@@ -23,7 +23,8 @@ function useJobLoadout() {   // 직업마다 따로 저장한 구성으로 바�
 function sanitizeLoadout() {   // 잠겼거나 다른 직업 것은 그 직업 첫 모양으로
   const s1 = curJob().shapes[1];
   for (const list of [LOADOUT.skills, LOADOUT.ult]) for (const s of list) {
-    if (s[2] && !uniqueOpen(s[2])) s.length = 2;
+    if (s[2] && !uniqueOpen(s[2])) s[2] = null;
+    if (s[3] && (list === LOADOUT.ult || (s[3][0] === 'u' ? !uniqueOpen(s[3].slice(2)) : !partOpen('shape', s[3].slice(2))))) s.length = 3;
     if (!partOpen('el', s[1])) s[1] = defEl();
     if (!s[2] && !partOpen('shape', s[0])) s[0] = s1;
   }
@@ -40,9 +41,12 @@ const iframeMul = () => T('rogue', 10, 'a') ? 1.5 : 1, atkCdMul = () => T('rogue
 // 직업 고유 스킬: 칸에는 [모양, 성질, 'job:lv'] 로 들어간다
 const uniqueDef = uid => { const [j, l] = uid.split(':'); return JOBS[j].skills[l]; };
 const slotIcon = s => s[2] ? 'J:' + uniqueDef(s[2]).name[0] : s[0];   // 직업 스킬 아이콘은 이름 첫 글자
-const slotCd = s => (s[2] ? uniqueDef(s[2]).cd : SHAPES[s[0]].cd * (slotMods(s).cd || 1)) * cdMul();
+const moveCd = s => (s[2] ? uniqueDef(s[2]).cd : SHAPES[s[0]].cd * (slotMods(s).cd || 1)) * cdMul();
+// 장착 칸 s[3] = 이어서 나가는 두 번째 스킬 ('s:모양' 또는 'u:직업:레벨')
+const linkMove = s => !s[3] ? null : s[3][0] === 's' ? [s[3].slice(2), s[1]] : ['bolt', s[1], s[3].slice(2)];
+const slotCd = s => moveCd(s) + (s[3] ? moveCd(linkMove(s)) * SKILL_CFG.linkCd : 0);
 const uniqueOpen = uid => { const [j, l] = uid.split(':'); return j === PROG.job && jobLv(j) >= +l; };   // 그 직업일 때만
-const slotName = s => s[2] ? uniqueDef(s[2]).name : skillName(s[0], s[1]);
+const slotName = s => (s[2] ? uniqueDef(s[2]).name : skillName(s[0], s[1])) + (s[3] ? ' → ' + moveName(linkMove(s)) : '');
 const slotMods = s => s[2] ? {} : {};
 const justWin = () => CFG.just.window + (PROG.job === 'knight' ? 0.05 : 0);
 const stamMax = () => CFG.dodge.staminaMax + (PROG.job === 'rogue' ? 1 : 0);
@@ -95,17 +99,17 @@ function castSkill(i) {
   const p = S.p;
   if (S.skillCd[i] > 0 || p.casting > 0 || p.lunge || p.leap) return;
   const s = LOADOUT.skills[i], [shape, el] = s, mods = slotMods(s);
-  if (s[2]) { S.skillCd[i] = slotCd(s); doAction(uniqueDef(s[2]).act, [el], skillDmgMul()); return; }
-  S.skillCd[i] = SHAPES[shape].cd * (mods.cd || 1) * cdMul();
-  fireShape(shape, [el], (mods.dmg || 1) * skillDmgMul(), false, mods);
+  S.skillCd[i] = slotCd(s);
+  if (s[2]) doAction(uniqueDef(s[2]).act, [el], skillDmgMul()); else fireShape(shape, [el], (mods.dmg || 1) * skillDmgMul(), false, mods);
+  if (s[3]) S.ultQueue.push({ t: SKILL_CFG.linkGap, move: linkMove(s), els: [el], mul: skillDmgMul(), big: false });
 }
 function releaseUlt() {
   const u = ultParts();
   fireMove(u.moves[0], u.els);
   u.moves.slice(1).forEach((m, i) => S.ultQueue.push({ t: SKILL_CFG.ultGap * (i + 1), move: m, els: u.els }));
 }
-function fireMove(s, els) {   // 궁극기 한 동작: 직업 스킬이면 큰 버전, 아니면 큰 모양
-  if (s[2]) doAction(uniqueDef(s[2]).act, els, SKILL_CFG.ultMul, true); else fireShape(s[0], els, SKILL_CFG.ultMul, true);
+function fireMove(s, els, mul = SKILL_CFG.ultMul, big = true) {   // 궁극기 한 동작: 직업 스킬이면 큰 버전, 아니면 큰 모양
+  if (s[2]) doAction(uniqueDef(s[2]).act, els, mul, big); else fireShape(s[0], els, mul, big);
   S.shake = Math.max(S.shake, CFG.feel.shakeUlt * 0.7);
 }
 function aimDir() { const p = S.p, t = nearest(600); return t ? Math.atan2(t.y - p.y, t.x - p.x) : p.face; }
@@ -185,7 +189,7 @@ function updateSkills(dt) {
   updateSpirits(dt); updateJobSkills(dt);
   for (const t of S.totems) { t.t -= dt; t.cd -= dt; if (t.cd <= 0) { t.cd = 0.5; burst(t.x, t.y, t.r, t.dmg, t.els); } }
   S.totems = S.totems.filter(t => t.t > 0);
-  for (const q of S.ultQueue) { q.t -= dt; if (q.t <= 0) { fireMove(q.move, q.els); q.done = true; } }
+  for (const q of S.ultQueue) { q.t -= dt; if (q.t <= 0) { fireMove(q.move, q.els, q.mul, q.big); q.done = true; } }
   S.ultQueue = S.ultQueue.filter(q => !q.done);
   if (p.lunge) {
     const L = p.lunge, step = Math.min(L.left, L.speed * dt);

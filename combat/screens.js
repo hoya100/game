@@ -2,7 +2,7 @@
 // 칸을 누르면 고르기 화면: 쓸 수 있는 스킬만 카드로 보여 주고, 성질은 두 개 이상 열렸을 때만 나옴.
 'use strict';
 const LO = document.getElementById('loadout');
-let loMode = null, loUlt = 0, loSug = 0;   // loMode: null(첫 화면) | ['skills', i] | ['ult']
+let loMode = null, loUlt = 0, loPart = 0, loSug = 0;   // loPart: 장착 칸의 첫 스킬(0) / 이어지는 스킬(1)   // loMode: null(첫 화면) | ['skills', i] | ['ult']
 function iconCanvas(shape, els, size = 34) {
   const c = document.createElement('canvas'), d = Math.min(2, devicePixelRatio || 1);
   c.width = c.height = size * d; c.style.width = c.style.height = size + 'px';
@@ -26,10 +26,10 @@ function card(s, attrs, on, extra = '') {
   return `<button class="lo-card${on ? ' on' : ''}" ${attrs} style="--c:${ELEMENTS[s[1]].color}">
     <span data-ic="${slotIcon(s)},${s[1]},30"></span><span class="lo-ct"><b>${slotName(s)}</b><small>${slotDesc(s)}</small><small>쿨 ${slotCd(s).toFixed(1)}초${extra}</small></span></button>`;
 }
-function picker(cur) {   // 스킬 카드 + (열렸으면) 성질
-  const els = Object.keys(ELEMENTS).filter(k => partOpen('el', k));
-  return `<div class="lo-grid">${skillChoices().map(c => { const s = [c.s[0], cur[1], c.s[2]].filter(x => x != null);
-      return card(s, `data-pick="${c.k}"`, choiceKey(cur) === c.k); }).join('')}</div>
+function picker(cur, link) {   // 스킬 카드 + (열렸으면) 성질. link: 이어지는 스킬 고르기(없음 포함)
+  const els = Object.keys(ELEMENTS).filter(k => partOpen('el', k)), now = link ? cur[3] || '' : choiceKey(cur);
+  return `<div class="lo-grid">${link ? `<button class="lo-card${!now ? ' on' : ''}" data-pick="" style="--c:#666"><span class="lo-ct"><b>없음</b><small>첫 스킬만 써요</small></span></button>` : ''}${skillChoices().map(c => { const s = [c.s[0], cur[1], c.s[2]].filter(x => x != null);
+      return card(s, `data-pick="${c.k}"`, now === c.k); }).join('')}</div>
     ${els.length > 1 ? `<div class="lo-cap">성질 (색과 추가 효과)</div><div class="lo-line">${els.map(k =>
       `<button class="lo-opt${cur[1] === k ? ' on' : ''}" data-el="${k}" style="--c:${ELEMENTS[k].color}"><i></i>${ELEMENTS[k].name}<small>${ELEMENTS[k].desc}</small></button>`).join('')}</div>` : ''}
     ${lockedHint()}`;
@@ -46,8 +46,10 @@ function renderLoadout() {
       <span class="lo-ct"><b>${LOADOUT.ultName || '이름 없는 궁극기'}</b><small>재료: ${ul.map(slotName).join(' + ')}</small></span></button>
     <button class="lo-go">저장하고 나가기</button>`;
   else if (loMode[0] === 'skills') h = `
-    <div class="lo-head"><button class="lo-back">← 뒤로</button><b class="lo-title">스킬 ${loMode[1] + 1} 고르기</b></div>
-    ${picker(sk[loMode[1]])}
+    <div class="lo-head"><button class="lo-back">← 뒤로</button><b class="lo-title">스킬 ${loMode[1] + 1} 만들기</b><span class="lo-cap">두 개를 넣으면 버튼 한 번에 차례로 나가요</span></div>
+    <div class="lo-row">${[0, 1].map(i => { const s = sk[loMode[1]], m = i ? linkMove(s) : s;
+      return `<button class="lo-slot${i === loPart ? ' on' : ''}" data-part="${i}" style="--c:${ELEMENTS[s[1]].color}"><span class="lo-num">${i ? '② 이어서' : '① 먼저'}</span>${m ? `<span data-ic="${slotIcon(m)},${s[1]},22"></span><b>${moveName(m)}</b>` : '<b class="lo-none">없음</b>'}</button>`; }).join('')}</div>
+    ${picker(sk[loMode[1]], loPart === 1)}
     <button class="lo-go">완료</button>`;
   else h = `
     <div class="lo-head"><button class="lo-back">← 뒤로</button><b class="lo-title">궁극기 만들기</b></div>
@@ -65,11 +67,14 @@ function renderLoadout() {
   if (inp) { inp.value = LOADOUT.ultName || ''; inp.oninput = () => { LOADOUT.ultName = inp.value; };
     LO.querySelector('.lo-rec').onclick = () => { const s = ultSuggest(); inp.value = LOADOUT.ultName = s[loSug++ % s.length]; }; }
   const go = m => { if (inp) LOADOUT.ultName = inp.value.trim(); loMode = m; renderLoadout(); };
-  LO.querySelectorAll('[data-slot]').forEach(b => b.onclick = () => go(['skills', +b.dataset.slot]));
+  LO.querySelectorAll('[data-slot]').forEach(b => b.onclick = () => { loPart = 0; go(['skills', +b.dataset.slot]); });
+  LO.querySelectorAll('[data-part]').forEach(b => b.onclick = () => { loPart = +b.dataset.part; renderLoadout(); });
   const uo = LO.querySelector('[data-ultopen]'); if (uo) uo.onclick = () => { loUlt = 0; go(['ult']); };
   LO.querySelectorAll('[data-ui]').forEach(b => b.onclick = () => { loUlt = +b.dataset.ui; go(['ult']); });
-  LO.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => { const [t, v] = b.dataset.pick.split(/:(.*)/);
-    if (t === 's') { cur[0] = v; cur.length = 2; } else cur.splice(0, 3, 'bolt', cur[1], v); renderLoadout(); });
+  LO.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => { const k = b.dataset.pick;
+    if (loMode[0] === 'skills' && loPart === 1) { if (k) cur[3] = k; else cur.length = Math.min(cur.length, 3); return renderLoadout(); }
+    const [t, v] = k.split(/:(.*)/); if (t === 's') { cur[0] = v; cur[2] = null; } else { cur[0] = 'bolt'; cur[2] = v; }
+    if (loMode[0] === 'skills' && !cur[3]) loPart = 1; renderLoadout(); });   // 첫 스킬을 고르면 바로 ② 고르기로
   LO.querySelectorAll('[data-el]').forEach(b => b.onclick = () => { cur[1] = b.dataset.el; renderLoadout(); });
   const back = LO.querySelector('.lo-back'); if (back) back.onclick = () => go(null);
   LO.querySelector('.lo-go').onclick = () => { if (loMode) return go(null);
