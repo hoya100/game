@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>전투 시제품 1단계</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #07080c; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+  #rotate { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: #07080c;
+            color: #ddd; font: 18px sans-serif; text-align: center; z-index: 9; }
+  @media (orientation: portrait) and (max-width: 700px) { #rotate { display: flex; } }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="rotate">폰을 가로로 돌려 주세요</div>
+<script src="data.js?v=0.1"></script>
+<script src="art.js?v=0.1"></script>
+<script src="game.js?v=0.1"></script>
+</body>
+</html>
