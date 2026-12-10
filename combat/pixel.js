@@ -9,20 +9,45 @@ const PIX = (() => {
   const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const d = c.getContext('2d'); return [c, d]; };
   const pick = (r, a) => a[Math.floor(r() * a.length)];
   const isWall = c => c === '#' || c === 'T' || c === 'G';
+  // 색 보정: 채도를 죽이고 어둡게, 그늘은 살짝 차갑게(유치한 원색 느낌을 없앤다)
+  function grade(cv, sat = 0.42, dark = 0.84) {
+    const d = cv.getContext('2d'), im = d.getImageData(0, 0, cv.width, cv.height), a = im.data;
+    for (let i = 0; i < a.length; i += 4) { if (!a[i + 3]) continue; const L = 0.3 * a[i] + 0.59 * a[i + 1] + 0.11 * a[i + 2], k = L < 60 ? 1.06 : 1;
+      a[i] = (a[i] + (L - a[i]) * sat) * dark; a[i + 1] = (a[i + 1] + (L - a[i + 1]) * sat) * dark; a[i + 2] = Math.min(255, (a[i + 2] + (L - a[i + 2]) * sat) * dark * k); }
+    d.putImageData(im, 0, 0); return cv;
+  }
+  const BAY = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];   // 4×4 디더 순서(도트다운 명암 단계)
+  function vnoise(seed, sc) {   // 부드러운 값 잡음(얼룩·습기·때의 큰 덩어리)
+    const r = rng(seed), G = new Float32Array(64 * 64).map(() => r()), at = (x, y) => G[((y & 63) << 6) | (x & 63)];
+    return (x, y) => { const fx = x / sc, fy = y / sc, ix = Math.floor(fx), iy = Math.floor(fy), u = fx - ix, v = fy - iy, su = u * u * (3 - 2 * u), sv = v * v * (3 - 2 * v);
+      return (at(ix, iy) * (1 - su) + at(ix + 1, iy) * su) * (1 - sv) + (at(ix, iy + 1) * (1 - su) + at(ix + 1, iy + 1) * su) * sv; };
+  }
+  function grime(d, w, h, seed, amt, tint) {   // 큰 얼룩 + 작은 때를 디더로 덧칠
+    const n1 = vnoise(seed, 22), n2 = vnoise(seed + 9, 7);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const n = n1(x, y) * 0.7 + n2(x, y) * 0.3, lv = Math.max(0, (n - 0.38) * 2.2) * amt, th = (BAY[(y & 3) * 4 + (x & 3)] + 0.5) / 16;
+      const q = Math.min(3, Math.floor(lv * 3.2 + ((x * 7 + y * 13) % 5) * 0.06));   // 4단계로 끊은 명암(도트식 띠)
+      if (q > 0) { d.fillStyle = `rgba(0,0,0,${q * 0.11})`; d.fillRect(x, y, 1, 1); }
+      else if (tint && n < 0.3) { d.fillStyle = tint; d.fillRect(x, y, 1, 1); } }
+  }
+  function castShadow(d, x0, y0, w, h, len, a = 0.5) {   // 물체 그림자: 오른쪽 아래로 길게, 끝으로 갈수록 디더로 흐려짐
+    const done = new Set();
+    for (let k = 0; k < len; k++) { const f = 1 - k / len; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const px = x0 + x + k, py = y0 + y + Math.floor(k * 0.6), id = px * 4096 + py;
+      if (!done.has(id)) { done.add(id); d.fillStyle = `rgba(0,0,0,${a * (f > 0.66 ? 1 : f > 0.33 ? 0.62 : 0.3)})`; d.fillRect(px, py, 1, 1); } } }
+  }
 
   // ---------------- 단계별 색 ----------------
   // fl 판석 색, hi 밝은 모서리, lo 줄눈, mode 바닥 짜임, dec 바닥 장식, wb 벽돌 색, wd 벽 장식
   const TH = {
     town: { fl: ['#3a3532', '#37322f', '#3e3935'], hi: '#4c4540', lo: '#1e1b1a', mode: 'slab', dec: ['peb', 'ash', 'ash', 'bone', 'peb'], wb: ['#4a4440', '#453f3b', '#504945'], mo: '#221f1d', cap: '#1d1b1a', wd: 'chain' },
     1: { fl: ['#2e3038', '#2b2d35', '#32343c'], hi: '#3e414a', lo: '#16171c', mode: 'slab', dec: ['peb', 'peb', 'bone', 'ash', 'blood', 'peb', 'ash'], wb: ['#41424d', '#3c3d47', '#474854'], mo: '#1a1a20', cap: '#18181e', wd: 'chain' },
-    2: { fl: ['#2b2f2c', '#282c29', '#2f3330'], hi: '#3a403b', lo: '#151916', mode: 'slab', dec: ['bone', 'skull', 'moss', 'moss', 'peb', 'bone'], wb: ['#3a3f3b', '#363b37', '#40453f'], mo: '#181c19', cap: '#161a17', wd: 'niche' },
-    3: { fl: ['#2a3238', '#283036', '#2e363d'], hi: '#3b4752', lo: '#13191e', mode: 'slab', dec: ['puddle', 'puddle', 'moss', 'peb'], wb: ['#36424a', '#323d45', '#3c4952'], mo: '#151b20', cap: '#141a1e', wd: 'moss' },
+    2: { damp: 'rgba(40,60,35,0.25)', fl: ['#2b2f2c', '#282c29', '#2f3330'], hi: '#3a403b', lo: '#151916', mode: 'slab', dec: ['bone', 'moss', 'moss', 'peb', 'bone', 'skull', 'moss'], wb: ['#3a3f3b', '#363b37', '#40453f'], mo: '#181c19', cap: '#161a17', wd: 'niche' },
+    3: { damp: 'rgba(30,50,70,0.3)', fl: ['#2a3238', '#283036', '#2e363d'], hi: '#3b4752', lo: '#13191e', mode: 'slab', dec: ['puddle', 'puddle', 'moss', 'peb'], wb: ['#36424a', '#323d45', '#3c4952'], mo: '#151b20', cap: '#141a1e', wd: 'moss' },
     4: { fl: ['#3a3630', '#36322c', '#3f3b34'], hi: '#4d4840', lo: '#191612', mode: 'big', dec: ['peb', 'peb', 'rubble', 'blood', 'rubble'], wb: ['#4d473e', '#48423a', '#534d43'], mo: '#1d1a16', cap: '#1b1915', wd: 'crack' },
     5: { fl: ['#2f2b36', '#3a3543'], hi: '#4b4556', lo: '#16141b', mode: 'tile', dec: ['wax', 'peb', 'peb'], wb: ['#3d3946', '#393542', '#433f4d'], mo: '#18161c', cap: '#17151b', wd: 'window' },
-    6: { fl: ['#30221f', '#2c1f1c', '#36261f'], hi: '#47312a', lo: '#130b0a', mode: 'slab', dec: ['ember', 'ember', 'ash', 'peb'], wb: ['#4a2f28', '#442b25', '#51352c'], mo: '#1a0f0d', cap: '#170e0c', wd: 'ember' },
+    6: { damp: 'rgba(90,30,10,0.2)', fl: ['#30221f', '#2c1f1c', '#36261f'], hi: '#47312a', lo: '#130b0a', mode: 'slab', dec: ['ember', 'ember', 'ash', 'peb'], wb: ['#4a2f28', '#442b25', '#51352c'], mo: '#1a0f0d', cap: '#170e0c', wd: 'ember' },
     7: { fl: ['#2b2a30', '#313037'], hi: '#43424b', lo: '#141318', mode: 'tile', dec: ['peb', 'blood'], wb: ['#3a3640', '#35323b', '#3f3b46'], mo: '#17151a', cap: '#151418', wd: 'banner', carpet: true },
     8: { fl: ['#3a2a1e', '#35261b', '#3f2e21'], hi: '#443224', lo: '#18100a', mode: 'plank', dec: ['paper', 'wax', 'peb', 'peb'], wb: ['#3a2c22', '#35281f', '#3f3026'], mo: '#150e09', cap: '#160f0a', wd: 'shelf' },
-    9: { fl: ['#1e1d24', '#1c1b22', '#22202a'], hi: '#2d2b36', lo: '#0b0a0e', mode: 'slab', dec: ['vein', 'vein', 'peb'], wb: ['#2a2832', '#26242e', '#2e2c37'], mo: '#0e0d12', cap: '#0d0c10', wd: 'vein' },
+    9: { damp: 'rgba(50,30,80,0.25)', fl: ['#1e1d24', '#1c1b22', '#22202a'], hi: '#2d2b36', lo: '#0b0a0e', mode: 'slab', dec: ['vein', 'vein', 'peb'], wb: ['#2a2832', '#26242e', '#2e2c37'], mo: '#0e0d12', cap: '#0d0c10', wd: 'vein' },
     10: { fl: ['#2d2a26', '#36322d'], hi: '#4b453a', lo: '#2a2216', mode: 'tile', inlay: true, dec: ['peb', 'blood', 'peb'], wb: ['#443f37', '#3f3a33', '#4a443b'], mo: '#1a1713', cap: '#191612', wd: 'gold' },
   };
   const theme = () => (typeof S !== 'undefined' && S && S.mode === 'dungeon' && TH[S.stage]) ? TH[S.stage] : TH.town;
@@ -30,28 +55,28 @@ const PIX = (() => {
 
   // ---------------- 바닥 ----------------
   function slab(d, r, th, x, y, w, h, base) {
-    const L = sh(base, 0.06), D = sh(base, -0.1);
+    const L = sh(base, 0.035), D = sh(base, -0.07);
     d.fillStyle = base; d.fillRect(x, y, w, h);
     for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const k = r(); if (k < 0.07) { d.fillStyle = L; d.fillRect(x + i, y + j, 1, 1); } else if (k < 0.15) { d.fillStyle = D; d.fillRect(x + i, y + j, 1, 1); } }
-    if (r() < 0.25) { d.fillStyle = L; d.fillRect(x + 2 + Math.floor(r() * (w - 5)), y + 2 + Math.floor(r() * (h - 4)), 3, 2); }   // 닳은 자국
-    d.fillStyle = th.hi; d.fillRect(x, y, w - 1, 1); d.fillRect(x, y, 1, h - 1);   // 빛 받는 모서리
+    if (r() < 0.12) { d.fillStyle = L; d.fillRect(x + 2 + Math.floor(r() * (w - 5)), y + 2 + Math.floor(r() * (h - 4)), 3, 2); }   // 닳은 자국
+    d.fillStyle = sh(base, 0.07); d.fillRect(x, y, w - 1, 1); d.fillRect(x, y, 1, h - 1);   // 빛 받는 모서리
     d.fillStyle = th.lo; d.fillRect(x, y + h - 1, w, 1); d.fillRect(x + w - 1, y, 1, h);   // 줄눈
-    d.fillStyle = sh(base, -0.25); if (w > 3) d.fillRect(x + 1, y + h - 2, w - 2, 1);
+    d.fillStyle = sh(base, -0.16); if (w > 3) d.fillRect(x + 1, y + h - 2, w - 2, 1);
     for (const [cx, cy] of [[x, y], [x + w - 2, y], [x, y + h - 2], [x + w - 2, y + h - 2]]) if (r() < 0.35) { d.fillStyle = th.lo; d.fillRect(cx, cy, 1 + (r() < 0.4), 1); }   // 깨진 모서리
     if (w * h >= 96 && r() < 0.3) {   // 금
       let px = x + 2 + Math.floor(r() * (w - 4)), py = y + 2 + Math.floor(r() * (h - 4)); const dx = r() < 0.5 ? 1 : -1;
-      for (let n = 0, len = 4 + Math.floor(r() * 7); n < len; n++) { d.fillStyle = th.lo; d.fillRect(px, py, 1, 1); d.fillStyle = th.hi; if (r() < 0.5) d.fillRect(px + 1, py, 1, 1);
+      for (let n = 0, len = 4 + Math.floor(r() * 7); n < len; n++) { d.fillStyle = th.lo; d.fillRect(px, py, 1, 1); d.fillStyle = sh(base, 0.05); if (r() < 0.35) d.fillRect(px + 1, py, 1, 1);
         if (r() < 0.6) px += dx; else py += 1; if (px <= x || px >= x + w - 1 || py >= y + h - 1) break; }
     }
   }
   function decal(d, r, th, kind, x, y) {
     const P = (c, a, b, w = 1, h = 1) => { d.fillStyle = c; d.fillRect(x + a, y + b, w, h); };
-    if (kind === 'peb') for (let i = 0, n = 2 + Math.floor(r() * 3); i < n; i++) { const a = Math.floor(r() * 7), b = Math.floor(r() * 5); P(sh(th.fl[0], 0.22), a, b, 1 + (r() < 0.4), 1); P(th.lo, a, b + 1); }
+    if (kind === 'peb') for (let i = 0, n = 2 + Math.floor(r() * 3); i < n; i++) { const a = Math.floor(r() * 7), b = Math.floor(r() * 5); P(sh(th.fl[0], 0.1), a, b, 1 + (r() < 0.4), 1); P(th.lo, a, b + 1); }
     if (kind === 'rubble') { P(sh(th.fl[0], 0.15), 0, 1, 3, 2); P(sh(th.fl[0], 0.28), 0, 1, 3, 1); P(th.lo, 0, 3, 3, 1); P(sh(th.fl[0], 0.15), 4, 3, 2, 2); P(sh(th.fl[0], 0.3), 4, 3, 2, 1); P(th.lo, 4, 5, 2, 1); P(sh(th.fl[0], 0.2), 7, 0); }
-    if (kind === 'bone') { const c = '#b9b19c', s = '#7c7564'; if (r() < 0.5) { P(c, 1, 1, 5, 1); P(c, 0, 0); P(c, 0, 2); P(c, 6, 0); P(c, 6, 2); P(s, 1, 2, 5, 1); } else { for (let i = 0; i < 4; i++) P(c, 1 + i, 1 + i); P(c, 0, 0, 2, 1); P(c, 5, 5, 2, 1); P(s, 2, 1); P(s, 3, 2); } }
-    if (kind === 'skull') { const c = '#c4bca6', s = '#857d6a'; P(c, 1, 0, 3, 1); P(c, 0, 1, 5, 2); P(c, 1, 3, 3, 1); P('#141210', 1, 1); P('#141210', 3, 1); P(s, 0, 3); P(s, 4, 3); P(s, 1, 4, 3, 1); }
-    if (kind === 'blood') { const c = '#3b1517', e = '#4d1b1d'; P(c, 1, 1, 4, 2); P(c, 2, 0, 2, 1); P(c, 0, 2); P(e, 2, 1, 2, 1); P(c, 6, 0); P(c, 5, 4); if (r() < 0.5) P(c, 7, 2, 2, 1); }
-    if (kind === 'moss') for (let i = 0; i < 10; i++) P(r() < 0.5 ? '#2f4a2a' : '#3e6034', Math.floor(r() * 6), Math.floor(r() * 4));
+    if (kind === 'bone') { const c = '#6e6a5e', s = '#3e3b34'; if (r() < 0.5) { P(c, 1, 1, 5, 1); P(c, 0, 0); P(c, 0, 2); P(c, 6, 0); P(c, 6, 2); P(s, 1, 2, 5, 1); } else { for (let i = 0; i < 4; i++) P(c, 1 + i, 1 + i); P(c, 0, 0, 2, 1); P(c, 5, 5, 2, 1); P(s, 2, 1); P(s, 3, 2); } }
+    if (kind === 'skull') { const c = '#76705f', s = '#47433a'; P(c, 1, 0, 3, 1); P(c, 0, 1, 5, 2); P(c, 1, 3, 3, 1); P('#141210', 1, 1); P('#141210', 3, 1); P(s, 0, 3); P(s, 4, 3); P(s, 1, 4, 3, 1); }
+    if (kind === 'blood') { const c = '#241012', e = '#2e1416'; P(c, 1, 1, 4, 2); P(c, 2, 0, 2, 1); P(c, 0, 2); P(e, 2, 1, 2, 1); P(c, 6, 0); P(c, 5, 4); if (r() < 0.5) P(c, 7, 2, 2, 1); }
+    if (kind === 'moss') for (let i = 0; i < 10; i++) P(r() < 0.5 ? '#232e22' : '#2c3a28', Math.floor(r() * 6), Math.floor(r() * 4));
     if (kind === 'ash') for (let i = 0; i < 8; i++) P(r() < 0.5 ? sh(th.fl[0], 0.12) : '#45403c', Math.floor(r() * 7), Math.floor(r() * 4));
     if (kind === 'puddle') { P('#17222c', 1, 1, 6, 2); P('#17222c', 2, 0, 4, 1); P('#17222c', 2, 3, 4, 1); P('#2a3c4c', 2, 1, 2, 1); P('#6f93ad', 5, 1); }
     if (kind === 'ember') { let a = 0, b = 2; for (let i = 0; i < 7; i++) { P('#5a1d10', a, b); P(i % 3 === 1 ? '#ff9a40' : '#b8461c', a, b - 1 + (i % 2)); a++; if (r() < 0.4) b += r() < 0.5 ? 1 : -1; } }
@@ -130,7 +155,14 @@ const PIX = (() => {
       if (isWall((map[ty + 1] || '')[tx])) shade(px, py + PT - 2, PT, 2, 0.35);
       if (isWall((map[ty - 1] || '')[tx])) { shade(px, py, PT, 3, 0.5); shade(px, py + 3, PT, 4, 0.3); shade(px, py + 7, PT, 4, 0.14); }
     }
-    byMap.set(key, cv); return cv;
+    grime(d, Wd, Hd, key.length * 131 + 7, 1, th.damp);
+    // 물체 그림자(기둥·무덤·건물)
+    for (let ty = 0; ty < ROOM_H; ty++) for (let tx = 0; tx < ROOM_W; tx++) { const ch = map[ty][tx], px = tx * PT, py = ty * PT;
+      if (ch === 'P') castShadow(d, px + 3, py + 9, 10, 6, 22, 0.42);
+      if (ch === 'R') castShadow(d, px + 4, py + 10, 8, 4, 10, 0.4);
+      if ((ch === 'x' || ch === 'F' || ch === 'H') && ((map[ty] || '')[tx + 1] === '.' || (map[ty + 1] || '')[tx] === '.')) castShadow(d, px + 8, py + 8, 8, 8, 18, 0.32); }
+    for (let y = PT; y < PT * 2.2; y++) { const f = 1 - (y - PT) / (PT * 1.2); d.fillStyle = `rgba(0,0,0,${f > 0.7 ? 0.38 : f > 0.4 ? 0.24 : 0.1})`; d.fillRect(0, y, Wd, 1); }   // 위 벽이 드리운 그늘
+    grade(cv); byMap.set(key, cv); return cv;
   }
 
   // ---------------- 벽 ----------------
@@ -144,14 +176,14 @@ const PIX = (() => {
       for (const sy of [1, 8]) { let x = 1; while (x < PT - 1) { const w = 1 + (r() < 0.35), h = 5 + Math.floor(r() * 2), c = pick(r, ['#5a2a24', '#2f3f5a', '#4a4a2a', '#5c4a2e', '#3c2a48', '#6a5a3a']);
           if (r() < 0.12) { x++; continue; } P(c, x, sy + 6 - h, w, h); P(sh(c, 0.2), x, sy + 6 - h, 1, 1); x += w; }
         P('#4a3424', 0, sy + 6, PT, 1); }
-      P('rgba(0,0,0,0.5)', 0, PT - 2, PT, 2); faceCache.set(k, cv); return cv;
+      P('rgba(0,0,0,0.5)', 0, PT - 2, PT, 2); grade(cv); faceCache.set(k, cv); return cv;
     }
     for (let row = 0; row < 4; row++) {   // 벽돌 줄 4개(높이 4)
       const y = row * 4; let x = row % 2 ? -4 : 0;
       while (x < PT) { const w = r() < 0.15 ? 4 : r() < 0.2 ? 12 : 8, base = pick(r, th.wb), x0 = Math.max(0, x), x1 = Math.min(PT, x + w - 1);
         if (x1 > x0) { const hole = v === 3 && row === 2 && x0 > 2 && x0 < 10 && w === 8;
           if (hole) { P('#08080b', x0, y, x1 - x0, 3); P(sh(base, -0.2), x0, y + 3, x1 - x0, 1); }
-          else { P(base, x0, y, x1 - x0, 3); P(sh(base, 0.12), x0, y, x1 - x0, 1); P(sh(base, -0.18), x0, y + 2, x1 - x0, 1);
+          else { P(base, x0, y, x1 - x0, 3); P(sh(base, 0.06), x0, y, x1 - x0, 1); P(sh(base, -0.18), x0, y + 2, x1 - x0, 1);
             for (let i = x0; i < x1; i++) if (r() < 0.12) P(sh(base, r() < 0.5 ? 0.08 : -0.12), i, y + 1); } }
         x += w; }
     }
@@ -168,9 +200,11 @@ const PIX = (() => {
       if (W === 'vein') { let x = 2, y = 15; for (let i = 0; i < 14; i++) { P('#3a2a55', x, y); if (i % 5 === 2) P('#9a7ad0', x, y); y--; x += r() < 0.6 ? 1 : 0; } }
       if (W === 'gold') { P('#7a6230', 0, 7, PT, 1); P('#b8964a', 0, 7, PT, 1); for (let x = 1; x < PT; x += 4) P('#e0c070', x, 7); }
     }
-    P(sh(th.wb[0], 0.22), 0, 0, PT, 1);   // 위 턱
+    for (let i = 0; i < 3; i++) { const x = Math.floor(r() * PT), l = 4 + Math.floor(r() * 10); for (let y = 1; y < l; y++) if (r() < 0.75) P('rgba(0,0,0,0.3)', x, y); }   // 흘러내린 때
+    for (let y = 9; y < PT; y++) P(`rgba(0,0,0,${y < 11 ? 0.1 : y < 13 ? 0.2 : 0.3})`, 0, y, PT, 1);   // 아래로 갈수록 어둡게
+    P(sh(th.wb[0], 0.12), 0, 0, PT, 1);   // 위 턱
     P('rgba(0,0,0,0.35)', 0, PT - 3, PT, 1); P('rgba(0,0,0,0.55)', 0, PT - 2, PT, 2);   // 바닥 닿는 곳 그늘
-    faceCache.set(k, cv); return cv;
+    grade(cv); faceCache.set(k, cv); return cv;
   }
   const capCache = new Map();
   function capSprite(v) {   // 벽 윗면: 어두운 돌 덮개, 앞쪽 모서리 빛
@@ -181,7 +215,7 @@ const PIX = (() => {
     const sx = v % 2 ? 6 : 10; P(seam, sx, 0, 1, 11); P(seam, 0, 5, PT, 1); P(lit, 0, 6, PT, 1);
     for (let i = 0; i < 10; i++) P(r() < 0.5 ? lit : seam, Math.floor(r() * PT), Math.floor(r() * 10));
     P(sh(th.wb[0], 0.05), 0, 10, PT, 1);
-    capCache.set(k, cv); return cv;
+    grade(cv); capCache.set(k, cv); return cv;
   }
   function drawFace(g, x0, y0, x1, y1, tx, ty, lip) {
     const v = (tx * 7 + ty * 3) % 11, s = faceSprite(v < 6 ? v % 3 : v < 9 ? 3 : v === 9 ? 4 : 5);   // 장식은 드물게
@@ -201,7 +235,7 @@ const PIX = (() => {
   function pillar() {   // 14×31: 윗면 8 + 앞면 23
     const k = tkey(); if (pilCache.has(k)) return pilCache.get(k);
     const th = theme(), [cv, d] = mk(14, 31), r = rng(k.length * 37 + 11), P = (c, x, y, w = 1, h = 1) => { d.fillStyle = c; d.fillRect(x, y, w, h); };
-    const b = th.wb[0], L = sh(b, 0.18), LL = sh(b, 0.3), D = sh(b, -0.25), DD = sh(b, -0.45);
+    const b = th.wb[0], L = sh(b, 0.09), LL = sh(b, 0.16), D = sh(b, -0.28), DD = sh(b, -0.5);
     P(sh(b, 0.08), 0, 0, 14, 8); P(LL, 0, 0, 14, 1); P(D, 0, 7, 14, 1); P(sh(b, 0.15), 2, 2, 10, 4); P(D, 2, 5, 10, 1);   // 머리 윗면
     P(L, 0, 8, 14, 1); P(b, 0, 9, 14, 2); P(DD, 0, 11, 14, 1); P(D, 1, 12, 12, 1);   // 머리 장식
     for (let y = 13; y < 28; y++) { const row = Math.floor((y - 13) / 4), off = row % 2 ? 2 : 0;   // 기둥 몸
@@ -216,7 +250,8 @@ const PIX = (() => {
     if (W === 'gold' || W === 'banner') { P('#b8964a', 0, 9, 14, 1); P('#e0c070', 2, 9, 1, 1); P('#b8964a', 1, 28, 12, 1); }
     if (W === 'window') { P('#6a4a9a', 6, 18, 2, 4); P('#8a6ab8', 6, 18, 1, 1); }
     if (W === 'vein') for (let y = 13; y < 28; y += 2) P(y % 6 === 1 ? '#9a7ad0' : '#3a2a55', 6 + ((y >> 1) % 3), y);
-    pilCache.set(k, cv); return cv;
+    for (let y = 20; y < 31; y++) P(`rgba(0,0,0,${y < 24 ? 0.1 : y < 28 ? 0.2 : 0.3})`, 0, y, 14, 1);   // 밑동 때
+    grade(cv); pilCache.set(k, cv); return cv;
   }
   let graveCv = null;
   function grave() {   // 10×15 둥근 묘비 + 새긴 십자 + 흙더미
@@ -224,7 +259,7 @@ const PIX = (() => {
     P('#4a4952', 2, 0, 6, 1); P('#4a4952', 1, 1, 8, 1); P('#44434c', 0, 2, 10, 10); P('#5a5964', 1, 1, 2, 1); P('#55545e', 0, 2, 1, 10); P('#33323a', 9, 2, 1, 10);
     P('#24232a', 4, 3, 2, 6); P('#24232a', 2, 5, 6, 2); P('#2f4a2a', 0, 9, 2, 2); P('#3e6034', 8, 10, 2, 1);
     P('#3a2e26', 0, 12, 10, 2); P('#2a221c', 0, 14, 10, 1); P('#4a3a2e', 1, 12, 3, 1);
-    graveCv = cv; return cv;
+    graveCv = grade(cv); return cv;
   }
 
   // ---------------- 마을 구조물(크게) ----------------
@@ -256,7 +291,7 @@ const PIX = (() => {
     P('#9aa0ac', 40, 30, 1, 16); P('#c8ccd4', 40, 30, 1, 1); P('#b8964a', 39, 29, 3, 1); P('#5a3a24', 40, 27, 1, 2);   // 검
     P('#5a3a24', 43, 30, 1, 17); P('#7a7f8c', 42, 31, 3, 3); P('#5b5f6b', 41, 32, 1, 2); P('#a0a4ae', 44, 31, 1, 2);   // 도끼
     P('rgba(0,0,0,0.35)', 0, 53, 48, 3);
-    forgeCv = cv; return cv;
+    forgeCv = grade(cv, 0.3, 0.86); return cv;
   }
   function shrine() {   // 48×70: 세 단 제단 + 둥근 비석 + 얼굴 없는 석상
     if (shrineCv) return shrineCv; const [cv, d] = mk(48, 70), r = rng(77), P = (c, x, y, w = 1, h = 1) => { d.fillStyle = c; d.fillRect(x, y, w, h); };
@@ -278,7 +313,7 @@ const PIX = (() => {
     step(10, 44, 28, 3, 3); step(5, 50, 38, 4, 4); step(0, 58, 48, 5, 7);
     // 제물: 작은 해골, 꽃잎 같은 천 조각
     P('#c4bca6', 8, 56, 3, 2); P('#141210', 8, 56); P('#141210', 10, 56); P('#6a1a1e', 36, 48, 3, 1);
-    shrineCv = cv; return cv;
+    shrineCv = grade(cv, 0.35, 0.84); return cv;
   }
   const CANDLES = [[3, 56], [44, 56], [7, 48], [40, 48], [12, 42], [35, 42]];
   function drawBuilding(g, V, o, t) {   // o.ch F/H, 발자리 3칸×2줄(가운데 아래가 o)

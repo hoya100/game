@@ -170,6 +170,13 @@ const ART = (() => {
     g.globalCompositeOperation = 'source-over';
   }
 
+  let vig = null, vigW = 0;
+  function grade(g, w, h) {   // 화면 색 보정: 살짝 차갑게 가라앉히고(곱하기), 가장자리를 어둡게(비네트)
+    g.globalCompositeOperation = 'multiply'; g.fillStyle = '#b4b8c6'; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'source-over';
+    if (!vig || vigW !== w * 10000 + h) { vigW = w * 10000 + h; vig = g.createRadialGradient(w / 2, h * 0.55, Math.min(w, h) * 0.35, w / 2, h * 0.55, Math.max(w, h) * 0.68);
+      vig.addColorStop(0, 'rgba(0,0,4,0)'); vig.addColorStop(1, 'rgba(0,0,4,0.62)'); }
+    g.fillStyle = vig; g.fillRect(0, 0, w, h);
+  }
   function player(g, p, K = 1) {
     const s = p.size, heave = p.winded > 0 ? Math.sin(performance.now() / 90) * 1.5 : 0;   // 숨이 차면 어깨가 들썩인다
     g.globalAlpha = p.invuln > 0 && p.dodging ? 0.55 : (p.hurt > 0 && Math.floor(p.hurt * 20) % 2 ? 0.4 : 1);
@@ -491,5 +498,5 @@ const ART = (() => {
     g.strokeStyle = '#8a6a48'; g.lineWidth = 9; g.beginPath(); g.arc(b.x, b.y, b.r + 8, b.aim - CFG.boss.shield.arc * 0.75, b.aim + CFG.boss.shield.arc * 0.75); g.stroke();
     g.strokeStyle = '#c49a62'; g.lineWidth = 2; g.beginPath(); g.arc(b.x, b.y, b.r + 12, b.aim - CFG.boss.shield.arc * 0.7, b.aim + CFG.boss.shield.arc * 0.7); g.stroke();
   }
-  return { seal, fogSpill, floor, walls, propList, prop, chest, shadow, lockRing, floorMsg, stain, rim, offArrow, subtitle, bossShield, fusePreview, torch, darkness, player, shatter, spotLabel, spirit, summon, mark, king, totem, clone, guard, rune, cooldown, enemy, telegraph, shot, slash, wave, skillIcon, pshot, nova, zap, charge, slam, hazRing, ringTell, bossBar, ending, ring, spark, edge, dodgeTrail, popText };
+  return { grade, seal, fogSpill, floor, walls, propList, prop, chest, shadow, lockRing, floorMsg, stain, rim, offArrow, subtitle, bossShield, fusePreview, torch, darkness, player, shatter, spotLabel, spirit, summon, mark, king, totem, clone, guard, rune, cooldown, enemy, telegraph, shot, slash, wave, skillIcon, pshot, nova, zap, charge, slam, hazRing, ringTell, bossBar, ending, ring, spark, edge, dodgeTrail, popText };
 })();

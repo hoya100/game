@@ -725,7 +725,8 @@ function draw() {
   for (const f of S.fx) if (f.type === 'wave' && f.delay <= 0) lights.push({ x: f.x, y: f.y, r: f.r + 80 });
   if (S.p.casting > 0) lights.push({ x: S.p.x, y: S.p.y, r: 170 + 120 * (1 - S.p.casting / S.p.castMax) });
   if (st && S.mode === 'dungeon' && st.stage === S.stage && st.room === S.room) lights.push({ x: st.x, y: st.y, r: 70 });
-  floorT(); ART.darkness(g, lights, S.t, S.mode === 'town' ? 0.2 : (STAGE_INFO[S.stage].dark || (S.stage === 2 ? 0.86 : 0.82)) * 0.72, PREF.low);   // 전보다 밝게(사용자 요청)
+  screenT(); ART.grade(g, vw, vh);   // 화면 전체: 차갑게 가라앉힌 색 + 가장자리 어둠(횃불 빛은 그 위에 따뜻하게)
+  floorT(); ART.darkness(g, lights, S.t, S.mode === 'town' ? 0.42 : (STAGE_INFO[S.stage].dark || (S.stage === 2 ? 0.86 : 0.82)) * 0.8, PREF.low);   // v4.5: 더 다크하게(사용자 요청)
   drawParts(false); drawParts(true);
   screenT(); for (const t of torches) ART.torch(g, V, t.x, S.t);
   // 7) 어둠 위: 적 윤곽(어둠에 묻히지 않게), 공격 예고, 적 탄
