@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>RPG 시제품 v0.1</title>
+<title>판타지 RPG 시험작</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&display=swap" rel="stylesheet">
@@ -14,7 +14,7 @@
   html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; touch-action: none; font-family: var(--font); color: var(--text); }
   canvas { display: block; width: 100vw; height: 100vh; }
   button { font-family: inherit; cursor: pointer; color: inherit; -webkit-tap-highlight-color: transparent; }
-  #hud { position: fixed; top: 8px; left: 10px; color: var(--sub); font-size: 11px; pointer-events: none; opacity: 0.7; }
+  #hud { position: fixed; bottom: 6px; left: 10px; color: var(--sub); font-size: 11px; pointer-events: none; opacity: 0.7; }
   #rotate { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; z-index: 50;
             flex-direction: column; gap: 14px; background: var(--bg); font-size: 18px; text-align: center; }
   #rotate .icon { font-size: 48px; color: var(--gold); }
@@ -136,11 +136,119 @@
   #over .btns { display: flex; gap: 10px; }
   .ghost { padding: 7px 20px; background: rgba(0,0,0,0.3); border: 1px solid var(--line2); border-radius: 4px; font-size: 14px; font-weight: 700; color: var(--gold2); }
   #over .start { margin: 0; }
+
+  /* ---------- v0.7 화면 (screens.js) ---------- */
+  .scr { z-index: 15; box-sizing: border-box; touch-action: manipulation; }
+  .scr button:disabled { opacity: 0.4; cursor: default; }
+  .scr button:not(:disabled):active { transform: scale(0.97); }
+  .bigbtn { width: 220px; padding: 10px 0; font-size: 16px; margin: 0; }
+  .ghost:disabled { opacity: 0.4; }
+  /* 확인 상자 */
+  .cfwrap { position: absolute; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; background: rgba(5,6,12,0.7); }
+  .cfbox { width: min(320px, 86vw); align-items: center; text-align: center; gap: 12px; padding: 18px 16px; }
+  .cfbox .msg { font-size: 15px; font-weight: 700; line-height: 1.5; }
+  .cfbox .row { display: flex; gap: 10px; }
+  .cfbox .start { margin: 0; }
+  .start.danger { background: linear-gradient(180deg, #ff8a7a, #b8453d); border-color: #ffc0b0; color: #1d0808; }
+  /* 타이틀 */
+  #title { flex-direction: column; align-items: center; justify-content: center; gap: 10px; }
+  .gtitle { font-size: 44px; font-weight: 700; color: var(--gold2); letter-spacing: 8px; text-shadow: 0 0 24px rgba(240,213,149,0.45), 0 3px 0 #3a2a10; }
+  .gsub { font-size: 14px; color: var(--sub); letter-spacing: 6px; margin: -6px 0 14px; }
+  .tbtns { display: flex; flex-direction: column; gap: 8px; align-items: center; }
+  .tbtns .ghost { width: 220px; padding: 8px 0; }
+  .setbox { width: min(340px, 88vw); gap: 10px; }
+  .setrow { display: flex; align-items: center; justify-content: space-between; font-size: 14px; font-weight: 700; padding: 6px 10px; }
+  .tgl { min-width: 64px; padding: 4px 0; border-radius: 14px; font-size: 13px; font-weight: 700; border: 1px solid var(--line2); background: rgba(0,0,0,0.4); color: var(--sub); }
+  .tgl.on { background: linear-gradient(180deg, #f0d595, #b88a45); color: #1d1408; border-color: #f7e2b0; }
+  .tgl.warn { color: #ff9a8a; border-color: rgba(255,120,100,0.5); }
+  /* 캐릭터 만들기 */
+  #create { padding: 10px 14px; gap: 12px; }
+  .cleft { flex: 0 0 36%; display: flex; flex-direction: column; align-items: center; gap: 6px; min-height: 0; }
+  .cleft .back { align-self: flex-start; padding: 4px 12px; font-size: 13px; }
+  .pvbox { flex: 1; width: 100%; min-height: 0; position: relative; display: flex; align-items: center; justify-content: center; }
+  .pvbox canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .pvname { font-size: 20px; font-weight: 700; color: var(--gold2); letter-spacing: 2px; text-shadow: 0 0 12px rgba(240,213,149,0.35); min-height: 26px; }
+  .pvjob { font-size: 12px; color: var(--sub); margin-top: -6px; }
+  .cright { flex: 1; min-width: 0; }
+  .cscroll { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 9px; padding-right: 4px; touch-action: pan-y; }
+  .crow { display: flex; align-items: center; gap: 10px; }
+  .crow > .ptitle { flex: 0 0 62px; white-space: nowrap; }
+  .opts { display: flex; flex-wrap: wrap; gap: 6px; flex: 1; min-width: 0; }
+  .opt { padding: 5px 10px; font-size: 13px; font-weight: 700; color: var(--sub); }
+  .opt.on { color: var(--gold2); border-color: var(--gold2); box-shadow: inset 0 0 12px rgba(240,213,149,0.2); }
+  .sw { width: 30px; height: 30px; border-radius: 50%; border: 2px solid rgba(0,0,0,0.6); box-shadow: 0 0 0 1px var(--line2); padding: 0; }
+  .sw.on { box-shadow: 0 0 0 2px var(--gold2), 0 0 10px var(--gold); }
+  .nameIn { flex: 1; min-width: 0; max-width: 200px; font: inherit; font-size: 15px; font-weight: 700; color: var(--text); padding: 5px 10px;
+            background: rgba(0,0,0,0.4); border: 1px solid var(--line2); border-radius: 4px; outline: none; touch-action: manipulation; }
+  .nameIn:focus { border-color: var(--gold2); }
+  .jobs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; flex: 1; }
+  .jobb { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 6px 9px; text-align: left; }
+  .jobb b { font-size: 14px; color: var(--c, var(--text)); }
+  .jobb small { font-size: 11px; color: var(--sub); line-height: 1.35; }
+  .jobb.on { border-color: var(--c); box-shadow: inset 0 0 14px color-mix(in srgb, var(--c) 25%, transparent); }
+  .jobb:disabled b { color: var(--sub); }
+  .cgo { margin: 0; align-self: stretch; padding: 10px 0; font-size: 16px; }
+  /* 직업 사원 */
+  #shrine { flex-direction: column; padding: 8px 12px 10px; gap: 8px; }
+  .shead { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .shead .title { margin-right: 4px; }
+  .stat { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--sub); }
+  .stat b { color: var(--gold2); font-size: 14px; }
+  .xbar { width: 90px; height: 6px; border-radius: 3px; background: rgba(0,0,0,0.5); border: 1px solid var(--line); overflow: hidden; }
+  .xbar i { display: block; height: 100%; background: linear-gradient(90deg, #a07a3a, var(--gold2)); }
+  .shead .ghost { margin-left: auto; padding: 5px 16px; }
+  .sbody { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; touch-action: pan-y; }
+  .trow { flex: none; display: flex; align-items: center; gap: 0; overflow-x: auto; padding: 6px 4px; touch-action: pan-x pan-y; }
+  .jcard { flex: none; width: 170px; padding: 8px 10px; gap: 4px; }
+  .jcard.act { border-color: var(--c); box-shadow: inset 0 0 0 3px rgba(8,10,18,0.9), inset 0 0 0 4px var(--c), 0 0 14px color-mix(in srgb, var(--c) 40%, transparent); }
+  .jname { font-size: 16px; font-weight: 700; color: var(--c); display: flex; align-items: baseline; gap: 6px; }
+  .jname small { font-size: 11px; color: var(--sub); }
+  .jcard .xbar { width: 100%; }
+  .jpas { font-size: 11px; color: #d8cfb8; line-height: 1.35; }
+  .jpas b { color: var(--gold2); }
+  .jcard .sel { padding: 3px 0; font-size: 12px; }
+  .inuse { text-align: center; font-size: 12px; font-weight: 700; color: #1d1408; background: var(--c); border-radius: 3px; padding: 3px 0; }
+  .link { flex: none; width: 18px; height: 2px; background: var(--line2); }
+  .link.lit { background: var(--gold2); box-shadow: 0 0 6px var(--gold); }
+  .lvnode { flex: none; width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+            font-size: 11px; font-weight: 700; border: 1px solid var(--line2); background: rgba(0,0,0,0.45); color: var(--sub); }
+  .lvnode.lit { color: #1d1408; background: linear-gradient(180deg, #f0d595, #b88a45); border-color: #f7e2b0; box-shadow: 0 0 10px var(--gold); }
+  .fork { flex: none; display: flex; flex-direction: column; gap: 6px; padding-left: 0; border-left: 2px solid var(--line2); }
+  .fork.lit { border-left-color: var(--gold2); }
+  .fopt { width: 150px; padding: 5px 8px; text-align: left; display: flex; flex-direction: column; gap: 1px; font-size: 11px; color: var(--sub); margin-left: -1px; }
+  .fopt b { font-size: 13px; color: var(--text); }
+  .fopt.dim { opacity: 0.45; }
+  .fopt.open { border-color: var(--gold2); box-shadow: inset 0 0 10px rgba(240,213,149,0.15); animation: glowp 1.6s ease-in-out infinite; }
+  .fopt.chosen { border-color: var(--gold2); background: linear-gradient(180deg, rgba(120,90,40,0.55), rgba(40,30,12,0.8)); box-shadow: 0 0 14px rgba(240,213,149,0.45); }
+  .fopt.chosen b { color: var(--gold2); }
+  .fopt.lock { opacity: 0.5; }
+  @keyframes glowp { 50% { box-shadow: inset 0 0 16px rgba(240,213,149,0.3), 0 0 10px rgba(240,213,149,0.35); } }
+  .future { flex: none; display: flex; align-items: center; }
+  .future .lvnode { opacity: 0.45; }
+  .future small { font-size: 10px; color: var(--sub); margin-left: 4px; white-space: nowrap; opacity: 0.6; }
+  .soon { font-size: 12px; color: var(--sub); opacity: 0.6; padding: 2px 6px; }
+  /* 결과 */
+  #runResult { align-items: center; justify-content: center; }
+  .rbox { width: min(460px, 92vw); max-height: 94vh; align-items: center; text-align: center; gap: 6px; padding: 12px 16px; }
+  .rhead { font-size: 28px; font-weight: 700; letter-spacing: 4px; }
+  .rhead.win { color: var(--gold2); text-shadow: 0 0 22px rgba(240,213,149,0.55); animation: pop 0.6s ease-out; }
+  .rhead.lose { color: #e0464f; text-shadow: 0 0 20px rgba(224,70,79,0.5); }
+  .rsub { font-size: 12px; color: var(--sub); }
+  .rsub.red { color: #ff8a7a; }
+  .rlist { width: 100%; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; text-align: left; touch-action: pan-y; }
+  .rline { display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 4px 10px; }
+  .rline .k { flex: 0 0 56px; font-size: 11px; font-weight: 700; color: var(--gold); }
+  .rline b { color: var(--gold2); }
+  .lvup { color: #1d1408 !important; background: var(--gold2); padding: 0 6px; border-radius: 3px; }
+  .pill.lost { opacity: 0.45; text-decoration: line-through; }
+  .tbanner { width: 100%; padding: 5px 0; font-size: 14px; font-weight: 700; color: #1d1408; letter-spacing: 1px; border-radius: 3px;
+             background: linear-gradient(90deg, transparent, #f0d595 20%, #f0d595 80%, transparent); animation: pop 0.6s ease-out; }
+  .rbox .start { margin: 4px 0 0; padding: 8px 40px; }
 </style>
 </head>
 <body>
 <canvas id="game"></canvas>
-<div id="hud">v0.1 · 6단계</div>
+<div id="hud">시험작 v0.7</div>
 <button id="openBuild">⚙ 공방</button>
 
 <div id="build" class="overlay">
@@ -205,7 +313,15 @@
   </div>
 </div>
 
+<div id="title" class="overlay scr"></div>
+<div id="create" class="overlay scr"></div>
+<div id="shrine" class="overlay scr"></div>
+<div id="runResult" class="overlay scr"></div>
+
 <div id="rotate"><div class="icon">⟳</div><div>폰을 가로로 돌려 주세요</div></div>
-<script src="game.js?v=6.3"></script>
+<script src="data.js?v=7.0"></script>
+<script src="art.js?v=7.0"></script>
+<script src="game.js?v=7.0"></script>
+<script src="screens.js?v=7.0"></script>
 </body>
 </html>
