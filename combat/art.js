@@ -466,6 +466,7 @@ const ART = (() => {
       g.fillStyle = c; g.beginPath(); g.arc(q.x, q.y, r, 0, 7); g.fill(); if (c !== '#8a3a3a') { g.fillStyle = '#fff'; g.beginPath(); g.arc(q.x, q.y, r * 0.45, 0, 7); g.fill(); } };
     const ring = (q, r, c, al) => { const o = g.globalCompositeOperation; g.globalCompositeOperation = 'lighter'; g.globalAlpha = al * 0.4; g.strokeStyle = c; g.lineWidth = 9; g.beginPath(); g.arc(q.x, q.y, r, 0, 7); g.stroke();
       g.globalAlpha = al; g.lineWidth = 3; g.stroke(); g.strokeStyle = '#fff'; g.lineWidth = 1; g.stroke(); g.globalAlpha = 1; g.globalCompositeOperation = o; };
+    if (b) return verbPreview(g, W, H, a, b, T, col, P, E, lerp, dot, ring);
     const k1 = Math.min(1, T / 0.6);   // ① 진행
     let hits = [], me = P;
     if (a === 'bolt' || a === 'dagger' || a === 'sprite') { const s = a === 'sprite' ? { x: P.x + 18, y: P.y - 22 } : P; if (a === 'sprite') dot(s, 6, '#9cf0d8');
@@ -492,6 +493,51 @@ const ART = (() => {
       if (b === 'fist') { const q = next(h); g.fillStyle = '#ffd88a'; g.fillRect(q.x - 6, q.y - 16 * k2, 12, 16 * k2); }
       if (b === 'sprite') dot({ x: h.x, y: h.y - 14 * k2 }, 5, '#9cf0d8');
     }
+  }
+
+  // v4.9 동사 합체 미리보기: ②는 ①을 바꾸는 동사. ①은 각 지점에서 작은 ①로 그린다
+  const VERB_OF = { bolt: 'throw', fan: 'split', nova: 'echo', cleave: 'rune', spin: 'orbit', dagger: 'stick', sprite: 'seek', fist: 'erupt', charge: 'dash', lance: 'pull' };
+  function verbPreview(g, W, H, a, b, T, col, P, E, lerp, dot, ring) {
+    const v = VERB_OF[b] || 'throw', C = { x: W * 0.62, y: H / 2 }, add = f => { const o = g.globalCompositeOperation; g.globalCompositeOperation = 'lighter'; f(); g.globalCompositeOperation = o; };
+    let en = E.map(e => ({ x: e.x, y: e.y })), me = { x: P.x, y: P.y };
+    const mini = (q, k, s = 1) => { if (k <= 0 || k >= 1) return;   // ①이 그 자리에서 터진다
+      ring(q, (8 + k * 34) * s, col, 1 - k);
+      if (a === 'cleave' || a === 'spin') { g.globalAlpha = 1 - k; g.strokeStyle = col; g.lineWidth = 3; g.beginPath(); g.arc(q.x, q.y, 22 * s, -1.2 + k * 2, 0.6 + k * 2); g.stroke(); g.globalAlpha = 1; }
+      if (a === 'fist' || a === 'charge') { g.globalAlpha = 1 - k; g.fillStyle = col; g.fillRect(q.x - 5 * s, q.y - 22 * s * Math.min(1, k * 3), 10 * s, 22 * s * Math.min(1, k * 3)); g.globalAlpha = 1; }
+      if (a === 'fan' || a === 'bolt' || a === 'dagger' || a === 'sprite' || a === 'lance') for (let i = 0; i < 6; i++) { const r = i / 6 * 6.283; dot({ x: q.x + Math.cos(r) * 26 * k * s, y: q.y + Math.sin(r) * 26 * k * s }, 2, col); }
+      add(() => ART.fxBloom && ART.fxBloom(g, q.x, q.y, 40 * s, col, (1 - k) * 0.6)); };
+    const orb = (q, r = 6) => dot(q, r, col), seg = (t0, d) => (T - t0) / d;
+    const drawEn = () => en.forEach(e => { g.fillStyle = 'rgba(0,0,0,0.5)'; g.beginPath(); g.ellipse(e.x, e.y + 9, 10, 4, 0, 0, 7); g.fill(); dot(e, 9, '#8a3a3a'); g.strokeStyle = '#2a0e0e'; g.lineWidth = 2; g.beginPath(); g.arc(e.x, e.y, 9, 0, 7); g.stroke(); });
+    const fx = [];   // 적·나 그린 뒤에 그릴 것
+    if (v === 'throw') { const k = seg(0, 0.5); if (k < 1) fx.push(() => orb(lerp(P, E[1], Math.max(0, k)), 7)); fx.push(() => mini(E[1], seg(0.5, 0.7), 1.3)); }
+    if (v === 'split') E.forEach(e => { const k = seg(0, 0.5); if (k < 1) fx.push(() => orb(lerp(P, e, Math.max(0, k)), 4)); fx.push(() => mini(e, seg(0.5, 0.6), 0.8)); });
+    if (v === 'echo') { fx.push(() => mini(E[1], seg(0.1, 0.6), 1)); fx.push(() => mini(E[1], seg(0.9, 0.8), 1.8));
+      if (T > 0.5 && T < 0.9) fx.push(() => { g.globalAlpha = 0.5; g.strokeStyle = col; g.setLineDash([3, 4]); g.beginPath(); g.arc(E[1].x, E[1].y, 30, 0, 7); g.stroke(); g.setLineDash([]); g.globalAlpha = 1; }); }
+    if (v === 'rune') { const R = { x: W * 0.55, y: H / 2 }, step = Math.min(1, Math.max(0, seg(0.2, 1.0)));
+      en[1] = lerp(E[1], R, step); const up = T > 0.15 && T < 1.25;
+      if (up) fx.push(() => { const rr = 26 * Math.min(1, (T - 0.15) / 0.25); add(() => ART.fxBloom && ART.fxBloom(g, R.x, R.y, rr * 1.6, col, 0.4 + 0.2 * Math.sin(T * 20)));
+        g.strokeStyle = col; g.lineWidth = 2; g.beginPath(); g.arc(R.x, R.y, rr, 0, 7); g.stroke(); g.beginPath(); g.arc(R.x, R.y, rr * 0.6, 0, 7); g.stroke();
+        for (let i = 0; i < 6; i++) { const r = i / 6 * 6.283 + T; g.beginPath(); g.moveTo(R.x + Math.cos(r) * rr * 0.6, R.y + Math.sin(r) * rr * 0.6); g.lineTo(R.x + Math.cos(r + 2.1) * rr * 0.6, R.y + Math.sin(r + 2.1) * rr * 0.6); g.stroke(); } });
+      fx.push(() => mini(R, seg(1.2, 0.8), 1.9)); }
+    if (v === 'orbit') { me = { x: W * 0.45, y: H / 2 }; en = [{ x: me.x + 70, y: me.y - 8 }, { x: me.x - 66, y: me.y + 22 }, { x: me.x + 10, y: me.y + 70 > H - 12 ? me.y - 68 : me.y + 70 }];
+      const A = T * 4.2; fx.push(() => { for (let i = 0; i < 3; i++) { const r = A + i * 2.094, q = { x: me.x + Math.cos(r) * 68, y: me.y + Math.sin(r) * 50 }; orb(q, 5);
+        for (let j = 1; j < 5; j++) { const r2 = r - j * 0.13; add(() => ART.fxBloom && ART.fxBloom(g, me.x + Math.cos(r2) * 68, me.y + Math.sin(r2) * 50, 10 - j * 2, col, 0.4 - j * 0.08)); }
+        for (const e of en) if (Math.hypot(q.x - e.x, q.y - e.y) < 22) mini(e, 0.3, 0.7); } }); }
+    if (v === 'stick') { const k = seg(0, 0.3), M = E[1]; if (k < 1) fx.push(() => { const q = lerp(P, M, Math.max(0, k)); g.strokeStyle = '#e8e2d4'; g.lineWidth = 2; g.beginPath(); g.moveTo(q.x - 8, q.y); g.lineTo(q.x + 4, q.y); g.stroke(); });
+      else if (T < 1.3) fx.push(() => { const f = 10 + 30 * (T - 0.3); add(() => ART.fxBloom && ART.fxBloom(g, M.x, M.y - 4, 8 + (T - 0.3) * 14, '#ffd88a', 0.5 + 0.5 * Math.sin(T * f))); g.strokeStyle = '#e8e2d4'; g.lineWidth = 2; g.beginPath(); g.moveTo(M.x - 12, M.y - 4); g.lineTo(M.x - 2, M.y - 2); g.stroke(); });
+      fx.push(() => mini(M, seg(1.3, 0.8), 1.6)); }
+    if (v === 'seek') [E[0], E[2]].forEach((e, i) => { const k = Math.max(0, seg(0, 0.8)); if (k < 1) fx.push(() => { const s = i ? 1 : -1, q = lerp(P, e, k), off = Math.sin(k * Math.PI) * 50 * s; orb({ x: q.x, y: q.y + off }, 5); dot({ x: q.x - 6, y: q.y + off }, 2, '#9cf0d8'); }); fx.push(() => mini(e, seg(0.8, 0.6), 1)); });
+    if (v === 'erupt') [E[0], E[2]].forEach((e, i) => { const t0 = 0.2 + i * 0.15, k = seg(t0, 0.3);
+      if (k > 0 && k < 1) fx.push(() => { g.globalAlpha = k; g.strokeStyle = col; g.lineWidth = 1.5; g.beginPath(); g.ellipse(e.x, e.y + 6, 16 * k, 6 * k, 0, 0, 7); g.stroke(); g.globalAlpha = 1; });
+      fx.push(() => { const k2 = seg(t0 + 0.3, 0.7); if (k2 > 0 && k2 < 1) { g.globalAlpha = 1 - k2; g.fillStyle = col; const h = 46 * Math.min(1, k2 * 4); g.fillRect(e.x - 6, e.y + 6 - h, 12, h); g.fillStyle = '#fff'; g.fillRect(e.x - 2, e.y + 6 - h, 4, h); g.globalAlpha = 1; } mini(e, k2, 1); }); });
+    if (v === 'dash') { const Z = { x: E[1].x - 28, y: E[1].y }, k = Math.min(1, Math.max(0, seg(0.1, 0.35))); me = lerp(P, Z, k);
+      if (k > 0 && k < 1) fx.push(() => { add(() => { for (let j = 0; j < 6; j++) ART.fxBloom && ART.fxBloom(g, me.x - (me.x - P.x) * j / 6, me.y, 14, col, 0.5 - j * 0.07); }); });
+      fx.push(() => mini(Z, seg(0.45, 0.8), 1.7)); }
+    if (v === 'pull') { fx.push(() => mini(P, seg(0, 0.5), 1)); const k = Math.min(1, Math.max(0, seg(0.5, 0.35)));
+      en = E.map(e => lerp(e, C, k * 0.7)); if (k > 0 && k < 1) fx.push(() => { g.strokeStyle = col; g.globalAlpha = 0.7; g.lineWidth = 1.5; for (const e of en) { g.beginPath(); g.moveTo(e.x, e.y); g.lineTo(C.x, C.y); g.stroke(); } g.globalAlpha = 1; });
+      fx.push(() => mini(C, seg(0.9, 0.7), 1.8)); }
+    drawEn(); g.fillStyle = '#e8e2d4'; g.fillRect(me.x - 7, me.y - 7, 14, 14);
+    for (const f of fx) f();
   }
 
   function ultPreview(g, W, H, moves, cols, t) {   // 궁극기: 재료 동작이 차례로 이어지고, 마지막에 모든 성질 색으로 크게 터진다

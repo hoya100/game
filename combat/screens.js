@@ -53,8 +53,8 @@ function renderLoadout() {
          <table class="ds-st"><tr><td>재료</td><td>${ul.map(slotName).join(' · ')}</td></tr><tr><td>위력</td><td>×${ultMulNow()}</td></tr><tr><td>쿨타임</td><td>길다 · 저스트 회피로 줄어듦</td></tr></table>`
       : `<div class="ds-h">${slotName(fs)}</div><div class="ds-sub">기술 ${F + 1}</div><hr><canvas class="ds-cv"></canvas>
          <div class="ds-desc">${fs[3] ? slotDesc(fs) : slotDesc(fs) + '<br><span class="ds-dim">② 칸을 채우면 합체된다.</span>'}</div>
-         <table class="ds-st"><tr><td>① 길</td><td>${moveName(fs)}</td></tr><tr><td>② 터짐</td><td>${fs[3] ? moveName(linkMove(fs)) : '—'}</td></tr>
-         ${fs[1] !== 'none' ? `<tr><td>성질</td><td>${ELEMENTS[fs[1]].name}</td></tr>` : ''}<tr><td>쿨타임</td><td>${slotCd(fs).toFixed(1)}초</td></tr></table>`;
+         <table class="ds-st"><tr><td>①</td><td>${moveName(fs)}</td></tr><tr><td>②</td><td>${fs[3] ? moveName(linkMove(fs)) + ' → ' + verbOf(linkMove(fs)).name : '—'}</td></tr>
+         ${fs[1] !== 'none' ? `<tr><td>성질</td><td>${ELEMENTS[fs[1]].name}</td></tr>` : ''}${rxHint(fs) ? `<tr><td>반응</td><td>${rxHint(fs)}</td></tr>` : ''}<tr><td>쿨타임</td><td>${slotCd(fs).toFixed(1)}초</td></tr></table>`;
     h = `<div class="ds">
       <div class="ds-left"><div class="ds-title">${jobTitle()} · 기술</div>
         ${sk.map((s, i) => row(i, ic(s, s[1], 30) + ic(linkMove(s), s[1], 30), slotName(s))).join('')}
@@ -69,7 +69,7 @@ function renderLoadout() {
     const shapes = skillChoices().filter(x => x.k[0] === 's'), jobs = skillChoices().filter(x => x.k[0] === 'u');
     h = `
     <div class="lo-head"><button class="lo-back">← 뒤로</button><b class="lo-title">${loMode[1] + 1}번째 기술</b></div>
-    <div class="fz-eq">${slotB(0, s, '① 날아가는 것')}<span class="fz-op">+</span>${slotB(1, L, '② 닿으면 터지는 것')}<span class="fz-op">=</span>
+    <div class="fz-eq">${slotB(0, s, '① 기술')}<span class="fz-op">+</span>${slotB(1, L, '② 동사 · ①을 바꾼다')}<span class="fz-op">=</span>
       <div class="fz-res"><canvas class="fz-cv" width="220" height="90"></canvas><b>${slotName(s)}</b><small>${slotDesc(s)} · 쿨 ${slotCd(s).toFixed(1)}초</small></div></div>
     <div class="lo-cap">아래에서 골라 <b style="color:#fff">${loPart ? '②' : '①'}</b> 칸에 넣는다</div><div class="lo-cap">기본 스킬</div>
     <div class="fz-tiles">${shapes.map(x => tile(x.k, x.s[0], SHAPES[x.s[0]].name, loPart ? s[3] === x.k : choiceKey(s) === x.k)).join('')}${loPart ? `<button class="fz-tile" data-pick="">② 비운다</button>` : ''}</div>

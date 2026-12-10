@@ -1,0 +1,138 @@
+// 합체 v2: 동사 + 반응
+// 동사 합체 — ② 칸의 기술은 더 이상 "닿은 곳에서 터지는 것"이 아니다. ①을 바꾸는 동사가 된다.
+//   예) 베기 + 탄 = 베기를 날린다(검기), 파동 + 베기 = 파동을 바닥에 새긴다(함정), 탄 + 회전베기 = 탄이 내 주위를 맴돈다.
+// 반응 합체 — 맞은 적에게 성질 표식이 3초 남는다. 다른 성질이 닿으면 둘이 반응해 제3의 현상이 터진다.
+'use strict';
+// ---------- 동사 ----------
+// ② 칸 모양 → 동사. 직업 기술이 ②면 그 기술과 닮은 모양의 동사를 쓴다(PREV_JOB의 두 번째 칸).
+const VERBS = {
+  bolt:   { id: 'throw',  name: '날린다',   desc: '①을 빛 덩어리로 날려, 닿은 곳에서 ①이 터진다' },
+  fan:    { id: 'split',  name: '갈라진다', desc: '①이 세 갈래로 갈라져 날아가, 각자 닿은 곳에서 터진다(각 60%)' },
+  nova:   { id: 'echo',   name: '메아리친다', desc: '①이 나가고, 0.7초 뒤 같은 자리에서 더 크게 한 번 더 울린다' },
+  cleave: { id: 'rune',   name: '새긴다',   desc: '①을 바닥에 룬으로 새긴다. 적이 밟거나 3초가 지나면 150%로 터진다' },
+  spin:   { id: 'orbit',  name: '맴돈다',   desc: '①을 품은 빛 셋이 3초 동안 내 주위를 돈다. 스치는 적마다 ①이 작게 터진다' },
+  dagger: { id: 'stick',  name: '꽂힌다',   desc: '단검이 적에게 꽂히고, 1초 뒤 그 적의 몸에서 ①이 140%로 터진다' },
+  sprite: { id: 'seek',   name: '쫓는다',   desc: '①을 품은 정령 둘이 가까운 적을 쫓아가 터진다(각 70%)' },
+  fist:   { id: 'erupt',  name: '솟는다',   desc: '①이 가까운 적 둘의 발밑에서 솟아오른다(각 70%)' },
+  charge: { id: 'dash',   name: '꿰뚫는다', desc: '앞으로 꿰뚫고 달려 나가, 멈춘 자리에서 ①이 120%로 터진다(달리는 동안 무적)' },
+  lance:  { id: 'pull',   name: '끌어당긴다', desc: '①을 쓴 뒤, 주위 적을 앞으로 끌어모아 한데 친다' },
+};
+const verbOf = L => { if (!L) return null; const k = L[2] ? (PREV_JOB[actOf(L)] || [])[1] : L[0]; return VERBS[k] || VERBS.bolt; };
+const vjosa = (w, a, b) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return w + (c >= 0 && c < 11172 && c % 28 ? a : b); };
+fuseDesc = function (s) { const v = verbOf(linkMove(s)); if (!v) return null; const n = moveName(s);
+  return v.desc.replace(/①([이을은])/g, (m, j) => j === '이' ? vjosa(n, '이', '가') : j === '을' ? vjosa(n, '을', '를') : vjosa(n, '은', '는')).replace(/①/g, n); };
+slotName = s => (s[2] ? uniqueDef(s[2]).name : skillName(s[0], s[1])) + (s[3] ? ' · ' + verbOf(linkMove(s)).name : '');
+
+function verbCast(s, el, mul, mods) {   // ①을 (x, y)에서 dir로 k배 위력으로. at이 없으면 지금 내 자리에서 평소처럼
+  const els = [el];
+  return (x, y, dir, k, now) => {
+    if (s[2]) { const act = uniqueDef(s[2]).act; if (now) doAction(act, els, mul * k); else jobPayload(act, x, y, dir, null, mul * k * 1.4, els); }
+    else fireShape(s[0], els, mul, false, Object.assign({}, mods, { k, dir, at: now ? null : { x, y } }));
+    burstFx(x, y, el);
+  };
+}
+function burstFx(x, y, el) { const c = ELEMENTS[el].color === '#c9cfdc' ? '#cfe0ff' : ELEMENTS[el].color; try { burstParts(x, y, 24, 8, c, 1.2); } catch (e) {} }
+function vq(t, f, e) { (S.vq = S.vq || []).push({ t, max: t, f, e }); }
+
+castSkill = function (i) {
+  const p = S.p;
+  if (S.skillCd[i] > 0 || p.casting > 0 || p.lunge || p.leap) return;
+  const s = LOADOUT.skills[i], el = s[1], mods = slotMods(s), mul = (mods.dmg || 1) * skillDmgMul();
+  S.skillCd[i] = slotCd(s); FUSE = null;
+  const v = verbOf(linkMove(s)), cast = verbCast(s, el, mul, mods), dir = aimDir(), col = ELEMENTS[el].color;
+  if (!v) return cast(p.x, p.y, dir, 1, true);
+  const carrier = (a, o) => S.pshots.push(Object.assign({ x: p.x, y: p.y, vx: Math.cos(a) * 620, vy: Math.sin(a) * 620, r: 8, dmg: 4 * mul, els: [el], life: 0.7, pierce: false, hit: new Set(), dir: a,
+    onEnd: (x, y, d) => cast(x, y, d, 1) }, o));
+  switch (v.id) {
+    case 'throw': carrier(dir); break;
+    case 'split': for (const o of [-0.5, 0, 0.5]) carrier(dir + o, { life: 0.3, r: 6, vx: Math.cos(dir + o) * 600, vy: Math.sin(dir + o) * 600, onEnd: (x, y, d) => cast(x, y, d, 0.6) }); break;
+    case 'echo': { const x = p.x, y = p.y; cast(x, y, dir, 1, true); vq(0.7, () => { cast(x, y, dir, 1.3); S.fx.push({ type: 'nova', x, y, R: 130, color: col, t: 0.5, max: 0.5 }); }); break; }
+    case 'rune': { const t = nearest(500), x = t ? (p.x + t.x) / 2 : p.x + Math.cos(dir) * 120, y = t ? (p.y + t.y) / 2 : p.y + Math.sin(dir) * 120;
+      (S.traps = S.traps || []).push({ x, y, t: 3, r: 44, col, fire: () => cast(x, y, dir, 1.5) }); break; }
+    case 'orbit': S.orbs = { t: 3, a: 0, n: 0, col, cd: new Map(), fire: (e) => cast(e.x, e.y, Math.atan2(e.y - p.y, e.x - p.x), 0.45) }; break;
+    case 'stick': carrier(dir, { r: 5, vx: Math.cos(dir) * 820, vy: Math.sin(dir) * 820, onEnd: (x, y, d, e) => { if (e) vq(1.0, () => cast(e.x, e.y, d, 1.4), e); else cast(x, y, d, 0.7); } }); break;
+    case 'seek': { const ts = S.enemies.filter(e => e.state !== 'spawn').sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y)).slice(0, 2);
+      (ts.length ? ts : [null, null]).forEach((e, i) => carrier(dir + (i ? 0.7 : -0.7), { homing: true, life: 1.4, r: 7, onEnd: (x, y, d) => cast(x, y, d, 0.7) })); break; }
+    case 'erupt': { const ts = S.enemies.filter(e => e.state !== 'spawn').sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y)).slice(0, 2);
+      if (!ts.length) ts.push({ x: p.x + Math.cos(dir) * 140, y: p.y + Math.sin(dir) * 140 });
+      ts.forEach((e, i) => { S.runes.push({ x: e.x, y: e.y, t: 0.3, max: 0.3, r: 40, dmg: 0, els: [el], fist: true }); vq(0.3 + i * 0.1, () => cast(e.x, e.y, dir, 0.7)); }); break; }
+    case 'dash': p.lunge = { dir, left: 220, speed: 1300, dmg: 10 * mul, els: [el], hit: new Set(), width: 34, pl: null, plD: 0, plN: 0, onEnd: () => cast(p.x, p.y, dir, 1.2) }; p.invuln = Math.max(p.invuln, 0.3); break;
+    case 'pull': { cast(p.x, p.y, dir, 1, true); const cx = p.x + Math.cos(dir) * 90, cy = p.y + Math.sin(dir) * 90;
+      vq(0.25, () => { for (const e of S.enemies) if (e.state !== 'spawn' && e.kind !== 'boss' && Math.hypot(e.x - cx, e.y - cy) < 280) { moveBody(e, (cx - e.x) * 0.65, (cy - e.y) * 0.65, e.r);
+        S.fx.push({ type: 'zap', x: e.x, y: e.y, x2: cx, y2: cy, t: 0.12, max: 0.12 }); }
+        burst(cx, cy, 80, 14 * mul, [el]); }); break; }
+  }
+};
+
+// ---------- 반응 ----------
+// 같은 적에게 다른 성질이 3초 안에 닿으면 반응. 반응 피해에는 성질이 붙지 않는다(연쇄 폭주 방지)
+const RX = (a, b) => [a, b].sort().join('+');
+const REACT = {
+  [RX('fire', 'ice')]:    { name: '증기 폭발', f: (e, c) => { rxBurst(e, 120, 34, c); for (const o of near(e, 140)) o.slow = 2; } },
+  [RX('fire', 'wind')]:   { name: '불바람',   f: (e, c) => { rxBurst(e, 90, 16, c); for (const o of near(e, 180)) { o.onFire = o.burn = 3; o.burnDmg = SKILL_CFG.burnDmg * 2; o.burnT = o.burnT || SKILL_CFG.burnTick; } } },
+  [RX('fire', 'bolt')]:   { name: '과부하',   f: (e, c) => { rxBurst(e, 150, 44, c); S.shake = Math.max(S.shake, 7); } },
+  [RX('ice', 'bolt')]:    { name: '파쇄',     f: (e, c) => { rxHit(e, 55, c); for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283; S.pshots.push({ x: e.x, y: e.y, vx: Math.cos(a) * 520, vy: Math.sin(a) * 520, r: 4, dmg: 6, els: [], life: 0.3, pierce: true, hit: new Set([e]), dir: a }); } } },
+  [RX('ice', 'wind')]:    { name: '눈보라',   f: (e, c) => { rxBurst(e, 170, 12, c); for (const o of near(e, 190)) o.slow = 3.5; } },
+  [RX('bolt', 'wind')]:   { name: '폭풍',     f: (e, c) => { let from = e; const hit = new Set([e]); for (let i = 0; i < 4; i++) { const t = S.enemies.filter(o => !hit.has(o) && o.state !== 'spawn').sort((a, b) => Math.hypot(a.x - from.x, a.y - from.y) - Math.hypot(b.x - from.x, b.y - from.y))[0]; if (!t || Math.hypot(t.x - from.x, t.y - from.y) > 300) break; hit.add(t); S.fx.push({ type: 'zap', x: from.x, y: from.y, x2: t.x, y2: t.y, t: 0.25, max: 0.25 }); damage(t, 18, 0, 1); from = t; } rxHit(e, 18, c); } },
+  [RX('holy', 'dark')]:   { name: '일식',     f: (e, c) => { rxBurst(e, 160, 50, '#ffffff'); } },
+  [RX('fire', 'poison')]: { name: '독 폭발',  f: (e, c) => { rxBurst(e, 130, 30, c); } },
+  [RX('fire', 'plague')]: { name: '독 폭발',  f: (e, c) => { rxBurst(e, 130, 30, c); } },
+  [RX('holy', 'curse')]:  { name: '정화',     f: (e, c) => { rxHit(e, 40, c); S.p.hp = Math.min(S.p.maxHp, S.p.hp + 8); } },
+  [RX('death', 'nature')]: { name: '순환',    f: (e, c) => { rxBurst(e, 110, 24, c); S.p.hp = Math.min(S.p.maxHp, S.p.hp + 10); } },
+  [RX('earth', 'wind')]:  { name: '모래폭풍', f: (e, c) => { rxBurst(e, 160, 14, c); for (const o of near(e, 170)) o.slow = 2.5; } },
+  [RX('blood', 'dark')]:  { name: '피의 일식', f: (e, c) => { rxBurst(e, 120, 36, c); S.p.hp = Math.min(S.p.maxHp, S.p.hp + 6); } },
+};
+const REACT_ANY = { name: '공명', f: (e, c) => rxBurst(e, 90, 20, c) };   // 표에 없는 두 성질: 서로 울려 작게 터진다
+const reactOf = (a, b) => REACT[RX(a, b)] || REACT_ANY;
+function rxHint(fs) {   // 공방: 이 칸의 성질이 다른 칸의 성질과 만나면 무엇이 되는지
+  if (!fs || fs[1] === 'none') return '';
+  const o = [...new Set(LOADOUT.skills.map(x => x[1]).filter(k => k !== 'none' && k !== fs[1] && ELEMENTS[k]))];
+  return o.map(k => `${ELEMENTS[k].name} → ${reactOf(fs[1], k).name}`).join(' · ');
+}
+const near = (e, R) => S.enemies.filter(o => o.state !== 'spawn' && Math.hypot(o.x - e.x, o.y - e.y) < R + o.r);
+const mixCol = (a, b) => { const h = k => parseInt(ELEMENTS[k].color.slice(1), 16), x = h(a), y = h(b), m = s => ((x >> s & 255) + (y >> s & 255)) >> 1; return '#' + [16, 8, 0].map(s => m(s).toString(16).padStart(2, '0')).join(''); };
+function rxBurst(e, R, d, c) { S.fx.push({ type: 'nova', x: e.x, y: e.y, R, color: c, t: 0.55, max: 0.55 }); S.fx.push({ type: 'ring', x: e.x, y: e.y, t: 0.35, max: 0.35 }); for (const o of near(e, R)) damage(o, d * skillDmgMul(), Math.atan2(o.y - e.y, o.x - e.x), 1.2); S.hitstop = Math.max(S.hitstop || 0, 0.06); }
+function rxHit(e, d, c) { S.fx.push({ type: 'nova', x: e.x, y: e.y, R: 60, color: c, t: 0.4, max: 0.4 }); damage(e, d * skillDmgMul(), 0, 1); S.hitstop = Math.max(S.hitstop || 0, 0.06); }
+
+const _applyHit = applyHit;
+applyHit = function (e, dmg, dir, els, chained) {
+  _applyHit(e, dmg, dir, els, chained);
+  if (chained || !els) return;
+  for (const el of new Set(els)) { if (el === 'none' || !ELEMENTS[el]) continue;
+    if (e.tag && e.tag !== el && e.tagT > 0 && !(e.rxCd > 0)) { const R = reactOf(e.tag, el), c = mixCol(e.tag, el); e.tag = null; e.tagT = 0; e.rxCd = 0.5; R.f(e, c); S.lastRx = { name: R.name, t: 1 }; break; }
+    e.tag = el; e.tagT = 3; }
+};
+
+// ---------- 매 장면 ----------
+const _updateSkills = updateSkills;
+updateSkills = function (dt) {
+  _updateSkills(dt);
+  const p = S.p;
+  for (const e of S.enemies) { if (e.tagT > 0) e.tagT -= dt; if (e.rxCd > 0) e.rxCd -= dt; }
+  if (S.vq) { for (const q of S.vq) { q.t -= dt; if (q.t <= 0 && !q.done) { q.done = true; q.f(); } } S.vq = S.vq.filter(q => !q.done); }
+  if (S.traps) { for (const T of S.traps) { T.t -= dt; T.age = (T.age || 0) + dt;
+      if (T.t <= 0 || (T.age > 0.4 && S.enemies.some(e => e.state !== 'spawn' && Math.hypot(e.x - T.x, e.y - T.y) < T.r + e.r))) { T.done = true; T.fire(); } }
+    S.traps = S.traps.filter(T => !T.done); }
+  const O = S.orbs; if (O) { O.t -= dt; O.a += dt * 4.2;
+    for (let i = 0; i < 3; i++) { const a = O.a + i * 2.094, x = p.x + Math.cos(a) * 88, y = p.y + Math.sin(a) * 88;
+      for (const e of S.enemies) if (e.state !== 'spawn' && O.n < 6 && Math.hypot(e.x - x, e.y - y) < e.r + 16 && !(O.cd.get(e) > S.t)) { O.cd.set(e, S.t + 0.6); O.n++; O.fire(e); } }
+    if (O.t <= 0 || O.n >= 6) S.orbs = null; }
+};
+
+// ---------- 그리기(어둠 위) ----------
+function drawVerbs(g) {
+  const t = S.t, add = f => { const o = g.globalCompositeOperation; g.globalCompositeOperation = 'lighter'; f(); g.globalCompositeOperation = o; };
+  add(() => {
+    for (const T of S.traps || []) { const k = Math.min(1, (T.age || 0) / 0.3), pulse = 0.6 + 0.4 * Math.sin(t * 8), rr = T.r * k;
+      g.globalAlpha = 0.85 * pulse; g.strokeStyle = T.col; g.lineWidth = 2; g.beginPath(); g.arc(T.x, T.y, rr, 0, 7); g.stroke(); g.beginPath(); g.arc(T.x, T.y, rr * 0.62, 0, 7); g.stroke();
+      for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283 + t * 0.8; g.beginPath(); g.moveTo(T.x + Math.cos(a) * rr * 0.62, T.y + Math.sin(a) * rr * 0.62); g.lineTo(T.x + Math.cos(a + 2.1) * rr * 0.62, T.y + Math.sin(a + 2.1) * rr * 0.62); g.stroke(); }
+      ART.fxBloom(g, T.x, T.y, rr * 1.4, T.col, 0.35 * pulse); g.globalAlpha = 1; }
+    const O = S.orbs; if (O) for (let i = 0; i < 3; i++) { const a = O.a + i * 2.094, x = S.p.x + Math.cos(a) * 88, y = S.p.y + Math.sin(a) * 88;
+      ART.fxBloom(g, x, y, 22, O.col, 0.9); g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y, 3.5, 0, 7); g.fill();
+      for (let j = 1; j < 5; j++) { const b = a - j * 0.12; ART.fxBloom(g, S.p.x + Math.cos(b) * 88, S.p.y + Math.sin(b) * 88, 12 - j * 2, O.col, 0.4 - j * 0.08); } }
+    for (const q of S.vq || []) if (q.e && S.enemies.includes(q.e)) { const k = 1 - q.t / q.max; ART.fxBloom(g, q.e.x, q.e.y - q.e.r * 0.3, 10 + k * 18, '#ffd88a', 0.5 + 0.5 * Math.sin(t * (10 + k * 30))); }
+    for (const e of S.enemies) if (e.tagT > 0 && e.tag && ELEMENTS[e.tag]) {   // 성질 표식: 적 머리 위 작은 빛 마름모
+      const c = ELEMENTS[e.tag].color, x = e.x, y = e.y - e.r - 14, s = 4.5, al = Math.min(1, e.tagT);
+      ART.fxBloom(g, x, y, 12, c, 0.5 * al); g.globalAlpha = al; g.fillStyle = c; g.beginPath(); g.moveTo(x, y - s); g.lineTo(x + s, y); g.lineTo(x, y + s); g.lineTo(x - s, y); g.closePath(); g.fill(); g.globalAlpha = 1; }
+  });
+}
