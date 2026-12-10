@@ -1,0 +1,198 @@
+// 게임 전체 글씨체 하나로 (캔버스·화면 모두)
+const FONT = '"Gowun Batang", "Nanum Myeongjo", "Noto Serif KR", serif';
+// 전투 시제품 수치 (여기만 고치면 손맛 조정)
+'use strict';
+const TILE = 48, ROOM_W = 20, ROOM_H = 11;   // 방 크기(칸)
+// 방 지도: # 벽, P 기둥, T 횃불(벽 위), . 바닥
+const ROOM_MAP = [
+  '####T####GT#####T###',
+  '#..................#',
+  '#..................#',
+  '#....P........P....#',
+  '#..................#',
+  '#..................#',
+  '#..................#',
+  '#....P........P....#',
+  '#..................#',
+  '#..................#',
+  '####################',
+];
+const ROOM_MAP2 = [
+  '####T####GT#####T###',
+  '#..................#',
+  '#..................#',
+  '#..P............P..#',
+  '#..................#',
+  '#........PP........#',
+  '#..................#',
+  '#..P............P..#',
+  '#..................#',
+  '#..................#',
+  '####################',
+];
+// 쉼터: C 화톳불(쉬면 체력·회복약이 차고, 죽으면 여기서 다시)
+const REST_MAP = [
+  '####T####GT#####T###',
+  '#..................#',
+  '#..................#',
+  '#..................#',
+  '#..................#',
+  '#........C.........#',
+  '#..................#',
+  '#..................#',
+  '#..................#',
+  '#..................#',
+  '####################',
+];
+const BOSS_MAP = [
+  '####T#####T#####T###',
+  '#..................#',
+  '#..................#',
+  '#....P........P....#',
+  '#..................#',
+  '#..................#',
+  '#..................#',
+  '#....P........P....#',
+  '#..................#',
+  '#..................#',
+  '####################',
+];
+// 마을(지하 야영지): F 공방, G 던전 입구(벽), H 직업 사원(준비 중)
+const TOWN_MAP = [
+  '#####T###G###T######',
+  '#..................#',
+  '#..................#',
+  '#...F..........H...#',
+  '#..................#',
+  '#..................#',
+  '#..................#',
+  '#..................#',
+  '#..................#',
+  '#..................#',
+  '####################',
+];
+// 던전: 방을 차례로 지난다. 방을 비우면 위쪽 문이 열린다
+const DUNGEON = [
+  { map: ROOM_MAP, waves: [['charger', 'charger'], ['charger', 'shooter']] },
+  { map: ROOM_MAP2, waves: [['charger', 'shooter', 'charger'], ['shooter', 'shooter', 'charger']] },
+  { map: REST_MAP, rest: true },
+  { map: BOSS_MAP, boss: true },
+];
+const SPOTS = { F: { id: 'forge', name: '공방', act: '공방 열기' }, G: { id: 'gate', name: '던전 입구', act: '들어가기' }, H: { id: 'shrine', name: '직업 사원', act: '직업 사원' },
+  C: { id: 'fire', name: '화톳불', act: '쉬기' } };
+const CFG = {
+  player: { hp: 100, speed: 210, size: 26 },
+  dodge: { speed: 620, time: 0.18, iframe: 0.28, cooldown: 0.6, staminaMax: 3, regen: 1 },
+  just: { window: 0.15, slow: 0.3, slowTime: 0.45, ultCut: 20, nextHit: 1.5 },   // ultCut = 궁극기 쿨다운 단축(초)
+  attack: { range: 64, arc: 1.4, damage: 12, cooldown: 0.32 },
+  // 궁극기: 0.8초 무방비 시전 → 충격파 3겹이 방 전체를 휩쓸음
+  ult: { cooldown: 75, cast: 0.8, waves: 3, waveGap: 0.16, waveSpeed: 1100, maxR: 640, waveDamage: 40, knock: 46 },
+  // 손맛: 타격 정지(초)·화면 흔들림(px)·넉백(px)
+  feel: { hitStop: 0.055, hurtStop: 0.1, ultStop: 0.16, shakeHit: 4, shakeHurt: 10, shakeUlt: 18, knock: 20 },
+  hurtInvuln: 0.5,
+  enemies: {
+    // 돌진형: 다가오다 멈칫(예고선) → 일직선 돌진
+    charger: { hp: 40, r: 17, speed: 90, aggro: 230, windup: 0.7, dash: 560, dashTime: 0.38, rest: 0.8, damage: 30 },
+    // 원거리형: 거리 유지, 조준(예고선) → 돌 탄환
+    shooter: { hp: 28, r: 14, speed: 80, keep: 260, windup: 0.8, shot: 330, rest: 1.4, damage: 20 },
+  },
+  // 웨이브: 모두 처치하면 다음 웨이브, 마지막 웨이브 뒤에 보스
+  waves: [ ['charger', 'charger'], ['charger', 'shooter', 'charger'] ],
+  potion: { max: 3, heal: 45, time: 0.8 },   // 회복약: 0.8초 동안 천천히 마시며(느려짐) 체력 45
+  // 1단계 보스 녹슨 파수꾼(이름을 묻는 갑옷): 방패 반격·방어 깨기. 2페이즈, 체력 50%에서 페이즈 2(전환 중 무적)
+  boss: { hp: 600, r: 34, speed: 55, idle: 1.1, idle2: 0.65, phaseInvuln: 1.6,
+    dash: { windup: 0.6, windup2: 0.42, speed: 650, time: 0.42, count: 3, damage: 30 },      // 연속 돌진
+    slam: { r: 95, time: 0.95, damage: 35, extra2: 2 },                                     // 발밑 내려찍기(페이즈 2는 3번)
+    fan: { windup: 0.7, n: 5, n2: 7, spread: 0.24, speed: 300, damage: 18, volley2: 2 },   // (안 씀)
+    shield: { time: 2.2, time2: 1.7, arc: 1.25, back: 1.5, counterR: 120, counterT: 0.4, damage: 28 },   // 방패 자세: 앞에서 친 공격은 막고 밀쳐 냄, 등 뒤는 ×1.5
+    ring: { windup: 0.85, speed: 330, band: 16, maxR: 700, damage: 28 },                    // 원형 충격파(페이즈 2만, 회피로 통과)
+  },
+};
+
+// ---------------- 스킬 부품 (모양 × 성질) ----------------
+// 모양이 움직임, 성질이 색과 추가 효과를 정한다. 나중에 8×8로 늘릴 예정.
+const SHAPES = {
+  bolt:  { name: '탄',    cd: 2.5, dmg: 24 , desc: '가까운 적에게 한 발 쏜다' },   // 가까운 적에게 한 발
+  fan:   { name: '부채',  cd: 4.0, dmg: 14 , desc: '세 갈래로 퍼진다' },   // 세 갈래
+  nova:  { name: '파동',  cd: 5.0, dmg: 26, r: 110 , desc: '내 주위를 둥글게 친다' },   // 내 주위 원형
+  lance: { name: '찌르기', cd: 4.0, dmg: 30, dist: 150 , desc: '앞으로 돌진하며 벤다' },  // 앞으로 돌진하며 벰
+  cleave: { name: '베기',   cd: 2.5, dmg: 22, range: 95 , desc: '앞을 넓게 벤다' },  // 기사: 앞을 넓게 벰
+  spin:  { name: '회전베기', cd: 5.0, dmg: 26, r: 100 , desc: '제자리에서 한 바퀴 벤다' },   // 기사: 제자리 한 바퀴
+  dagger: { name: '투척',   cd: 2.0, dmg: 12 , desc: '빠른 단검 두 개를 던진다' },             // 도적: 빠른 단검 두 개
+  // 소환사 모양 = "무엇을 불러내나". 공격은 전부 불려 나온 존재가 한다. 성질을 붙이면 '화염 정령', '냉기 골렘 주먹'처럼 된다.
+  sprite: { name: '정령',     cd: 4.0, dmg: 9 , desc: '작은 정령이 나와 세 발 쏜다' },           // 작은 정령이 곁에 나와 3발 쏘고 사라짐
+  fist:   { name: '골렘 주먹', cd: 4.0, dmg: 28, r: 70 , desc: '적 발밑에서 주먹이 솟는다' },  // 적 발밑에서 골렘 주먹이 솟구침(0.35초 뒤)
+  charge: { name: '정령 돌진', cd: 4.5, dmg: 22 , desc: '짐승 정령이 앞으로 꿰뚫는다' },          // 짐승 모양 정령이 앞으로 꿰뚫고 달려감
+};
+const ELEMENTS = {
+  none:  { name: '', color: '#c9cfdc', desc: '' },   // 마법사가 아닌 직업: 성질 없음
+  fire:  { name: '화염', color: '#ff7a3a', desc: '2초 동안 불탄다' },
+  ice:   { name: '냉기', color: '#7fd4ff', desc: '2초 동안 느려진다' },
+  bolt:  { name: '번개', color: '#ffe45a', desc: '옆 적에게 튄다' },
+  wind:  { name: '바람', color: '#9cf0b8', desc: '멀리 밀어낸다' },
+};
+const SKILL_CFG = { burnTick: 0.5, burnDmg: 4, burnTime: 2, slowTime: 2, slowMul: 0.5, chainRange: 170, chainMul: 0.6, windKnock: 3,
+  ultMul: 3, ultGap: 0.35, linkGap: 0.35, linkCd: 0.6, fuseMul: 0.55, fuseMax: 4 };   // 합체: ②는 닿은 곳에서 위력 ×0.55로 터짐   // 연결 스킬: 두 번째는 0.35초 뒤, 쿨은 첫 쿨 + 두 번째 쿨×0.6   // 궁극기: 앞 두 스킬의 모양을 순서대로, 세 스킬의 성질을 모두 더해 위력 ×3
+// 장착 스킬 3개와 궁극기는 따로. 궁극기는 기초 스킬 3개를 재료로 따로 만든다(장착 스킬과 무관)
+// 직업마다 스킬 구성을 따로 저장(직업에 맞는 것만 쓸 수 있으므로)
+// 내 스킬 구성 (브라우저에 저장)
+let LOADOUTS = (() => { try { const v = JSON.parse(localStorage.getItem('combat_loadout_v2')); if (v && typeof v === 'object') return v; } catch (e) {} return {}; })();
+let LOADOUT = null;   // 지금 직업의 구성 (useJobLoadout으로 바뀜)
+function saveLoadout() { try { localStorage.setItem('combat_loadout_v2', JSON.stringify(LOADOUTS)); } catch (e) {} }
+
+// ---------------- 직업 (직업 사원) ----------------
+// 직업 = 표 한 줄: 기본 공격, 패시브, 모양 3개, 고유 스킬 3개, 단련.
+// 직업마다 쓸 수 있는 모양 3개(숙련 Lv1/3/7에 열림). 성질은 직업마다 Lv1 화염, Lv2 냉기, Lv4 번개, Lv6 바람.
+// 직업 고유 스킬도 그 직업일 때만. 기사가 마법을 쓰는 식의 어색함을 막는다(개연성).
+const ELEM_LV = { fire: 1, ice: 2, bolt: 4, wind: 6 };
+// skills: 숙련 Lv1/5/10에 얻는 직업 고유 동작 스킬(act). 성질은 공방에서 따로 골라 붙인다. 얻은 스킬은 다른 직업에서도 장착·궁극기 재료로 사용 가능(궁극기면 크게 발동).
+// train: Lv5·Lv10 단련 갈림길. 둘 중 하나를 고르고(언제든 바꿀 수 있음), 그 직업일 때 효과가 붙는다.
+const JOBS = {
+  knight:   { name: '기사',   fam: '전사', color: '#e0b060', atkDesc: '넓게 베기',
+              attack: { kind: 'melee', range: 64, arc: 1.4, dmg: 12, cd: 0.32 },
+              passive: '저스트 회피 판정 +0.05초', shapes: { 1: 'cleave', 3: 'lance', 7: 'spin' },
+              skills: { 1: { name: '방패 막기', act: 'guard', cd: 4, desc: '0.6초 정면을 막고, 막자마자 반격한다(저스트 효과)' },
+                        5: { name: '도약 내려찍기', act: 'leap', cd: 6, desc: '가까운 적에게 뛰어올라 내려찍는다(공중 무적)' },
+                        10: { name: '반격 자세', act: 'stance', cd: 16, desc: '4초 동안 모든 공격을 막고 자동으로 반격한다' } },
+              train: { 5: [{ id: 'a', name: '받아치기', desc: '저스트 후 다음 공격 ×2' }, { id: 'b', name: '검술', desc: '기본 공격 +30%' }],
+                       10: [{ id: 'a', name: '수호', desc: '최대 체력 +30' }, { id: 'b', name: '궁극', desc: '저스트 때 궁극기 -30초' }] } },
+  mage:     { name: '마법사', fam: '마법', color: '#a596ff', atkDesc: '마력탄 쏘기(멀리서 안전, 약함)',
+              attack: { kind: 'ranged', dmg: 9, cd: 0.4, speed: 540 },
+              passive: '스킬 쿨타임 -20%', shapes: { 1: 'bolt', 3: 'fan', 7: 'nova' },
+              skills: { 1: { name: '순간이동', act: 'blink', cd: 3.5, desc: '짧게 순간이동하고, 떠난 자리가 작게 터진다' },
+                        5: { name: '지연 폭발', act: 'rune', cd: 5, desc: '적 발밑에 마법진을 깔고, 1초 뒤 크게 터진다' },
+                        10: { name: '유성우', act: 'meteor', cd: 12, desc: '적 셋에게 차례로 유성이 떨어진다' } },
+              train: { 5: [{ id: 'a', name: '사거리', desc: '마력탄 속도·사거리 +40%' }, { id: 'b', name: '집중', desc: '스킬 위력 +25%' }],
+                       10: [{ id: 'a', name: '시전', desc: '궁극기 시전 0.4초' }, { id: 'b', name: '연발', desc: '마력탄 2발' }] } },
+  rogue:    { name: '도적',   fam: '기동', color: '#7fe0a0', atkDesc: '빠른 찌르기, 25% 치명타(×2)',
+              attack: { kind: 'melee', range: 52, arc: 1.1, dmg: 8, cd: 0.2, crit: 0.25 },
+              passive: '회피 스태미너 4칸', shapes: { 1: 'dagger', 3: 'lance', 7: 'fan' },
+              skills: { 1: { name: '연막', act: 'smoke', cd: 8, desc: '2.5초 숨는다(적이 놓친다). 숨은 채 첫 공격 ×3' },
+                        5: { name: '표창', act: 'knives', cd: 3, desc: '꿰뚫는 표창 세 개를 던진다' },
+                        10: { name: '그림자 분신', act: 'clone', cd: 14, desc: '5초 동안 분신이 내 기본 공격을 따라 한다' } },
+              train: { 5: [{ id: 'a', name: '급소', desc: '치명타 40%' }, { id: 'b', name: '질주', desc: '이동 속도 +20%' }],
+                       10: [{ id: 'a', name: '잔상', desc: '회피 무적 +50%' }, { id: 'b', name: '연격', desc: '공격 속도 +30%' }] } },
+  // 소환사 = 정령술사. 계약한 골렘(땅의 정령)이 늘 곁에 있고, 본인은 약한 정령 화살로 '표식'을 찍어 소환수를 지휘한다.
+  // 균형: 본인 화력은 가장 낮고 체력도 85%. 골렘은 보스를 끌지 못하고, 쓰러지면 잠시 뒤 다시 생긴다.
+  summoner: { name: '소환사', fam: '소환', color: '#ff9ad0', atkDesc: '정령 화살(약함) + 맞힌 적에 표식: 소환수가 집중, 피해 +25%',
+              attack: { kind: 'command', dmg: 5, cd: 0.45, speed: 480 }, hpMul: 0.85,
+              passive: '계약 골렘이 늘 함께한다(쓰러지면 8초 뒤 돌아온다)', shapes: { 1: 'sprite', 3: 'fist', 7: 'charge' },
+              skills: { 1: { name: '골렘 도발', act: 'taunt', cd: 10, desc: '4초 동안 주변 적이 골렘만 노린다. 골렘이 받는 피해 절반' },
+                        5: { name: '골렘 거대화', act: 'golemUp', cd: 14, desc: '골렘을 살리고 8초 동안 키운다. 위력 2배' },
+                        10: { name: '정령왕', act: 'king', cd: 20, desc: '8초 동안 정령왕이 나와 표식 붙은 적 자리를 크게 터뜨린다' } },
+              train: { 5: [{ id: 'a', name: '무리', desc: '정령 소환 +1마리' }, { id: 'b', name: '힘', desc: '소환수 위력 +40%' }],
+                       10: [{ id: 'a', name: '재생', desc: '골렘이 3초 만에 돌아온다' }, { id: 'b', name: '바위', desc: '골렘 체력 2배' }] } },
+};
+const SUMMON = { golemHp: 60, golemDmg: 7, golemCd: 1.1, golemSpeed: 55, respawn: 8, taunt: 260, markTime: 3, markMul: 1.25 };
+// 전직: Lv5·10·15 갈림길마다 단련 둘 또는 전직. 전직을 고른 수만큼 단계가 오른다(1단계 = 직업다운 특기, 2단계 = 스킬 위력 +15%, 3단계 = 궁극기 위력 ×4)
+const ADV = {
+  knight:   { name: '마검사',   desc: '검에 성질을 싣는다(화염·냉기·번개·바람)' },
+  mage:     { name: '원소술사', desc: '합체 ② 위력 +40%, 한 번에 두 번 더 터진다' },
+  rogue:    { name: '암살자',   desc: '치명타 확률 +30%' },
+  summoner: { name: '정령술사', desc: '정령 하나 더, 골렘 체력 +50%' },
+};
+const ADV_TIER = { 2: '스킬 위력 +15%', 3: '궁극기 위력 ×4' };
+const TRAIN15 = [{ id: 'a', name: '불굴', desc: '최대 체력 +40' }, { id: 'b', name: '숙달', desc: '쿨타임 -15%' }];
+const JOB_CFG = { maxLv: 15, xpPer: lv => 25 * lv, killXp: { charger: 8, shooter: 8, boss: 80 } };
+let PROG = (() => { try { const v = JSON.parse(localStorage.getItem('combat_prog_v2')); if (v && v.xp) { v.train = v.train || {}; return v; } } catch (e) {} return { job: null, xp: {}, train: {} }; })();   // 처음엔 직업 없음 → 시작할 때 고름
+function saveProg() { try { localStorage.setItem('combat_prog_v2', JSON.stringify(PROG)); } catch (e) {} }
