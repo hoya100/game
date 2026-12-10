@@ -81,9 +81,9 @@ function enterRoom(i) {   // 방 옮기기: 숙련·체력·쿨은 그대로, �
 }
 // 첫 방 바닥의 희미한 새김 글(밟고 서면 화면 위쪽에 한 줄). 첫 보스를 쓰러뜨리면 사라진다
 const FLOOR_MSGS = [
-  { x: TILE * 6, y: TILE * 8.6, text: '구르는 동안은 다치지 않는다' },
-  { x: TILE * 14, y: TILE * 8.6, text: '맞기 직전에 구르면 시간이 느려지고, 궁극기가 빨리 돈다' },
-  { x: TILE * 10, y: TILE * 6.2, text: '휘두르면 숨이 찬다. 적이 숨 고를 때를 노려라' } ];
+  { x: TILE * 6, y: TILE * 8.6, text: '구르는 몸에는 칼이 닿지 않는다' },
+  { x: TILE * 14, y: TILE * 8.6, text: '칼끝이 닿기 직전에 굴러라. 시간이 늦춰지고 궁극기가 차오른다' },
+  { x: TILE * 10, y: TILE * 6.2, text: '함부로 휘두르면 숨이 끊긴다. 적이 숨을 고를 때를 노려라' } ];
 // 쓰러지면 아직 새기지 않은 숙련을 그 자리에 남긴다(다크소울의 소울). 다시 가서 닿으면 되찾고, 그 전에 또 쓰러지면 잃는다
 function dropStain() {
   PROG.stain = S.held > 0 ? { stage: S.stage, room: S.room, x: Math.round(S.p.x), y: Math.round(S.p.y), xp: S.held } : null;
@@ -97,8 +97,8 @@ function endLines() {   // 끝 화면: 숙련 결과 (큰 글씨는 '이름을 �
   const out = [];
   if (S.over === 'won') out.push(`${BOSSES[S.stage].name}${josa(BOSSES[S.stage].name)} 쓰러뜨렸다`);
   if (S.banked) out.push(`경험치 +${S.banked}` + (S.runLvUp ? `  ·  Lv ${S.runLvUp}` : ''));
-  if (S.runNew.length) out.push('손에 넣었다: ' + S.runNew.join(', '));
-  if (S.over === 'dead' && S.lostXp) out.push(`경험치 ${S.lostXp}이 죽은 자리에 남았다. 다시 죽기 전에 되찾아라`);
+  if (S.runNew.length) out.push('얻은 것 · ' + S.runNew.join(', '));
+  if (S.over === 'dead' && S.lostXp) out.push(`경험치 ${S.lostXp} · 죽은 자리에 두고 왔다. 또 죽기 전에 되찾아라`);
   if (S.over === 'dead' && S.checkpoint != null) out.push('화톳불에서 다시 일어난다');
   return out;
 }

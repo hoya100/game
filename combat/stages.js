@@ -3,16 +3,16 @@
 'use strict';
 // ---------------- 던전 정보 ----------------
 const STAGE_INFO = {
-  1: { name: '잿빛 통로', gim: '기본 패턴', lv: 1 },
-  2: { name: '잊혀진 지하묘지', gim: '독 늪, 되살아나는 시체', lv: 3 },
-  3: { name: '고요한 저수지', gim: '미끄러운 물바닥', lv: 5, dark: 0.84 },
-  4: { name: '부러진 성채', gim: '무너져 좁아지는 바닥', lv: 6, dark: 0.82 },
-  5: { name: '잠든 대성당', gim: '기둥, 소환', lv: 8, dark: 0.84 },
-  6: { name: '붉은 용광로', gim: '솟는 불길', lv: 9, dark: 0.78 },
-  7: { name: '빛바랜 옥좌의 회랑', gim: '순찰하는 시선, 빛 속에서만', lv: 11, dark: 0.9 },
-  8: { name: '검은 서고', gim: '순간이동, 환영', lv: 12, dark: 0.86 },
-  9: { name: '눈 먼 심연', gim: '시야가 줄어든다', lv: 14, dark: 0.95 },
-  10: { name: '왕관의 방', gim: '모든 기믹', lv: 15, dark: 0.88 },
+  1: { name: '잿빛 통로', gim: '길을 지키는 갑옷', lv: 1 },
+  2: { name: '잊혀진 지하묘지', gim: '독이 고인 늪, 다시 일어서는 시체', lv: 3 },
+  3: { name: '고요한 저수지', gim: '발이 미끄러지는 물바닥', lv: 5, dark: 0.84 },
+  4: { name: '부러진 성채', gim: '발밑부터 무너지는 바닥', lv: 6, dark: 0.82 },
+  5: { name: '잠든 대성당', gim: '기둥 뒤의 기도, 불려 나오는 것들', lv: 8, dark: 0.84 },
+  6: { name: '붉은 용광로', gim: '바닥을 뚫고 솟는 불길', lv: 9, dark: 0.78 },
+  7: { name: '빛바랜 옥좌의 회랑', gim: '순찰하는 눈, 빛 밖에 숨은 것', lv: 11, dark: 0.9 },
+  8: { name: '검은 서고', gim: '자리를 바꾸는 판, 거짓 모습', lv: 12, dark: 0.86 },
+  9: { name: '눈 먼 심연', gim: '빛이 먹힌다', lv: 14, dark: 0.95 },
+  10: { name: '왕관의 방', gim: '지나온 모든 것', lv: 15, dark: 0.88 },
 };
 const stageOpen = n => n === 1 || PROG.frags.includes(n - 1);
 const STAGE_HP = n => 1 + 0.3 * (n - 1);   // 단계마다 적 체력 배율
@@ -340,15 +340,15 @@ function openStageSelect() {
   if (stPick == null || !stageOpen(stPick)) stPick = open[open.length - 1];
   const I = STAGE_INFO[stPick], done = PROG.frags.includes(stPick), my = PROG.job ? jobLv(PROG.job) : 1, lit = PROG.lit.includes(stPick);
   const st = PROG.stain && PROG.stain.stage === stPick ? PROG.stain : null;
-  menuOpen('panel', `<div class="sm-panel"><div class="sm-top"><span class="sm-cap">어디로 내려가나</span><button class="sm-x" data-a="back">나가기</button></div>
+  menuOpen('panel', `<div class="sm-panel"><div class="sm-top"><span class="sm-cap">심연</span><button class="sm-x" data-a="back">닫기</button></div>
     <div class="sm-split"><div class="sm-col sm-scroll">${Object.keys(STAGE_INFO).map(Number).map(n => { const on = stageOpen(n);
-      return `<button class="sm-item${n === stPick ? ' on' : ''}" data-st="${n}" ${on ? '' : 'disabled'}><b>${on ? STAGE_INFO[n].name : '닫힌 문'}</b><small>${PROG.frags.includes(n) ? '쓰러뜨렸다' : on ? '권장 Lv ' + STAGE_INFO[n].lv : ''}</small></button>`; }).join('')}</div>
+      return `<button class="sm-item${n === stPick ? ' on' : ''}" data-st="${n}" ${on ? '' : 'disabled'}><b>${on ? STAGE_INFO[n].name : '닫힌 문'}</b><small>${PROG.frags.includes(n) ? '주인 없음' : on ? 'Lv ' + STAGE_INFO[n].lv : ''}</small></button>`; }).join('')}</div>
     <div class="sm-body">
-      <div class="sm-h">${I.name}</div><div class="sm-sub">${stPick}번째 깊이</div><hr>
-      <table class="sm-st"><tr><td>기믹</td><td>${I.gim}</td></tr><tr><td>주인</td><td>${done ? BOSSES[stPick].name + ' (쓰러뜨렸다)' : BOSSES[stPick].name}</td></tr>
-        <tr><td>권장 레벨</td><td>Lv ${I.lv} <span class="${my >= I.lv ? 'sm-dim' : 'sm-warn'}">· 지금 Lv ${my}</span></td></tr>
-        ${st ? `<tr><td>떨어뜨린 경험치</td><td>${st.xp} <span class="sm-dim">· ${st.room + 1}번째 방</span></td></tr>` : ''}</table>
-      <div class="sm-btns">${lit ? '<button class="sm-item" data-a="fire">화톳불에서 시작</button>' : ''}<button class="sm-item t-go" data-a="go">입구부터 내려간다</button></div>
+      <div class="sm-h">${I.name}</div><div class="sm-sub">지하 ${stPick}층</div><hr>
+      <table class="sm-st"><tr><td>위협</td><td>${I.gim}</td></tr><tr><td>주인</td><td>${done ? BOSSES[stPick].name + ' <span class="sm-dim">· 이미 죽었다</span>' : BOSSES[stPick].name}</td></tr>
+        <tr><td>권장</td><td>Lv ${I.lv} <span class="${my >= I.lv ? 'sm-dim' : 'sm-warn'}">· 나는 Lv ${my}</span></td></tr>
+        ${st ? `<tr><td>두고 온 것</td><td>경험치 ${st.xp} <span class="sm-dim">· ${st.room + 1}번째 방</span></td></tr>` : ''}</table>
+      <div class="sm-btns">${lit ? '<button class="sm-item" data-a="fire">화톳불에서</button>' : ''}<button class="sm-item t-go" data-a="go">입구에서</button></div>
     </div></div></div>`, M => {
     M.querySelector('[data-a=back]').onclick = menuClose;
     M.querySelectorAll('[data-st]').forEach(b => b.onclick = () => { stPick = +b.dataset.st; openStageSelect(); });

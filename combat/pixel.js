@@ -342,5 +342,44 @@ const PIX = (() => {
     const F = [[[-1, -5, 2, 3, '#ff8a2a'], [0, -6, 1, 1, '#ff8a2a'], [-1, -4, 2, 2, '#ffd27a']], [[-1, -6, 2, 4, '#ff8a2a'], [-1, -7, 1, 1, '#c8501e'], [0, -4, 1, 2, '#ffd27a']], [[-1, -5, 2, 3, '#ff8a2a'], [1, -6, 1, 2, '#c8501e'], [-1, -4, 1, 2, '#ffd27a']]][f];
     for (const [a, b, w, h, c] of F) P(c, a, b, w, h);
   }
+
+  // ---------------- 창 꾸미기: 쇠 테두리·청동 리벳·돌 바탕을 도트로 찍어 CSS에 입힌다 ----------------
+  function uiSkin() {
+    const url = cv => cv.toDataURL();
+    const frame = (n, gold) => {   // n=24(큰 틀) 또는 12(단추). 가장자리만 그리고 가운데는 비우거나 어두운 바탕
+      const [cv, d] = mk(n, n), P = (c, x, y, w = 1, h = 1) => { d.fillStyle = c; d.fillRect(x, y, w, h); }, k = n / 3, big = n > 12;
+      const iron = gold ? '#5a4a2c' : '#2c2822', hi = gold ? '#a08048' : '#4e463a', lo = gold ? '#2a2010' : '#14120e';
+      if (!big) { P('#0f0d0a', 0, 0, n, n); for (let i = 0; i < 14; i++) P('#17140f', Math.floor(Math.random() * n), Math.floor(Math.random() * n)); }
+      P('#050404', 0, 0, n, 1); P('#050404', 0, n - 1, n, 1); P('#050404', 0, 0, 1, n); P('#050404', n - 1, 0, 1, n);
+      const t = big ? 3 : 1; P(iron, 1, 1, n - 2, t); P(iron, 1, n - 1 - t, n - 2, t); P(iron, 1, 1, t, n - 2); P(iron, n - 1 - t, 1, t, n - 2);
+      P(hi, 1, 1, n - 2, 1); P(hi, 1, 1, 1, n - 2); P(lo, 1, n - 2, n - 2, 1); P(lo, n - 2, 1, 1, n - 2);
+      if (big) { P('#050404', 4, 4, n - 8, 1); P('#050404', 4, n - 5, n - 8, 1); P('#050404', 4, 4, 1, n - 8); P('#050404', n - 5, 4, 1, n - 8);
+        P('#3a2e1a', 5, 5, n - 10, 1); P('#3a2e1a', 5, 5, 1, n - 10); }
+      const cs = big ? 7 : 3;   // 모서리 청동 장식
+      for (const [x, y] of [[0, 0], [n - cs, 0], [0, n - cs], [n - cs, n - cs]]) {
+        P('#050404', x, y, cs, cs); P(gold ? '#b8964a' : '#7a6236', x + 1, y + 1, cs - 2, cs - 2); P(gold ? '#e8c878' : '#a8884a', x + 1, y + 1, cs - 2, 1); P('#3a2a12', x + 1, y + cs - 2, cs - 2, 1);
+        if (big) { P('#2a1e0c', x + 3, y + 3, 1, 1); P(gold ? '#fff0b0' : '#d8b870', x + 2, y + 2, 1, 1); } }
+      return url(cv);
+    };
+    const [sc, sd] = mk(48, 48), r = rng(9);   // 돌 바탕
+    sd.fillStyle = '#121110'; sd.fillRect(0, 0, 48, 48);
+    for (const [x, y, w, h] of [[0, 0, 20, 14], [20, 0, 28, 14], [0, 14, 12, 18], [12, 14, 22, 18], [34, 14, 14, 18], [0, 32, 26, 16], [26, 32, 22, 16]]) {
+      const b = pick(r, ['#171513', '#151412', '#191715']); sd.fillStyle = b; sd.fillRect(x, y, w - 1, h - 1);
+      for (let i = 0; i < w * h / 7; i++) { sd.fillStyle = r() < 0.5 ? '#1d1b18' : '#100f0d'; sd.fillRect(x + Math.floor(r() * (w - 1)), y + Math.floor(r() * (h - 1)), 1, 1); }
+      sd.fillStyle = '#201e1a'; sd.fillRect(x, y, w - 1, 1); sd.fillStyle = '#0a0908'; sd.fillRect(x, y + h - 1, w, 1); sd.fillRect(x + w - 1, y, 1, h); }
+    const F = frame(24), B = frame(12), BO = frame(12, true), ST = url(sc);
+    const css = `
+      #menu.sm-panel, #shrine, #loadout { background: radial-gradient(ellipse at 50% 30%, rgba(0,0,0,0.25), rgba(0,0,0,0.8)), url(${ST}) repeat !important; background-size: auto, 144px !important; image-rendering: pixelated; }
+      .sm-body, .sh-info { border: 15px solid transparent !important; border-image: url(${F}) 8 / 15px stretch !important; background: rgba(9,8,6,0.9) padding-box !important; image-rendering: pixelated; }
+      .sm-item, .sm-x, .sh-x, .sh-close, .lo-wrap .lo-back, .lo-wrap .lo-go, .lo-wrap .lo-rec { border: 6px solid transparent !important; border-image: url(${B}) 4 fill / 6px stretch !important; background: none !important; image-rendering: pixelated; }
+      .sm-item { padding: 4px 10px !important; }
+      .sm-item.on, .sm-item:active, .sm-item.t-go, .sh-go { border: 6px solid transparent !important; border-image: url(${BO}) 4 fill / 6px stretch !important; background: none !important; color: #f2e6c4 !important; }
+      .sm-item.on { box-shadow: 0 0 12px rgba(200,160,80,0.18); }
+      .sm-cap { letter-spacing: 4px; color: #b8964a !important; text-shadow: 0 1px 0 #000; }
+      .sm-h, .sh-info b { text-shadow: 0 2px 0 #000; }
+      .sm-body hr, .sh-rule { height: 2px !important; background: linear-gradient(90deg, #7a6236 0 2px, transparent 2px 4px, #5a4a2c 4px 60%, transparent) !important; }`;
+    const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+  }
+  try { uiSkin(); } catch (e) {}
   return { PT, SC, theme, floor, drawFace, drawCap, pillar, grave, drawBuilding, torch };
 })();
