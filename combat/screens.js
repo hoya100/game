@@ -12,7 +12,7 @@ const slotDesc = s => fuseDesc(s) || (s[2] ? uniqueDef(s[2]).desc : SHAPES[s[0]]
 function skillChoices() {   // 지금 직업에서 쓸 수 있는 스킬: 기초 모양 + 직업 스킬
   const j = PROG.job || 'knight';
   return [...jobShapes().filter(k => partOpen('shape', k)).map(k => ({ k: 's:' + k, s: [k] })),
-          ...Object.keys(JOBS[j].skills).map(l => j + ':' + l).filter(uniqueOpen).map(u => ({ k: 'u:' + u, s: ['bolt', null, u] }))];
+          ...[j, partnerJob()].filter(Boolean).flatMap(jj => Object.keys(JOBS[jj].skills).map(l => jj + ':' + l)).filter(uniqueOpen).map(u => ({ k: 'u:' + u, s: ['bolt', null, u] }))];
 }
 const choiceKey = s => s[2] ? 'u:' + s[2] : 's:' + s[0];
 function lockedHint() {
@@ -51,7 +51,7 @@ function renderLoadout() {
       ? `<div class="ds-h">${LOADOUT.ultName || '이름 없는 궁극기'}</div><div class="ds-sub">궁극기</div><hr>
          <div class="ds-desc">${u.names.map((n, i) => '①②③'[i] + ' ' + n).join(' → ')} 순서로 크게 터진다.</div>
          <table class="ds-st"><tr><td>재료</td><td>${ul.map(slotName).join(' · ')}</td></tr><tr><td>위력</td><td>×${ultMulNow()}</td></tr><tr><td>쿨타임</td><td>길다 · 저스트 회피로 줄어듦</td></tr></table>`
-      : `<div class="ds-h">${slotName(fs)}</div><div class="ds-sub">스킬 ${F + 1}</div><hr>
+      : `<div class="ds-h">${slotName(fs)}</div><div class="ds-sub">기술 ${F + 1}</div><hr>
          <div class="ds-desc">${fs[3] ? slotDesc(fs) : slotDesc(fs) + '<br><span class="ds-dim">② 칸을 채우면 합체된다.</span>'}</div>
          <table class="ds-st"><tr><td>① 길</td><td>${moveName(fs)}</td></tr><tr><td>② 터짐</td><td>${fs[3] ? moveName(linkMove(fs)) : '—'}</td></tr>
          ${fs[1] !== 'none' ? `<tr><td>성질</td><td>${ELEMENTS[fs[1]].name}</td></tr>` : ''}<tr><td>쿨타임</td><td>${slotCd(fs).toFixed(1)}초</td></tr></table>`;
@@ -60,7 +60,7 @@ function renderLoadout() {
         ${sk.map((s, i) => row(i, ic(s, s[1], 30) + ic(linkMove(s), s[1], 30), slotName(s))).join('')}
         <div class="ds-sep"></div>${row(3, '<span data-ult></span>', LOADOUT.ultName || '이름 없는 궁극기')}
       </div>
-      <div class="ds-right">${info}<div class="ds-btns"><button class="ds-btn" data-edit>바꾸기</button><button class="ds-btn lo-go">나가기</button></div></div>
+      <div class="ds-right">${info}<div class="ds-btns"><button class="ds-btn" data-edit>바꾼다</button><button class="ds-btn lo-go">나간다</button></div></div>
     </div>`; }
   else if (loMode[0] === 'skills') { const s = sk[loMode[1]], L = linkMove(s), job = !!s[2], c = ELEMENTS[s[1]].color;
     const slotB = (i, m, lab) => `<button class="fz-slot${i === loPart ? ' on' : ''}" data-part="${i}" style="--c:${c}">
@@ -68,7 +68,7 @@ function renderLoadout() {
     const tile = (k, ic, name, on) => `<button class="fz-tile${on ? ' on' : ''}" data-pick="${k}" style="--c:${c}"><span data-ic="${ic},${s[1]},30"></span>${name}</button>`;
     const shapes = skillChoices().filter(x => x.k[0] === 's'), jobs = skillChoices().filter(x => x.k[0] === 'u');
     h = `
-    <div class="lo-head"><button class="lo-back">← 뒤로</button><b class="lo-title">스킬 ${loMode[1] + 1} 만들기</b></div>
+    <div class="lo-head"><button class="lo-back">← 돌아간다</button><b class="lo-title">기술 ${loMode[1] + 1}을 새긴다</b></div>
     <div class="fz-eq">${slotB(0, s, '① 어디로')}<span class="fz-op">+</span>${slotB(1, L, '② 닿으면 터짐')}<span class="fz-op">=</span>
       <div class="fz-res"><canvas class="fz-cv" width="220" height="90"></canvas><b>${slotName(s)}</b><small>${slotDesc(s)} · 쿨 ${slotCd(s).toFixed(1)}초</small></div></div>
     <div class="lo-cap">아래에서 골라 <b style="color:#fff">${loPart ? '②' : '①'}</b> 칸에 넣는다</div><div class="lo-cap">기본 스킬</div>
@@ -117,67 +117,200 @@ function renderLoadout() {
 }
 function openLoadout() { S.paused = true; loMode = null; sanitizeLoadout(); renderLoadout(); LO.style.display = 'flex'; }
 
-// 직업 사원: 직업 고르기, 숙련·고유 스킬 확인, Lv5·Lv10 단련 고르기. 처음 시작하면 여기서 직업부터 고른다.
+// 사원: 직업 트리. 맨 위 세 칸 = 기본 직업 / 전직(지금 단계) / 섞은 직업. 아래 룬을 누르면 오른쪽에 설명이 뜬다.
+// 가진 전직서·이름 조각 목록은 여기 두지 않는다(가방에서 본다). 막힌 칸은 "무엇을 하려면 무엇이 필요하다"만.
 const SH = document.getElementById('shrine');
-let shFirst = false;
+let shSel = null, shPend = null;
+const ga = n => [2, 4, 5, 9].includes(n % 10) && n % 10 !== 0 ? '가' : '이';   // Lv5가 / Lv10이
+const needLv = l => `Lv${l}${ga(l)} 되어야 한다`;
+function shrineNodes() {
+  const j = PROG.job, J = JOBS[j], lv = jobLv(j), u = subOf(j), m = mixOf(j), pj = partnerJob(), tr = PROG.train[j] || {}, el = defEl();
+  const N = {}, add = (id, o) => (N[id] = Object.assign({ id }, o));
+  // 기본 직업
+  add('job', { hex: true, title: J.name, cap: J.fam + ' 계열', got: true, color: J.color, desc: `기본 공격: ${J.atkDesc}.` });
+  Object.keys(J.shapes).forEach(l => add('sh' + l, { icon: J.shapes[l], els: [el], lv: +l, title: SHAPES[J.shapes[l]].name, cap: '기초 기술', got: lv >= l, desc: SHAPES[J.shapes[l]].desc + '.', need: needLv(l) }));
+  Object.keys(J.skills).forEach(l => { const k = J.skills[l]; add('sk' + l, { icon: 'J:' + k.act, els: [el], lv: +l, title: k.name, cap: `직업 기술 · 쿨 ${k.cd}초`, got: lv >= l, desc: k.desc + '.', need: needLv(l) }); });
+  add('pa', { icon: 'passive', els: ['none'], title: '타고난 힘', cap: '패시브', got: true, desc: J.passive + '.' });
+  [10, 15].forEach(l => { const opts = l === 10 ? J.train[10] : TRAIN15, o = opts.find(x => x.id === tr[l]);
+    add('tr' + l, { icon: 'train', els: ['none'], lv: l, title: o ? '단련: ' + o.name : '단련', cap: `Lv${l} 단련 · 언제든 바꿀 수 있다`, got: lv >= l && !!o, open: lv >= l && !o,
+      desc: o ? o.desc + '.' : '둘 중 하나를 골라 몸에 익힌다.', need: needLv(l), train: l, opts }); });
+  // 전직(2단 → 3단 섞임 → 4단 별칭 → 5단 진명)
+  const tier = !u ? '전직' : trueOn() ? '5단 · 진명' : aliasOn() ? '4단 · 별칭' : m ? '3단 · 섞인 직업' : '2단 · 전직';
+  add('sub', { hex: true, title: u ? sub().name : '전직', cap: tier, got: !!u, open: !u && lv >= 5, color: u ? ELEMENTS[sub().el].color : '#8a7c5c',
+    desc: u ? `${ELEMENTS[sub().el].name} 속성이 모든 기술에 깃든다.` : '네 갈래 길 중 하나를 걷는다. 한 번 고르면 되돌릴 수 없다. 속성이 모든 기술에 깃든다.',
+    need: needLv(5), pick: !u && lv >= 5 ? SUBS[j].map(o => ({ key: 'sub:' + o.id, name: o.name, sub: ELEMENTS[o.el].name, desc: o.desc })) : null });
+  add('sp', { icon: 'passive', els: [u ? u.el : 'none'], title: u ? u.name + '의 힘' : '전직의 힘', cap: '전직 패시브', got: !!u, desc: u ? u.desc + '.' : '전직하면 그 길의 힘을 얻는다.', need: '먼저 전직해야 한다' });
+  add('mx', { icon: 'mixn', els: [m ? m[3] : 'none'], title: '섞인 피', cap: '3단', got: !!m, desc: '두 직업의 힘을 모두 갖는다. 기술 위력 +15%. 섞은 직업의 기술도 쓸 수 있다.',
+    need: u ? `Lv${MIX_CFG.lv}과 다른 길의 전직서가 필요하다. 전직서는 보스가 남긴다` : '먼저 전직해야 한다' });
+  const B = m ? BOSSES[m[5]] : null;
+  add('aw', { icon: 'awaken', els: [m ? m[3] : 'none'], title: m ? `별칭: ${m[4]}` : '별칭', cap: '4단 · 각성', got: aliasOn(), open: canAlias(),
+    desc: (m ? `각성: ${AWAKEN[AWAKEN_OF[m[2]]].desc}. ` : '') + `몸이 진화한다. ${tierDesc(NAME_CFG.tier4)}.`,
+    need: m ? `Lv${NAME_CFG.aliasLv}와 ${B.name}의 이름 조각이 필요하다` : '먼저 섞여야 한다', alias: canAlias() });
+  add('tn', { icon: 'name', els: [m ? m[3] : 'none'], title: trueOn() ? '진명: ' + PROG.trueName[j] : '진명', cap: '5단', got: trueOn(), open: aliasOn() && !trueOn(),
+    desc: `별칭 앞부분을 스스로 짓는다. 한 번 지으면 바꿀 수 없다. 다시 진화한다: ${tierDesc(NAME_CFG.tier5)}. 던전에서 한 번, 죽음을 버티고 일어선다.`,
+    need: '먼저 별칭을 얻어야 한다', name: aliasOn() && !trueOn() });
+  // 섞은 직업
+  const opts = u && !m ? PROG.scrolls.map(s => [s, mixFor(u.id, s)]).filter(x => x[1]) : [];
+  const ps = m ? SUBS[pj].find(o => o.id === PROG.mix[j]) : null;
+  add('mate', { hex: true, title: ps ? ps.name : '섞기', cap: ps ? JOBS[pj].name + '의 길' : '섞은 직업', got: !!ps, open: opts.length > 0 && lv >= MIX_CFG.lv, color: ps ? JOBS[pj].color : '#8a7c5c',
+    desc: ps ? `${ps.name}의 전직서로 섞였다. 그 길의 힘과 기술이 내 것이 되었다.` : '다른 길의 전직서를 써서 두 직업을 섞는다. 한 번 섞으면 되돌릴 수 없다.',
+    need: !u ? '먼저 전직해야 한다' : `Lv${MIX_CFG.lv}과 맞는 전직서가 필요하다. 전직서는 보스가 남긴다`,
+    pick: opts.length && lv >= MIX_CFG.lv ? opts.map(([s, x]) => ({ key: 'mix:' + s, name: x[2], sub: ELEMENTS[x[3]].name, desc: `${u.name} + ${subName(s)}. 두 길의 힘을 모두 갖는다` })) : null });
+  add('mp', { icon: 'passive', els: [ps ? ps.el : 'none'], title: ps ? ps.name + '의 힘' : '섞은 길의 힘', cap: '섞은 직업 패시브', got: !!ps, desc: ps ? ps.desc + '.' : '섞으면 그 길의 패시브도 함께 갖는다.', need: '먼저 섞여야 한다' });
+  [1, 5, 10].forEach(l => { const k = pj ? JOBS[pj].skills[l] : null;
+    add('mk' + l, { icon: k ? 'J:' + k.act : 'unknown', els: [el], lv: l, title: k ? k.name : '섞은 직업의 기술', cap: k ? `${JOBS[pj].name}의 기술 · 쿨 ${k.cd}초` : '섞은 직업 기술', got: !!k && lv >= l,
+      desc: k ? k.desc + '. 공방에서 칸에 넣어 쓴다.' : '섞은 직업의 기술을 내 레벨에 맞게 쓸 수 있다.', need: k ? needLv(l) : '먼저 섞여야 한다' }); });
+  return { N, cols: [['job', [['sh1', 'sh3', 'sh7'], ['sk1', 'sk5', 'sk10'], ['pa', 'tr10', 'tr15']]],
+    ['sub', [['sp', 'mx'], ['aw', 'tn']]], ['mate', [['mp'], ['mk1', 'mk5', 'mk10']]]] };
+}
 function renderShrine() {
-  const head = shFirst ? '<b class="lo-title">직업을 고른다</b><span class="lo-cap">한 번 정한 직업은 바꿀 수 없다. 전직으로만 나아간다.</span>'
-    : '<b class="lo-title">직업 사원</b><span class="lo-cap">숙련은 적을 쓰러뜨리면 오른다. 전직서는 보스가 남긴다.</span><button class="lo-opt sh-x">나가기</button>';
-  SH.innerHTML = `<div class="sh-head">${head}</div>
-  <div class="sh-cards">${Object.keys(JOBS).filter(id => shFirst || id === PROG.job).map(id => { const J = JOBS[id], lv = jobLv(id), on = PROG.job === id, used = PROG.xp[id] !== undefined, tr = PROG.train[id] || {};
-    return `<div class="sh-card${on ? ' on' : ''}" style="--c:${J.color}">
-      <div class="sh-name"><b>${(sub() || J).name}</b><small>${J.fam}${sub() ? ' · ' + ELEMENTS[sub().el].name : ''}</small><span>Lv ${lv}</span></div>
-      <div class="sh-bar"><i style="width:${Math.round(jobXpFrac(id) * 100)}%"></i></div>
-      <div class="sh-row"><em>공격</em>${J.atkDesc}</div>
-      <div class="sh-row"><em>패시브</em>${J.passive}</div>
-      <div class="sh-row"><em>모양</em>${Object.keys(J.shapes).map(l => `<span class="${used && lv >= +l ? 'got' : 'no'}">Lv${l} ${SHAPES[J.shapes[l]].name}</span>`).join(' · ')}</div>
-      <div class="sh-row"><em>스킬</em>${Object.keys(J.skills).map(l => `<span class="${used && lv >= +l ? 'got' : 'no'}">Lv${l} ${J.skills[l].name}</span>`).join(' · ')}</div>
-      ${shFirst || !on ? '' : `<div class="sh-row"><em>Lv5</em>전직한다. 넷 중 하나, 한 번 고르면 바꿀 수 없다. 속성이 모든 스킬에 붙는다.</div>` + [5, 10, 15].map(l => `<div class="sh-tr"><em>Lv${l}</em>${(l === 5 ? SUBS[id].map(o => ({ id: o.id, name: o.name + ' · ' + ELEMENTS[o.el].name, desc: o.desc })) : J.train[l] || TRAIN15).map(o =>
-        `<button class="lo-opt${tr[l] === o.id ? ' on' : ''}" data-tr="${id},${l},${o.id}" ${lv < l || !used || (l === 5 && tr[5] && tr[5] !== o.id) ? 'disabled' : ''}><b>${o.name}</b><small>${o.desc}</small></button>`).join('')}</div>`).join('')}
-      ${shFirst || !on ? '' : mixRow(id, lv)}
-      ${shFirst || !on || !PROG.frags.length ? '' : `<div class="sh-row"><em>칭호</em>${titles().join(' · ')}</div>`}
-      ${shFirst ? `<button class="lo-opt sh-pick" data-job="${id}">이 직업으로</button>` : ''}
-    </div>`; }).join('')}</div>`;
-  const x = SH.querySelector('.sh-x'); if (x) x.onclick = () => { SH.style.display = 'none'; S.paused = false; };
-  SH.querySelectorAll('[data-job]').forEach(b => b.onclick = () => {
-    PROG.job = b.dataset.job; if (PROG.xp[PROG.job] === undefined) PROG.xp[PROG.job] = 0; saveProg(); useJobLoadout(); saveLoadout();
-    if (shFirst) { shFirst = false; SH.style.display = 'none'; S.paused = false; } else renderShrine();
-  });
-  bindNames();
-  SH.querySelectorAll('[data-mix]').forEach(b => b.onclick = () => { if (mix()) return; PROG.mix[PROG.job] = b.dataset.mix; saveProg(); useJobLoadout(); saveLoadout(); renderShrine(); });
-  SH.querySelectorAll('[data-tr]').forEach(b => b.onclick = () => { const [j, l, o] = b.dataset.tr.split(','), t = PROG.train[j] = PROG.train[j] || {};
-    if (l === '5' && t[5]) return;   // 전직은 한 번만
-    t[l] = o; saveProg(); if (l === '5') { useJobLoadout(); saveLoadout(); } renderShrine(); });
+  const j = PROG.job, lv = jobLv(j), { N, cols } = shrineNodes(), n = N[shSel];
+  const st = o => o.got ? 'got' : o.open ? 'open' : 'lock';
+  const node = id => { const o = N[id]; return `<button class="sh-n ${st(o)}${id === shSel ? ' sel' : ''}" data-n="${id}"><span class="sh-ic" data-ic="${o.icon}|${o.els.join()}"></span>${o.lv ? `<small>Lv${o.lv}</small>` : ''}</button>`; };
+  const hex = id => { const o = N[id]; return `<button class="sh-hex ${st(o)}${id === shSel ? ' sel' : ''}" data-n="${id}" style="--c:${o.color}"><b>${esc(o.title)}</b><small>${o.cap}</small></button>`; };
+  let act = '';
+  if (n && n.pick) act = n.pick.map(p => `<button class="sh-opt${shPend === p.key ? ' on' : ''}" data-p="${p.key}"><b>${p.name}</b> <i>${p.sub}</i><small>${p.desc}</small></button>`).join('')
+    + (shPend && n.pick.some(p => p.key === shPend) ? `<button class="sh-go" data-go>${n.id === 'sub' ? '이 길로 전직한다' : '섞는다'} · 되돌릴 수 없다</button>` : '');
+  if (n && n.train && lv >= n.train) act = n.opts.map(o => `<button class="sh-opt${(PROG.train[j] || {})[n.train] === o.id ? ' on' : ''}" data-tr="${n.train},${o.id}"><b>${o.name}</b><small>${o.desc}</small></button>`).join('');
+  if (n && n.alias) act = `<button class="sh-go" data-alias>별칭을 얻는다</button>`;
+  if (n && n.name) act = `<div class="sh-sug">${trueSuggest().map(w => `<button class="sh-opt" data-sug="${esc(w)}"><b>${esc(w)}</b></button>`).join('')}</div>
+    <div class="sh-in"><input class="sh-name-in" maxlength="${NAME_CFG.maxLen}" placeholder="직접 짓는다"><button class="sh-go" data-true>${mix()[2]} 앞에 새긴다</button></div>`;
+  SH.innerHTML = `<div class="sh-head"><b class="sh-t">사원</b><span class="sh-lv">${esc(PROG.name || '이름 없는 자')} · ${jobTitle()} · Lv ${lv}</span>
+      <span class="sh-xp"><i style="width:${Math.round(jobXpFrac(j) * 100)}%"></i></span><button class="sh-x">나간다</button></div>
+    <div class="sh-main"><div class="sh-tree">${cols.map(([h, rows], ci) => `<div class="sh-col">${hex(h)}<div class="sh-stem"></div>${rows.map(r => `<div class="sh-row2">${r.map(node).join('')}</div>`).join('')}</div>${ci < 2 ? '<div class="sh-link"></div>' : ''}`).join('')}</div>
+    ${n ? `<div class="sh-info${/^(mate|mp|mk)/.test(shSel) ? ' left' : ''}"><button class="sh-close">닫는다</button><div class="sh-it"><span class="sh-ic big" data-ic="${n.hex ? '' : n.icon + '|' + n.els.join()}"></span><div><b>${esc(n.title)}</b><small>${n.cap}</small></div></div>
+      <div class="sh-rule"></div><p>${n.desc}</p>${n.got || n.open ? '' : `<p class="sh-need">${n.need}</p>`}<div class="sh-act">${act}</div></div>` : '<div class="sh-hint">룬을 누르면 설명이 나온다</div>'}</div>`;
+  SH.querySelectorAll('[data-ic]').forEach(e => { const [ic, els] = e.dataset.ic.split('|'); if (ic) e.appendChild(iconCanvas(ic, els.split(","), e.classList.contains("big") ? 44 : 36)); });
+  SH.querySelector('.sh-x').onclick = () => { SH.style.display = 'none'; S.paused = false; };
+  const cl = SH.querySelector('.sh-close'); if (cl) cl.onclick = () => { shSel = null; shPend = null; renderShrine(); };
+  SH.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { SND.play('ui'); shSel = shSel === b.dataset.n ? null : b.dataset.n; shPend = null; renderShrine(); });
+  SH.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { SND.play('ui'); shPend = b.dataset.p; renderShrine(); });
+  const go = SH.querySelector('[data-go]'); if (go) go.onclick = () => { const [k, id] = shPend.split(':');
+    if (k === 'sub') { if (subOf(j)) return; (PROG.train[j] = PROG.train[j] || {})[5] = id; }
+    if (k === 'mix') { if (mix()) return; PROG.mix[j] = id; }
+    saveProg(); useJobLoadout(); saveLoadout(); SND.play('level'); shPend = null; shSel = k === 'sub' ? 'sub' : 'mate'; renderShrine(); };
+  SH.querySelectorAll('[data-tr]').forEach(b => b.onclick = () => { const [l, o] = b.dataset.tr.split(','); (PROG.train[j] = PROG.train[j] || {})[l] = o; saveProg(); SND.play('ui'); renderShrine(); });
+  const al = SH.querySelector('[data-alias]'); if (al) al.onclick = () => { if (!canAlias()) return; PROG.alias[j] = true; saveProg(); SND.play('level'); renderShrine(); };
+  const inp = SH.querySelector('.sh-name-in');
+  if (inp) { SH.querySelectorAll('[data-sug]').forEach(b => b.onclick = () => { inp.value = b.dataset.sug; });
+    SH.querySelector('[data-true]').onclick = () => { const v = inp.value.trim().slice(0, NAME_CFG.maxLen); if (!v || !aliasOn()) return; PROG.trueName[j] = v; saveProg(); SND.play('level'); renderShrine(); }; }
 }
-// 전직서 줄: 2단 직업 + 가진 전직서 → 섞인 직업(Lv10부터, 한 번만)
-function mixRow(id, lv) {
-  const u = subOf(id), m = mixOf(id);
-  if (m) return `<div class="sh-row"><em>섞임</em>${subName(m[0])} + ${subName(m[1])} = ${m[2]}(${ELEMENTS[m[3]].name}). 두 직업의 효과를 모두 갖고, 스킬 위력 +15%</div>` + nameRow(m, lv);
-  const opts = u ? PROG.scrolls.map(s => [s, mixFor(u.id, s)]).filter(x => x[1]) : [];
-  const head = `<div class="sh-row"><em>전직서</em>${PROG.scrolls.length ? PROG.scrolls.map(s => subName(s) + '의 전직서').join(', ') : '없다. 보스가 남긴다'}${u ? '' : ' · Lv5 전직 뒤에 쓸 수 있다'}</div>`;
-  return head + (opts.length ? `<div class="sh-tr"><em>Lv${MIX_CFG.lv}</em>${opts.map(([s, x]) => `<button class="lo-opt" data-mix="${s}" ${lv < MIX_CFG.lv ? 'disabled' : ''}><b>섞는다: ${x[2]} · ${ELEMENTS[x[3]].name}</b><small>${u.name} + ${subName(s)}. 한 번 섞으면 되돌릴 수 없다</small></button>`).join('')}</div>` : '');
-}
-// 4단 별칭(Lv15 + 보스의 이름 조각) → 5단 진명(별칭 앞부분을 직접 짓는다)
-const tierDesc = t => `체력 +${Math.round((t.hp - 1) * 100)}%, 공격 +${Math.round((t.atk - 1) * 100)}%, 스킬 +${Math.round((t.skill - 1) * 100)}%, 궁극기 +${Math.round((t.ult - 1) * 100)}%, 쿨 -${Math.round((1 - t.cd) * 100)}%, 이동 +${Math.round((t.move - 1) * 100)}%`;
+const tierDesc = t => `체력 +${Math.round((t.hp - 1) * 100)}%, 공격 +${Math.round((t.atk - 1) * 100)}%, 기술 +${Math.round((t.skill - 1) * 100)}%, 궁극기 +${Math.round((t.ult - 1) * 100)}%, 쿨 -${Math.round((1 - t.cd) * 100)}%, 이동 +${Math.round((t.move - 1) * 100)}%`;
 const esc = t => String(t).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
-function nameRow(m, lv) {
-  const B = BOSSES[m[5]], has = PROG.frags.includes(m[5]);
-  if (!PROG.alias[PROG.job]) return `<div class="sh-tr"><em>Lv${NAME_CFG.aliasLv}</em><button class="lo-opt" data-alias ${canAlias() ? '' : 'disabled'}><b>별칭: ${m[4]} ${m[2]}</b><small>${B.name}의 이름 조각${has ? '을 가졌다' : '이 필요하다'}. 진화: ${tierDesc(NAME_CFG.tier4)}. 각성: ${AWAKEN[AWAKEN_OF[m[2]]].desc}</small></button></div>`;
-  const aw = `<div class="sh-row"><em>각성</em>${AWAKEN[AWAKEN_OF[m[2]]].desc}</div>`;
-  if (PROG.trueName[PROG.job]) return aw + `<div class="sh-row"><em>진명</em>${esc(PROG.trueName[PROG.job])} ${m[2]}. 한 번 더 진화했다. 던전에서 한 번, 죽음을 버티고 일어선다</div>`;
-  return `${aw}<div class="sh-row"><em>진명</em>별칭 앞부분을 새로 짓는다. 한 번 지으면 바꿀 수 없다. 진화: ${tierDesc(NAME_CFG.tier5)}, 던전에서 한 번 죽음을 버틴다</div>
-    <div class="sh-tr">${trueSuggest().map(w => `<button class="lo-opt" data-sug="${esc(w)}"><b>${esc(w)}</b></button>`).join('')}</div>
-    <div class="sh-tr"><input class="sh-name-in" maxlength="${NAME_CFG.maxLen}" placeholder="직접 쓴다"><button class="lo-opt" data-true><b>${m[2]} 앞에 붙인다</b></button></div>`;
+function openShrine() { if (!PROG.job) return openCreate(); S.paused = true; shSel = null; shPend = null; renderShrine(); SH.style.display = 'flex'; }
+
+// 가방: 지닌 물건. 왼쪽 칸 / 오른쪽 설명
+let bagSel = 0;
+const iga = w => (w.charCodeAt(w.length - 1) - 0xac00) % 28 ? '이' : '가';
+function bagItems() {
+  const L = [{ ic: 'flask', name: '회복약', n: potMax(), desc: '화톳불의 온기를 담은 약. 마시는 동안 걸음이 느려진다. 화톳불에서 다시 찬다.' }];
+  if (PROG.flask) L.push({ ic: 'shard', name: '약병 조각', n: PROG.flask, desc: '숨은 상자에서 나온 유리 조각. 회복약을 하나 더 담을 수 있게 되었다.' });
+  const u = PROG.job ? subOf(PROG.job) : null;
+  PROG.scrolls.forEach(s => { const x = u ? mixFor(u.id, s) : null;
+    L.push({ ic: 'scroll', name: subName(s) + '의 전직서', desc: `다른 길을 걸은 자가 남긴 기록. 사원에서 Lv${MIX_CFG.lv}에 쓴다.` + (x ? ` 지금 길과 섞으면 ${x[2]}${iga(x[2])} 된다.` : ' 지금 길과는 섞이지 않는다.') }); });
+  PROG.frags.slice().sort((a, b) => a - b).forEach(k => L.push({ ic: 'frag', name: BOSSES[k].name + '의 이름 조각', desc: `${BOSSES[k].name}${iga(BOSSES[k].name)} 삼키고 있던 이름의 한 조각. 별칭을 얻을 때 쓴다.` }));
+  if (PROG.frags.length) L.push({ ic: 'title', name: '칭호', desc: titles().join(' · ') });
+  return L;
 }
-function bindNames() {
-  const a = SH.querySelector('[data-alias]'); if (a) a.onclick = () => { if (!canAlias()) return; PROG.alias[PROG.job] = true; saveProg(); renderShrine(); };
-  const inp = SH.querySelector('.sh-name-in'); if (!inp) return;
-  SH.querySelectorAll('[data-sug]').forEach(b => b.onclick = () => { inp.value = b.dataset.sug; });
-  SH.querySelector('[data-true]').onclick = () => { const v = inp.value.trim().slice(0, NAME_CFG.maxLen); if (!v || !aliasOn()) return; PROG.trueName[PROG.job] = v; saveProg(); renderShrine(); };
+function openBag(back) {
+  const L = bagItems(), it = L[Math.min(bagSel, L.length - 1)];
+  menuOpen('panel', `<div class="sm-panel"><div class="sm-top"><span class="sm-cap">가방</span><button class="sm-x" data-a="back">닫기</button></div>
+    <div class="bag"><div class="bag-grid">${L.map((o, i) => `<button class="bag-c${o === it ? ' on' : ''}" data-i="${i}"><span class="bag-ic ${o.ic}"></span>${o.n ? `<em>${o.n}</em>` : ''}</button>`).join('')}</div>
+    <div class="bag-d"><div class="sm-h">${it.name}</div><div class="sm-rule"></div><p>${it.desc}</p></div></div></div>`, M => {
+    M.querySelector('[data-a=back]').onclick = () => back ? back() : menuClose();
+    M.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { bagSel = +b.dataset.i; openBag(back); });
+  });
 }
-function openShrine(first) { shFirst = !!first; S.paused = true; renderShrine(); SH.style.display = 'flex'; }
+
+
+// ---------------- 다크소울식 창: 타이틀·캐릭터 만들기·일시정지·화톳불·상태 ----------------
+// 공통: 짙은 바탕, 가는 금빛 선, 왼쪽 목록 / 오른쪽 설명. 버튼은 엄지로 누르기 좋게 큼직하게.
+const MN = document.getElementById('menu');
+let mnKind = null;
+function menuOpen(kind, html, bind) {
+  S.paused = true; mnKind = kind; MN.className = 'sm-' + kind; MN.innerHTML = html; MN.style.display = 'flex';
+  MN.querySelectorAll('button').forEach(b => b.addEventListener('click', () => SND.play('ui')));
+  bind && bind(MN);
+}
+function menuClose() { MN.style.display = 'none'; MN.innerHTML = ''; mnKind = null; S.paused = false; }
+const lvLine = () => PROG.job ? `${jobTitle()} · Lv ${jobLv(PROG.job)}` : '';
+function statusHtml() {
+  const id = PROG.job, p = S.p, st = PROG.stain;
+  const xpBar = id ? `<div class="sm-bar"><i style="width:${Math.round(jobXpFrac(id) * 100)}%"></i></div>` : '';
+  return `<div class="sm-h">${esc(PROG.name || '이름 없는 자')}</div><div class="sm-sub">${lvLine()}</div>${xpBar}
+    <table class="sm-st">
+      <tr><td>체력</td><td>${Math.ceil(p.hp)} / ${p.maxHp}</td></tr>
+      <tr><td>스태미너</td><td>${stamMax()}칸 · 구르기 1칸, 공격 ${atkCost(curJob().attack).toFixed(2)}칸</td></tr>
+      <tr><td>회복약</td><td>${S.mode === 'dungeon' ? S.potions + ' / ' : ''}${potMax()}${PROG.flask ? ` (약병 조각 ${PROG.flask})` : ''}</td></tr>
+      <tr><td>지닌 경험치</td><td>${S.held || 0} <span class="sm-dim">· 화톳불에서 레벨로 바뀐다</span></td></tr>
+      ${st ? `<tr><td>떨어뜨린 경험치</td><td>${st.xp} <span class="sm-dim">· ${STAGE_INFO[st.stage].name} ${st.room + 1}번째 방</span></td></tr>` : ''}
+      ${PROG.frags.length ? `<tr><td>칭호</td><td>${titles().slice(-2).join(' · ')}</td></tr>` : ''}
+    </table>`;
+}
+function openStatus(back) {
+  menuOpen('panel', `<div class="sm-panel"><div class="sm-top"><span class="sm-cap">상태</span><button class="sm-x" data-a="back">닫기</button></div><div class="sm-body">${statusHtml()}</div></div>`,
+    M => M.querySelector('[data-a=back]').onclick = () => back ? back() : menuClose());
+}
+function togglePause() {
+  if (!S || S.dead) return;
+  if (mnKind === 'pause') return menuClose();
+  if (S.paused) return;   // 다른 창이 열려 있으면 그대로
+  const items = [['resume', '계속한다'], ['status', '상태'], ['bag', '가방'], ['sound', '소리: ' + (PREF.sound ? '켬' : '끔')], ['low', '절전(30fps): ' + (PREF.low ? '켬' : '끔')]];
+  if (S.mode === 'dungeon') items.push(['leave', '마을로 돌아간다']);
+  menuOpen('pause', `<div class="sm-list"><div class="sm-cap">일시정지</div>${items.map(([a, t]) => `<button class="sm-item" data-a="${a}">${t}</button>`).join('')}</div>
+    <div class="sm-side">${S.mode === 'dungeon' ? `<div class="sm-sub">${STAGE_INFO[S.stage].name} · ${S.room + 1}번째 방</div>` : '<div class="sm-sub">이름 없는 야영지</div>'}<div class="sm-dim">지닌 경험치 ${S.held || 0}${S.mode === 'dungeon' ? ' · 돌아가면 레벨로 바뀐다' : ''}</div></div>`, M => {
+    M.querySelector('[data-a=resume]').onclick = menuClose;
+    M.querySelector('[data-a=status]').onclick = () => openStatus(() => { mnKind = null; S.paused = false; togglePause(); });
+    M.querySelector('[data-a=bag]').onclick = () => openBag(() => { mnKind = null; S.paused = false; togglePause(); });
+    M.querySelector('[data-a=sound]').onclick = () => { PREF.sound = !PREF.sound; savePref(); if (!PREF.sound) SND.boss(false); mnKind = null; S.paused = false; togglePause(); };
+    M.querySelector('[data-a=low]').onclick = () => { PREF.low = !PREF.low; savePref(); mnKind = null; S.paused = false; togglePause(); };
+    const lv = M.querySelector('[data-a=leave]'); if (lv) lv.onclick = () => { bankXp(); SND.boss(false); menuClose(); reset('town'); };
+  });
+}
+// 화톳불: 앉으면 체력·회복약이 차고 지닌 숙련을 새긴다. 마을 화톳불에서는 던전으로 내려가고, 던전 화톳불에서는 기술을 바꿀 수 있다
+function openBonfire() {
+  const town = S.mode === 'town', items = town ? [['go', '어둠 속으로 내려간다'], ['status', '상태'], ['bag', '가방'], ['bye', '일어선다']]
+    : [['forge', '기술을 가다듬는다'], ['status', '상태'], ['bag', '가방'], ['home', '마을로 돌아간다'], ['bye', '일어선다']];
+  menuOpen('pause', `<div class="sm-list"><div class="sm-cap">화톳불</div>${items.map(([a, t]) => `<button class="sm-item" data-a="${a}">${t}</button>`).join('')}</div>
+    <div class="sm-side"><div class="sm-sub">${esc(PROG.name || '이름 없는 자')} · ${lvLine()}</div>${S.banked ? `<div class="sm-dim">경험치를 레벨로 바꿨다 (+${S.banked})</div>` : ''}<div class="sm-dim">불이 몸을 데운다. 체력과 회복약 ${potMax()}개가 찼다</div></div>`, M => {
+    const on = (a, f) => { const b = M.querySelector(`[data-a=${a}]`); if (b) b.onclick = f; };
+    on('bye', menuClose); on('status', () => openStatus(() => { mnKind = null; S.paused = false; openBonfire(); })); on('bag', () => openBag(() => { mnKind = null; S.paused = false; openBonfire(); }));
+    on('go', () => { menuClose(); openStageSelect(); });
+    on('forge', () => { menuClose(); openLoadout(); });
+    on('home', () => { SND.boss(false); menuClose(); reset('town'); });
+  });
+}
+// 타이틀: 제목 + 이어서/시작. 처음이면 캐릭터 만들기(이름 + 직업)
+function openTitle() {
+  menuOpen('title', `<div class="sm-title"><div class="t-en">THE NAMELESS CROWN</div><div class="t-ko">이름을 삼키는 자</div>
+    <button class="sm-item t-go" data-a="go">${PROG.job ? '이어서 한다' : '눈을 뜬다'}</button>${PROG.job ? `<div class="sm-dim">${esc(PROG.name || '이름 없는 자')} · ${lvLine()}</div>` : ''}</div>`, M => {
+    M.querySelector('[data-a=go]').onclick = () => { SND.unlock(); if (PROG.job) menuClose(); else openCreate(); };
+  });
+}
+let crPick = 'knight';
+function openCreate() {
+  const J = JOBS[crPick];
+  menuOpen('panel', `<div class="sm-panel sm-create"><div class="sm-top"><span class="sm-cap">스스로 이름을 붙인다</span></div>
+    <div class="sm-split"><div class="sm-col">
+      <input class="sm-in" maxlength="10" placeholder="이름 없는 자" value="${esc(PROG.name || '')}">
+      ${Object.keys(JOBS).map(id => `<button class="sm-item${id === crPick ? ' on' : ''}" data-job="${id}" style="--c:${JOBS[id].color}"><b>${JOBS[id].name}</b><small>${JOBS[id].fam}</small></button>`).join('')}
+    </div><div class="sm-body">
+      <div class="sm-h" style="color:${J.color}">${J.name}</div><div class="sm-sub">${J.fam} 계열</div>
+      <table class="sm-st"><tr><td>공격</td><td>${J.atkDesc}</td></tr><tr><td>패시브</td><td>${J.passive}</td></tr>
+        <tr><td>스킬</td><td>${Object.keys(J.skills).map(l => `Lv${l} ${J.skills[l].name}`).join(' · ')}</td></tr>
+        <tr><td>전직</td><td>Lv5에 ${SUBS[crPick].map(o => o.name).join(' · ')} 중 하나</td></tr></table>
+      <div class="sm-dim">한 번 정한 직업은 바꿀 수 없다. 전직으로만 나아간다.</div>
+      <button class="sm-item t-go" data-a="start">이 모습으로 깨어난다</button>
+    </div></div></div>`, M => {
+    const inp = M.querySelector('.sm-in');
+    M.querySelectorAll('[data-job]').forEach(b => b.onclick = () => { PROG.name = inp.value.trim(); crPick = b.dataset.job; openCreate(); });
+    M.querySelector('[data-a=start]').onclick = () => {
+      PROG.name = inp.value.trim().slice(0, 10) || '이름 없는 자'; PROG.job = crPick; if (PROG.xp[PROG.job] === undefined) PROG.xp[PROG.job] = 0;
+      saveProg(); useJobLoadout(); saveLoadout(); menuClose(); reset('town'); };
+  });
+}
 
 // 모든 스크립트가 읽힌 뒤 게임 시작 (먼저 시작하면 다른 파일의 함수가 아직 없어서 검은 화면이 됨)
 useJobLoadout();
 reset(); requestAnimationFrame(frame);
-if (!PROG.job) openShrine(true);   // 처음 시작: 직업부터
+openTitle();   // 타이틀 → (처음이면) 캐릭터 만들기 → 마을 화톳불 앞
