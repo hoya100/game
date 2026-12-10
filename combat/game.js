@@ -97,8 +97,8 @@ function endLines() {   // 끝 화면: 숙련 결과 (큰 글씨는 '이름을 �
   const out = [];
   if (S.over === 'won') out.push(`${BOSSES[S.stage].name}${josa(BOSSES[S.stage].name)} 쓰러뜨렸다`);
   if (S.banked) out.push(`경험치 +${S.banked}` + (S.runLvUp ? `  ·  Lv ${S.runLvUp}` : ''));
-  if (S.runNew.length) out.push('얻음: ' + S.runNew.join(', '));
-  if (S.over === 'dead' && S.lostXp) out.push(`경험치 ${S.lostXp}을 쓰러진 자리에 떨어뜨렸다. 다시 가서 닿으면 되찾는다`);
+  if (S.runNew.length) out.push('손에 넣었다: ' + S.runNew.join(', '));
+  if (S.over === 'dead' && S.lostXp) out.push(`경험치 ${S.lostXp}이 죽은 자리에 남았다. 다시 죽기 전에 되찾아라`);
   if (S.over === 'dead' && S.checkpoint != null) out.push('화톳불에서 다시 일어난다');
   return out;
 }
@@ -108,7 +108,7 @@ function nearSpot() {
 }
 function useSpot() {
   const s = nearSpot(); if (!s || s.locked || (S.mode === 'dungeon' && !S.cleared)) return;
-  if (s.id === 'forge') { if (!PROG.job) openShrine(true); else openLoadout(); }
+  if (s.id === 'forge') { if (!PROG.job) openCreate(); else openLoadout(); }
   if (s.id === 'shrine') openShrine();
   if (s.id === 'gate') { if (S.mode === 'town') openStageSelect(); else { SND.play('door'); enterRoom(S.room + 1); } }
   if (s.id === 'fire') { restAtFire(s); openBonfire(); }
@@ -335,7 +335,7 @@ function threatSoon(win) {
     return false;
   };
   for (const b of S.shots) if (hitPath(b.x, b.y, b.vx, b.vy, b.r, 0)) return true;
-  for (const s of S.slams) if (s.t <= win && Math.hypot(s.x - p.x, s.y - p.y) < s.r + rad) return true;
+  for (const s of S.slams) if (s.t <= win && slamHits(s, p.x, p.y, rad)) return true;
   for (const h of S.rings) { const d = Math.hypot(h.x - p.x, h.y - p.y); for (let t = 0; t <= win; t += step) if (Math.abs(d - (h.r + h.speed * t)) < h.band + rad) return true; }
   for (const e of S.enemies) {
     if (e.kind === 'boss') { if (bossThreat(e, win, hitPath)) return true; continue; }
@@ -361,6 +361,7 @@ function damage(e, dmg, dir, kb = 1) {
   if (e.invuln > 0) { S.fx.push({ type: 'spark', x: e.x, y: e.y, dir, t: 0.12, max: 0.12, dim: true }); return; }
   if (e.gen && genOnHit(e, dmg, dir) === false) return;
   if (e.groggy > 0) dmg *= 2;   // 휘청일 때 두 배
+  if (e.kind === 'boss' && furnaceArmor(e)) { dmg *= STAGE_CFG.furnaceArmor; S.fx.push({ type: 'spark', x: e.x, y: e.y, dir, t: 0.12, max: 0.12, dim: true }); }   // 화로가 타는 동안 불꽃 갑옷
   if (e.opening > 0) dmg *= CFG.bossOpen.mul;   // 보스가 숨 고르는 틈
   if (e.kind === 'boss' && S.ultT > 0) dmg *= CFG.bossUlt.mul;   // 궁극기는 보스에게 절반
   if (e.kind === 'shield' && e.state !== 'rest' && e.state !== 'dash' && Math.abs(angDiff(dir + Math.PI, e.aimF ?? 0)) < CFG.enemies.shield.arc / 2) {   // 방패병: 앞은 막힌다
@@ -594,7 +595,8 @@ function updateHazards(dt) {
   if (S.mode === 'dungeon' && onSwamp(p.x, p.y)) { S.swampT -= dt; if (S.swampT <= 0) { S.swampT = CFG.swamp.tick; p.hp = Math.max(1, p.hp - CFG.swamp.dmg); S.edge = S.edge || { kind: 'poison', t: 0.25, max: 0.25 }; } } else S.swampT = 0;
   for (const s of S.slams) {
     s.t -= dt;
-    if (s.t <= 0) { if (Math.hypot(s.x - p.x, s.y - p.y) < s.r + p.size / 2) hitPlayer(s.dmg || CFG.boss.slam.damage, Math.atan2(p.y - s.y, p.x - s.x), !s.dmg); S.shake = Math.max(S.shake, 5); }
+    if (s.t <= 0) { if (s.col) burstParts(s.x + (s.arc ? Math.cos(s.a) * s.r * 0.5 : 0), s.y + (s.arc ? Math.sin(s.a) * s.r * 0.5 : 0), s.r * 0.5, 10, 'rgb(' + s.col + ')', 0.8);
+      if (slamHits(s, p.x, p.y, p.size / 2)) hitPlayer(s.dmg || CFG.boss.slam.damage, Math.atan2(p.y - s.y, p.x - s.x), !s.dmg); S.shake = Math.max(S.shake, 5); }
   }
   S.slams = S.slams.filter(s => s.t > 0);
   for (const h of S.rings) {
@@ -780,6 +782,7 @@ function drawEnemyUp(e) {
   standT(e.x + P.dx, e.y + P.dy, lift);
   if (P.sx !== 1 || P.sy !== 1) { g.translate(e.x, e.y); g.scale(P.sx, P.sy); g.translate(-e.x, -e.y); }
   if (e.state === 'spawn') g.globalAlpha = 0.35;
+  g.globalAlpha *= bossAlpha(e);
   ART.enemy(g, e, P); g.globalAlpha = 1;
 }
 function drawHud() {
@@ -831,7 +834,9 @@ function drawHud() {
     g.fillStyle = ready ? (b.id === 'ult' ? 'rgba(120,170,255,0.30)' : 'rgba(255,255,255,0.10)') : 'rgba(255,255,255,0.04)';
     g.beginPath(); g.arc(b.x, b.y, b.r, 0, 7); g.fill();
     g.strokeStyle = ready ? 'rgba(230,220,200,0.45)' : 'rgba(255,255,255,0.14)'; g.lineWidth = 2; g.beginPath(); g.arc(b.x, b.y, b.r, 0, 7); g.stroke();
+    if (b.slot !== undefined && p.silenced > 0) ready = false;
     if (icon) { g.globalAlpha = ready ? 0.85 : 0.3; ART.skillIcon(g, b.x, b.y, b.r * 1.3, icon[0], icon[1]); g.globalAlpha = 1; }
+    if (b.slot !== undefined && p.silenced > 0) ART.seal(g, b.x, b.y, b.r, S.t);   // 침묵: 기술 칸이 봉인된다
     if (frac > 0) ART.cooldown(g, b.x, b.y, b.r, frac, left);   // 쿨타임: 어두운 덮개 + 테두리 진행 막대 + 남은 초
     g.fillStyle = ready ? 'rgba(255,255,255,0.85)' : 'rgba(255,255,255,0.45)'; g.font = `bold ${Math.round(b.r * 0.36)}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillText(txt, b.x, b.y); g.textBaseline = 'alphabetic';

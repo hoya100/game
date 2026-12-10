@@ -1,5 +1,5 @@
 // 게임 전체 글씨체 하나로 (캔버스·화면 모두)
-const FONT = '"Gowun Batang", "Nanum Myeongjo", "Noto Serif KR", serif';
+const FONT = '"Nanum Myeongjo", "Noto Serif KR", "Gowun Batang", serif';
 // 전투 시제품 수치 (여기만 고치면 손맛 조정)
 'use strict';
 const TILE = 48, ROOM_W = 20, ROOM_H = 11;   // 방 크기(칸)

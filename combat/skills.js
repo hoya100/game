@@ -62,12 +62,14 @@ const subDmgMul = () => weakMul() * (isSub('berserk') ? 1 + SUB_CFG.bloodMax * M
 const takenMul = () => (isSub('guardian') ? SUB_CFG.earthTaken : 1) * (awk('lowArmor') && S.p.hp <= S.p.maxHp * AWAKEN.lowArmor.at ? AWAKEN.lowArmor.mul : 1);
 // 직업 고유 스킬: 칸에는 [모양, 성질, 'job:lv'] 로 들어간다
 const uniqueDef = uid => { const [j, l] = uid.split(':'); return JOBS[j].skills[l]; };
-const slotIcon = s => s[2] ? 'J:' + uniqueDef(s[2]).name[0] : s[0];   // 직업 스킬 아이콘은 이름 첫 글자
+const slotIcon = s => s[2] ? 'J:' + uniqueDef(s[2]).act : s[0];   // 직업 스킬 아이콘은 동작마다 룬 문자
 const moveCd = s => (s[2] ? uniqueDef(s[2]).cd : SHAPES[s[0]].cd * (slotMods(s).cd || 1)) * cdMul();
 // 장착 칸 s[3] = 이어서 나가는 두 번째 스킬 ('s:모양' 또는 'u:직업:레벨')
 const linkMove = s => !s[3] ? null : s[3][0] === 's' ? [s[3].slice(2), s[1]] : ['bolt', s[1], s[3].slice(2)];
 const slotCd = s => moveCd(s) + (s[3] ? moveCd(linkMove(s)) * SKILL_CFG.linkCd : 0);
-const uniqueOpen = uid => { const [j, l] = uid.split(':'); return j === PROG.job && jobLv(j) >= +l; };   // 그 직업일 때만
+// 섞은 상대(3단)의 기초 직업: 섞으면 그 직업의 고유 스킬 3개도 내 레벨에 맞춰 쓸 수 있다
+const partnerJob = () => { const m = mix(); if (!m) return null; const id = PROG.mix[PROG.job]; for (const j in SUBS) if (SUBS[j].some(o => o.id === id)) return j !== PROG.job ? j : null; return null; };
+const uniqueOpen = uid => { const [j, l] = uid.split(':'); return (j === PROG.job || j === partnerJob()) && curLv() >= +l; };   // 내 직업(+섞은 상대 직업)일 때만
 const slotName = s => (s[2] ? uniqueDef(s[2]).name : skillName(s[0], s[1])) + (s[3] ? ' + ' + moveName(linkMove(s)) : '');
 const slotMods = s => s[2] ? {} : {};
 const justWin = () => CFG.just.window + (PROG.job === 'knight' ? 0.05 : 0);

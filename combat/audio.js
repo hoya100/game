@@ -34,6 +34,9 @@ const SND = (() => {
     hurt() { noise(0.14, 'lowpass', 900, 200, 0.3); tone('sawtooth', 110, 55, 0.18, 0.1); },
     dodge() { noise(0.16, 'bandpass', 400, 1200, 0.1, 0.8); },
     just() { tone('sine', 1320, 0, 0.6, 0.14); tone('sine', 1980, 0, 0.5, 0.07, 0.02); },   // 맑은 종소리
+    bell() { tone('sine', 392, 0, 1.4, 0.12); tone('sine', 587, 0, 1.0, 0.06, 0.01); tone('sine', 1175, 0, 0.5, 0.03, 0.01); },   // 물밑의 종
+    parry() { tone('square', 1600, 1500, 0.25, 0.05); tone('sine', 2400, 0, 0.4, 0.05); },   // 칼날이 번뜩인다
+    summon() { tone('sawtooth', 60, 120, 0.6, 0.05); noise(0.6, 'bandpass', 300, 900, 0.06, 2); },
     tell() { tone('sawtooth', 80, 60, 0.4, 0.07); noise(0.35, 'lowpass', 300, 120, 0.1); },
     slam() { noise(0.3, 'lowpass', 500, 60, 0.35); tone('sine', 70, 35, 0.35, 0.25); },
     kill() { noise(0.2, 'lowpass', 700, 150, 0.15); },
