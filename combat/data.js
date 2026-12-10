@@ -130,6 +130,18 @@ const ELEMENTS = {
   ice:   { name: '냉기', color: '#7fd4ff', desc: '2초 동안 느려진다' },
   bolt:  { name: '번개', color: '#ffe45a', desc: '옆 적에게 튄다' },
   wind:  { name: '바람', color: '#9cf0b8', desc: '멀리 밀어낸다' },
+  // 1차 전직 속성(직업마다 하나 고정, 유저가 고르지 않는다)
+  holy:   { name: '성광', color: '#fff0a8', desc: '맞히면 체력 1 회복' },
+  dark:   { name: '암흑', color: '#8a6cff', desc: '맞은 적 옆으로 어둠이 번진다(40%)' },
+  blood:  { name: '피',   color: '#d8323c', desc: '' },
+  earth:  { name: '대지', color: '#b08a58', desc: '' },
+  curse:  { name: '저주', color: '#b45cff', desc: '3초 동안 받는 피해 +25%' },
+  shadow: { name: '그림자', color: '#6a7088', desc: '' },
+  poison: { name: '맹독', color: '#8ae04a', desc: '3초 동안 독이 퍼진다' },
+  flash:  { name: '섬광', color: '#f4f8ff', desc: '' },
+  nature: { name: '자연', color: '#6ccf7a', desc: '' },
+  wild:   { name: '야성', color: '#e09a50', desc: '' },
+  death:  { name: '죽음', color: '#a0b4a8', desc: '' },
 };
 const SKILL_CFG = { burnTick: 0.5, burnDmg: 4, burnTime: 2, slowTime: 2, slowMul: 0.5, chainRange: 170, chainMul: 0.6, windKnock: 3,
   ultMul: 3, ultGap: 0.35, linkGap: 0.35, linkCd: 0.6, fuseMul: 0.55, fuseMax: 4 };   // 합체: ②는 닿은 곳에서 위력 ×0.55로 터짐   // 연결 스킬: 두 번째는 0.35초 뒤, 쿨은 첫 쿨 + 두 번째 쿨×0.6   // 궁극기: 앞 두 스킬의 모양을 순서대로, 세 스킬의 성질을 모두 더해 위력 ×3
@@ -146,7 +158,7 @@ function saveLoadout() { try { localStorage.setItem('combat_loadout_v2', JSON.st
 // 직업 고유 스킬도 그 직업일 때만. 기사가 마법을 쓰는 식의 어색함을 막는다(개연성).
 const ELEM_LV = { fire: 1, ice: 2, bolt: 4, wind: 6 };
 // skills: 숙련 Lv1/5/10에 얻는 직업 고유 동작 스킬(act). 성질은 공방에서 따로 골라 붙인다. 얻은 스킬은 다른 직업에서도 장착·궁극기 재료로 사용 가능(궁극기면 크게 발동).
-// train: Lv5·Lv10 단련 갈림길. 둘 중 하나를 고르고(언제든 바꿀 수 있음), 그 직업일 때 효과가 붙는다.
+// train: Lv10 단련 갈림길(둘 중 하나, 언제든 바꿀 수 있음). Lv5는 1차 전직(SUBS), Lv15는 TRAIN15.
 const JOBS = {
   knight:   { name: '기사',   fam: '전사', color: '#e0b060', atkDesc: '넓게 베기',
               attack: { kind: 'melee', range: 64, arc: 1.4, dmg: 12, cd: 0.32 },
@@ -154,24 +166,21 @@ const JOBS = {
               skills: { 1: { name: '방패 막기', act: 'guard', cd: 4, desc: '0.6초 정면을 막고, 막자마자 반격한다(저스트 효과)' },
                         5: { name: '도약 내려찍기', act: 'leap', cd: 6, desc: '가까운 적에게 뛰어올라 내려찍는다(공중 무적)' },
                         10: { name: '반격 자세', act: 'stance', cd: 16, desc: '4초 동안 모든 공격을 막고 자동으로 반격한다' } },
-              train: { 5: [{ id: 'a', name: '받아치기', desc: '저스트 후 다음 공격 ×2' }, { id: 'b', name: '검술', desc: '기본 공격 +30%' }],
-                       10: [{ id: 'a', name: '수호', desc: '최대 체력 +30' }, { id: 'b', name: '궁극', desc: '저스트 때 궁극기 -30초' }] } },
+              train: { 10: [{ id: 'a', name: '수호', desc: '최대 체력 +30' }, { id: 'b', name: '궁극', desc: '저스트 때 궁극기 -30초' }] } },
   mage:     { name: '마법사', fam: '마법', color: '#a596ff', atkDesc: '마력탄 쏘기(멀리서 안전, 약함)',
               attack: { kind: 'ranged', dmg: 9, cd: 0.4, speed: 540 },
               passive: '스킬 쿨타임 -20%', shapes: { 1: 'bolt', 3: 'fan', 7: 'nova' },
               skills: { 1: { name: '순간이동', act: 'blink', cd: 3.5, desc: '짧게 순간이동하고, 떠난 자리가 작게 터진다' },
                         5: { name: '지연 폭발', act: 'rune', cd: 5, desc: '적 발밑에 마법진을 깔고, 1초 뒤 크게 터진다' },
                         10: { name: '유성우', act: 'meteor', cd: 12, desc: '적 셋에게 차례로 유성이 떨어진다' } },
-              train: { 5: [{ id: 'a', name: '사거리', desc: '마력탄 속도·사거리 +40%' }, { id: 'b', name: '집중', desc: '스킬 위력 +25%' }],
-                       10: [{ id: 'a', name: '시전', desc: '궁극기 시전 0.4초' }, { id: 'b', name: '연발', desc: '마력탄 2발' }] } },
+              train: { 10: [{ id: 'a', name: '시전', desc: '궁극기 시전 0.4초' }, { id: 'b', name: '연발', desc: '마력탄 2발' }] } },
   rogue:    { name: '도적',   fam: '기동', color: '#7fe0a0', atkDesc: '빠른 찌르기, 25% 치명타(×2)',
               attack: { kind: 'melee', range: 52, arc: 1.1, dmg: 8, cd: 0.2, crit: 0.25 },
               passive: '회피 스태미너 4칸', shapes: { 1: 'dagger', 3: 'lance', 7: 'fan' },
               skills: { 1: { name: '연막', act: 'smoke', cd: 8, desc: '2.5초 숨는다(적이 놓친다). 숨은 채 첫 공격 ×3' },
                         5: { name: '표창', act: 'knives', cd: 3, desc: '꿰뚫는 표창 세 개를 던진다' },
                         10: { name: '그림자 분신', act: 'clone', cd: 14, desc: '5초 동안 분신이 내 기본 공격을 따라 한다' } },
-              train: { 5: [{ id: 'a', name: '급소', desc: '치명타 40%' }, { id: 'b', name: '질주', desc: '이동 속도 +20%' }],
-                       10: [{ id: 'a', name: '잔상', desc: '회피 무적 +50%' }, { id: 'b', name: '연격', desc: '공격 속도 +30%' }] } },
+              train: { 10: [{ id: 'a', name: '잔상', desc: '회피 무적 +50%' }, { id: 'b', name: '연격', desc: '공격 속도 +30%' }] } },
   // 소환사 = 정령술사. 계약한 골렘(땅의 정령)이 늘 곁에 있고, 본인은 약한 정령 화살로 '표식'을 찍어 소환수를 지휘한다.
   // 균형: 본인 화력은 가장 낮고 체력도 85%. 골렘은 보스를 끌지 못하고, 쓰러지면 잠시 뒤 다시 생긴다.
   summoner: { name: '소환사', fam: '소환', color: '#ff9ad0', atkDesc: '정령 화살(약함) + 맞힌 적에 표식: 소환수가 집중, 피해 +25%',
@@ -180,19 +189,38 @@ const JOBS = {
               skills: { 1: { name: '골렘 도발', act: 'taunt', cd: 10, desc: '4초 동안 주변 적이 골렘만 노린다. 골렘이 받는 피해 절반' },
                         5: { name: '골렘 거대화', act: 'golemUp', cd: 14, desc: '골렘을 살리고 8초 동안 키운다. 위력 2배' },
                         10: { name: '정령왕', act: 'king', cd: 20, desc: '8초 동안 정령왕이 나와 표식 붙은 적 자리를 크게 터뜨린다' } },
-              train: { 5: [{ id: 'a', name: '무리', desc: '정령 소환 +1마리' }, { id: 'b', name: '힘', desc: '소환수 위력 +40%' }],
-                       10: [{ id: 'a', name: '재생', desc: '골렘이 3초 만에 돌아온다' }, { id: 'b', name: '바위', desc: '골렘 체력 2배' }] } },
+              train: { 10: [{ id: 'a', name: '재생', desc: '골렘이 3초 만에 돌아온다' }, { id: 'b', name: '바위', desc: '골렘 체력 2배' }] } },
 };
 const SUMMON = { golemHp: 60, golemDmg: 7, golemCd: 1.1, golemSpeed: 55, respawn: 8, taunt: 260, markTime: 3, markMul: 1.25 };
-// 전직: Lv5·10·15 갈림길마다 단련 둘 또는 전직. 전직을 고른 수만큼 단계가 오른다(1단계 = 직업다운 특기, 2단계 = 스킬 위력 +15%, 3단계 = 궁극기 위력 ×4)
-const ADV = {
-  knight:   { name: '마검사',   desc: '검에 성질을 싣는다(화염·냉기·번개·바람)' },
-  mage:     { name: '원소술사', desc: '합체 ② 위력 +40%, 한 번에 두 번 더 터진다' },
-  rogue:    { name: '암살자',   desc: '치명타 확률 +30%' },
-  summoner: { name: '정령술사', desc: '정령 하나 더, 골렘 체력 +50%' },
+// 1차 전직(2단): Lv5에 계열마다 넷 중 하나. 한 번 고르면 바꿀 수 없다. 속성은 직업마다 고정(모든 스킬에 붙음).
+// 섞인 직업(3단, 전직서)·별칭(4단)·진명(5단)은 아직.
+const SUBS = {
+  knight: [
+    { id: 'paladin',  name: '성기사',   el: 'holy',  desc: '맞히면 체력 1 회복' },
+    { id: 'darkknt',  name: '흑기사',   el: 'dark',  desc: '맞은 적 옆으로 어둠이 번진다(40%)' },
+    { id: 'berserk',  name: '광전사',   el: 'blood', desc: '잃은 체력만큼 위력이 오른다(최대 +50%)' },
+    { id: 'guardian', name: '수호기사', el: 'earth', desc: '받는 피해 -25%' } ],
+  mage: [
+    { id: 'pyro',     name: '화염술사', el: 'fire',  desc: '모든 마법이 불태운다' },
+    { id: 'cryo',     name: '빙결술사', el: 'ice',   desc: '모든 마법이 느리게 한다' },
+    { id: 'storm',    name: '뇌전술사', el: 'bolt',  desc: '모든 마법이 옆 적에게 튄다' },
+    { id: 'warlock',  name: '흑마법사', el: 'curse', desc: '맞은 적은 3초 동안 받는 피해 +25%' } ],
+  rogue: [
+    { id: 'assassin', name: '암살자',   el: 'shadow', desc: '회피한 뒤 1초 동안 위력 ×1.6' },
+    { id: 'poisoner', name: '독술사',   el: 'poison', desc: '맞은 적에게 3초 독' },
+    { id: 'hunter',   name: '사냥꾼',   el: 'wind',   desc: '맞은 적을 멀리 밀어낸다' },
+    { id: 'blade',    name: '검무사',   el: 'flash',  desc: '공격 속도 +25%, 치명타 +15%' } ],
+  summoner: [
+    { id: 'elemnt',   name: '정령술사', el: 'nature', desc: '소환수 위력 +30%' },
+    { id: 'golemer',  name: '골렘술사', el: 'earth',  desc: '골렘 체력 2배, 위력 +30%' },
+    { id: 'tamer',    name: '야수조련사', el: 'wild', desc: '정령 +1마리, 소환수 위력 +15%' },
+    { id: 'necro',    name: '네크로맨서', el: 'death', desc: '적이 쓰러지면 그 자리에서 망령이 6초 싸운다' } ],
 };
-const ADV_TIER = { 2: '스킬 위력 +15%', 3: '궁극기 위력 ×4' };
+const SUB_CFG = { holyHeal: 1, darkR: 70, darkMul: 0.4, bloodMax: 0.5, earthTaken: 0.75, curseTime: 3, curseMul: 1.25,
+  shadowTime: 1, shadowMul: 1.6, poisonTime: 3, poisonDmg: 4, bladeCd: 0.75, bladeCrit: 0.15, necroLife: 6 };
 const TRAIN15 = [{ id: 'a', name: '불굴', desc: '최대 체력 +40' }, { id: 'b', name: '숙달', desc: '쿨타임 -15%' }];
 const JOB_CFG = { maxLv: 15, xpPer: lv => 25 * lv, killXp: { charger: 8, shooter: 8, boss: 80 } };
-let PROG = (() => { try { const v = JSON.parse(localStorage.getItem('combat_prog_v2')); if (v && v.xp) { v.train = v.train || {}; return v; } } catch (e) {} return { job: null, xp: {}, train: {} }; })();   // 처음엔 직업 없음 → 시작할 때 고름
+let PROG = (() => { try { const v = JSON.parse(localStorage.getItem('combat_prog_v2')); if (v && v.xp) { v.train = v.train || {};
+  for (const j in v.train) { const t = v.train[j]; if (!(SUBS[j] || []).some(o => o.id === t[5])) delete t[5]; for (const l of [10, 15]) if (t[l] === 'c') delete t[l]; }   // 옛 저장(단련 a/b·옛 전직 c) 정리
+  return v; } } catch (e) {} return { job: null, xp: {}, train: {} }; })();   // 처음엔 직업 없음 → 시작할 때 고름
 function saveProg() { try { localStorage.setItem('combat_prog_v2', JSON.stringify(PROG)); } catch (e) {} }

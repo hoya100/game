@@ -6,7 +6,7 @@ function jobLv(id) { let xp = PROG.xp[id] || 0, lv = 1; while (lv < JOB_CFG.maxL
 function jobXpFrac(id) { let xp = PROG.xp[id] || 0, lv = 1; while (lv < JOB_CFG.maxLv && xp >= JOB_CFG.xpPer(lv)) { xp -= JOB_CFG.xpPer(lv); lv++; } return lv >= JOB_CFG.maxLv ? 1 : xp / JOB_CFG.xpPer(lv); }
 // 부품이 지금 직업에서 열리는 레벨 (그 직업 것이 아니면 null)
 function partLv(kind, key) {
-  if (kind === 'el') return PROG.job === 'mage' || advIs('knight') ? ELEM_LV[key] : null;   // 성질은 마법사(와 마검사)만   // 성질은 마법사만
+  if (kind === 'el') { const u = sub(); if (u) return key === u.el ? 1 : null; return PROG.job === 'mage' ? ELEM_LV[key] : key === 'none' ? 1 : null; }   // 1차 전직 뒤엔 그 속성 하나만, 그 전엔 마법사만 성질을 고른다
   const sh = curJob().shapes; for (const l in sh) if (sh[l] === key) return +l; return null;
 }
 function partOpen(kind, key) { const l = partLv(kind, key); return l != null && curLv() >= l; }
@@ -31,16 +31,21 @@ function sanitizeLoadout() {   // 잠겼거나 다른 직업 것은 그 직업 �
 }
 const curJob = () => JOBS[PROG.job || 'knight'], curLv = () => PROG.job ? jobLv(PROG.job) : 1;
 // 단련: 지금 직업이 lv 갈림길에서 opt를 골랐고 그 레벨에 닿았는가
-const advTier = () => PROG.job ? [5, 10, 15].filter(l => T(PROG.job, l, 'c')).length : 0, advIs = j => PROG.job === j && advTier() >= 1;
-const jobTitle = () => advIs(PROG.job) ? ADV[PROG.job].name : curJob().name;
-const ultMulNow = () => SKILL_CFG.ultMul + (advTier() >= 3 ? 1 : 0);
+// 1차 전직: Lv5에 고른 하위 직업(지금 직업 것만). isSub('paladin') 처럼 확인
+const subOf = j => { const id = (PROG.train[j] || {})[5]; return id && jobLv(j) >= 5 ? (SUBS[j] || []).find(o => o.id === id) || null : null; };
+const sub = () => PROG.job ? subOf(PROG.job) : null, isSub = id => { const u = sub(); return !!u && u.id === id; };
+const jobTitle = () => (sub() || curJob()).name;
+const ultMulNow = () => SKILL_CFG.ultMul;
 const T = (job, lv, opt) => PROG.job === job && (PROG.train[job] || {})[lv] === opt && jobLv(job) >= lv;
-const nextHitMul = () => T('knight', 5, 'a') ? 2 : CFG.just.nextHit, atkDmgMul = () => T('knight', 5, 'b') ? 1.3 : 1;
+const nextHitMul = () => CFG.just.nextHit, atkDmgMul = () => 1;
 const maxHp = () => Math.round(CFG.player.hp * (curJob().hpMul || 1)) + (T('knight', 10, 'a') ? 30 : 0) + (T(PROG.job, 15, 'a') ? 40 : 0), ultCut = () => T('knight', 10, 'b') ? 30 : CFG.just.ultCut;
-const rangedMul = () => T('mage', 5, 'a') ? 1.4 : 1, skillDmgMul = () => (T('mage', 5, 'b') ? 1.25 : PROG.job === 'mage' ? 1 : 1.2) * (advTier() >= 2 ? 1.15 : 1);   // 성질 없는 직업은 스킬 위력 +20%
+const rangedMul = () => 1, skillDmgMul = () => PROG.job === 'mage' ? 1 : 1.2;   // 성질 없는 직업은 스킬 위력 +20%
 const ultCast = () => T('mage', 10, 'a') ? 0.4 : CFG.ult.cast, rangedCount = () => T('mage', 10, 'b') ? 2 : 1;
-const critChance = A => (T('rogue', 5, 'a') ? 0.4 : (A.crit || 0)) + (advIs('rogue') ? 0.3 : 0), moveMul = () => T('rogue', 5, 'b') ? 1.2 : 1;
-const iframeMul = () => T('rogue', 10, 'a') ? 1.5 : 1, atkCdMul = () => T('rogue', 10, 'b') ? 0.7 : 1;
+const critChance = A => (A.crit || 0) + (isSub('blade') ? SUB_CFG.bladeCrit : 0), moveMul = () => 1;
+const iframeMul = () => T('rogue', 10, 'a') ? 1.5 : 1, atkCdMul = () => (T('rogue', 10, 'b') ? 0.7 : 1) * (isSub('blade') ? SUB_CFG.bladeCd : 1);
+// 1차 전직 상시 효과: 광전사(잃은 체력만큼 위력), 암살자(회피 직후 위력), 수호기사(받는 피해 감소)
+const subDmgMul = () => (isSub('berserk') ? 1 + SUB_CFG.bloodMax * Math.max(0, 1 - S.p.hp / S.p.maxHp) : 1) * (isSub('assassin') && S.p.dodgeAge < SUB_CFG.shadowTime ? SUB_CFG.shadowMul : 1);
+const takenMul = () => isSub('guardian') ? SUB_CFG.earthTaken : 1;
 // 직업 고유 스킬: 칸에는 [모양, 성질, 'job:lv'] 로 들어간다
 const uniqueDef = uid => { const [j, l] = uid.split(':'); return JOBS[j].skills[l]; };
 const slotIcon = s => s[2] ? 'J:' + uniqueDef(s[2]).name[0] : s[0];   // 직업 스킬 아이콘은 이름 첫 글자
@@ -56,6 +61,7 @@ const stamMax = () => CFG.dodge.staminaMax + (PROG.job === 'rogue' ? 1 : 0);
 const cdMul = () => (PROG.job === 'mage' ? 0.9 : 1) * (T(PROG.job, 15, 'b') ? 0.85 : 1);
 function gainXp(kind) {
   const before = jobLv(PROG.job);
+  if (isSub('necro')) addSpirit(['death'], 1.2 * sumPow(), SUB_CFG.necroLife);   // 네크로맨서: 쓰러진 적에서 망령
   PROG.xp[PROG.job] = (PROG.xp[PROG.job] || 0) + (JOB_CFG.killXp[kind] || 0); S.runXp += JOB_CFG.killXp[kind] || 0;
   const after = jobLv(PROG.job);
   for (let lv = before + 1; lv <= after; lv++) {
@@ -85,7 +91,7 @@ function startRunJob() {   // 던전 시작 때 직업 패시브 적용
 }
 
 const skillName = (shape, el) => (el === 'none' ? '' : ELEMENTS[el].name + ' ') + SHAPES[shape].name;
-const defEl = () => PROG.job === 'mage' ? 'fire' : 'none';
+const defEl = () => sub() ? sub().el : PROG.job === 'mage' ? 'fire' : 'none';
 const moveName = s => s[2] ? uniqueDef(s[2]).name : SHAPES[s[0]].name;
 function ultParts() {   // 앞 두 재료의 동작(모양 또는 직업 스킬)이 차례로, 성질은 셋 다
   const s = LOADOUT.ult;
@@ -104,7 +110,7 @@ function castSkill(i) {
   const s = LOADOUT.skills[i], [shape, el] = s, mods = slotMods(s);
   S.skillCd[i] = slotCd(s);
   const L = linkMove(s);   // 합체: ①이 가는 길, ②가 닿은 곳에서 터지는 것 (기본·직업 스킬 모두)
-  FUSE = L ? { shape: L[2] ? 'u:' + L[2] : L[0], els: [el], mul: skillDmgMul() * SKILL_CFG.fuseMul * (advIs('mage') ? 1.4 : 1) } : null;
+  FUSE = L ? { shape: L[2] ? 'u:' + L[2] : L[0], els: [el], mul: skillDmgMul() * SKILL_CFG.fuseMul } : null;
   if (s[2]) doAction(uniqueDef(s[2]).act, [el], skillDmgMul()); else fireShape(shape, [el], (mods.dmg || 1) * skillDmgMul(), false, mods); FUSE = null;
 }
 function releaseUlt() {
@@ -132,7 +138,7 @@ const JOB_PL = { guard: '방패 충격파가 밀어낸다', stance: '반격 베�
 const actOf = m => m[2] ? uniqueDef(m[2]).act : null;
 function fuseDesc(s) { const L = linkMove(s); if (!L) return null; const a = s[2] ? JOB_PATH[actOf(s)] : PATH_DESC[s[0]], b = L[2] ? JOB_PL[actOf(L)] : PL_DESC[L[0]]; return `${a} ${b}`; }
 function firePayload(P, x, y, dir, ex) {
-  if ((P.n = (P.n || 0) + 1) > SKILL_CFG.fuseMax + (advIs('mage') ? 2 : 0)) return;   // 한 번 쓸 때 ②는 최대 fuseMax번
+  if ((P.n = (P.n || 0) + 1) > SKILL_CFG.fuseMax) return;   // 한 번 쓸 때 ②는 최대 fuseMax번
   const F = FUSE; FUSE = null; try { firePayload2(P, x, y, dir, ex); } finally { FUSE = F; }
 }
 function jobPayload(act, x, y, dir, ex, mul, els) {   // 직업 스킬이 ②일 때: 그 자리에서 작게
@@ -218,8 +224,13 @@ function fireShape(shape, els, mul, big, mods = {}) {
 
 // 맞힌 적에게 성질 효과. 같은 성질이 겹치면 더 세짐
 function applyHit(e, dmg, dir, els, chained) {
-  const n = k => els.filter(x => x === k).length;
+  const n = k => els.filter(x => x === k).length, C = SUB_CFG;
+  dmg *= subDmgMul(); if (e.cursed > 0) dmg *= C.curseMul;
   damage(e, dmg, dir, 1 + n('wind') * (SKILL_CFG.windKnock - 1));
+  if (n('holy')) S.p.hp = Math.min(S.p.maxHp, S.p.hp + C.holyHeal);
+  if (n('curse')) e.cursed = C.curseTime;
+  if (n('poison')) { e.burn = C.poisonTime; e.burnDmg = C.poisonDmg * n('poison'); e.burnT = e.burnT || SKILL_CFG.burnTick; }
+  if (n('dark') && !chained) for (const o of S.enemies) if (o !== e && o.state !== 'spawn' && Math.hypot(o.x - e.x, o.y - e.y) < C.darkR + o.r) applyHit(o, dmg * C.darkMul, Math.atan2(o.y - e.y, o.x - e.x), els, true);
   if (n('fire')) { e.burn = SKILL_CFG.burnTime; e.burnDmg = SKILL_CFG.burnDmg * n('fire'); e.burnT = e.burnT || SKILL_CFG.burnTick; }
   if (n('ice')) e.slow = SKILL_CFG.slowTime * n('ice');
   if (n('bolt') && !chained) {

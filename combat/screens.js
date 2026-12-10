@@ -126,14 +126,14 @@ function renderShrine() {
   SH.innerHTML = `<div class="sh-head">${head}</div>
   <div class="sh-cards">${Object.keys(JOBS).map(id => { const J = JOBS[id], lv = jobLv(id), on = PROG.job === id, used = PROG.xp[id] !== undefined, tr = PROG.train[id] || {};
     return `<div class="sh-card${on ? ' on' : ''}" style="--c:${J.color}">
-      <div class="sh-name"><b>${[5, 10, 15].some(l => tr[l] === 'c' && lv >= l) ? ADV[id].name : J.name}</b><small>${J.fam}</small><span>Lv ${lv}</span></div>
+      <div class="sh-name"><b>${(subOf(id) || J).name}</b><small>${J.fam}${subOf(id) ? ' · ' + ELEMENTS[subOf(id).el].name : ''}</small><span>Lv ${lv}</span></div>
       <div class="sh-bar"><i style="width:${Math.round(jobXpFrac(id) * 100)}%"></i></div>
       <div class="sh-row"><em>공격</em>${J.atkDesc}</div>
       <div class="sh-row"><em>패시브</em>${J.passive}</div>
       <div class="sh-row"><em>모양</em>${Object.keys(J.shapes).map(l => `<span class="${used && lv >= +l ? 'got' : 'no'}">Lv${l} ${SHAPES[J.shapes[l]].name}</span>`).join(' · ')}</div>
       <div class="sh-row"><em>스킬</em>${Object.keys(J.skills).map(l => `<span class="${used && lv >= +l ? 'got' : 'no'}">Lv${l} ${J.skills[l].name}</span>`).join(' · ')}</div>
-      ${shFirst || !on ? '' : [5, 10, 15].map(l => `<div class="sh-tr"><em>Lv${l}</em>${[...(J.train[l] || TRAIN15), (n => ({ id: 'c', name: n === 1 ? '전직: ' + ADV[id].name : '전직 ' + n + '단계', desc: n === 1 ? ADV[id].desc : ADV_TIER[n] }))([5, 10, 15].filter(k => k < l && tr[k] === 'c').length + 1)].map(o =>
-        `<button class="lo-opt${tr[l] === o.id ? ' on' : ''}" data-tr="${id},${l},${o.id}" ${lv < l || !used ? 'disabled' : ''}><b>${o.name}</b><small>${o.desc}</small></button>`).join('')}</div>`).join('')}
+      ${shFirst || !on ? '' : `<div class="sh-row"><em>Lv5</em>전직한다. 넷 중 하나, 한 번 고르면 바꿀 수 없다. 속성이 모든 스킬에 붙는다.</div>` + [5, 10, 15].map(l => `<div class="sh-tr"><em>Lv${l}</em>${(l === 5 ? SUBS[id].map(o => ({ id: o.id, name: o.name + ' · ' + ELEMENTS[o.el].name, desc: o.desc })) : J.train[l] || TRAIN15).map(o =>
+        `<button class="lo-opt${tr[l] === o.id ? ' on' : ''}" data-tr="${id},${l},${o.id}" ${lv < l || !used || (l === 5 && tr[5] && tr[5] !== o.id) ? 'disabled' : ''}><b>${o.name}</b><small>${o.desc}</small></button>`).join('')}</div>`).join('')}
       <button class="lo-opt sh-pick${on ? ' on' : ''}" data-job="${id}" ${on ? 'disabled' : ''}>${on ? '사용 중' : '이 직업으로'}</button>
     </div>`; }).join('')}</div>`;
   const x = SH.querySelector('.sh-x'); if (x) x.onclick = () => { SH.style.display = 'none'; S.paused = false; };
@@ -141,7 +141,9 @@ function renderShrine() {
     PROG.job = b.dataset.job; if (PROG.xp[PROG.job] === undefined) PROG.xp[PROG.job] = 0; saveProg(); useJobLoadout(); saveLoadout();
     if (shFirst) { shFirst = false; SH.style.display = 'none'; S.paused = false; } else renderShrine();
   });
-  SH.querySelectorAll('[data-tr]').forEach(b => b.onclick = () => { const [j, l, o] = b.dataset.tr.split(','); (PROG.train[j] = PROG.train[j] || {})[l] = o; saveProg(); renderShrine(); });
+  SH.querySelectorAll('[data-tr]').forEach(b => b.onclick = () => { const [j, l, o] = b.dataset.tr.split(','), t = PROG.train[j] = PROG.train[j] || {};
+    if (l === '5' && t[5]) return;   // 전직은 한 번만
+    t[l] = o; saveProg(); if (l === '5') { useJobLoadout(); saveLoadout(); } renderShrine(); });
 }
 function openShrine(first) { shFirst = !!first; S.paused = true; renderShrine(); SH.style.display = 'flex'; }
 

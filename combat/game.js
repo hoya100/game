@@ -158,7 +158,7 @@ function press(id) {
     p.atkCd = A.cd * atkCdMul();
     const tgt = nearest(A.kind === 'ranged' ? 600 : A.range + 60); if (tgt) p.face = Math.atan2(tgt.y - p.y, tgt.x - p.x);
     const power = p.empower; p.empower = false;
-    let dmg = A.dmg * (power ? nextHitMul() : 1) * atkDmgMul();
+    let dmg = A.dmg * (power ? nextHitMul() : 1) * atkDmgMul() * subDmgMul();
     if (Math.random() < critChance(A)) dmg *= 2;
     if (p.ambush) { dmg *= 3; p.ambush = false; S.stealth = 0; }   // 은신 중 첫 공격
     if (A.kind === 'command') { commandShot(A, dmg); return; }
@@ -242,7 +242,7 @@ function hitPlayer(dmg, dir, unblockable) {   // unblockable: 방어 깨기(내�
     return false;
   }
   if (p.hurt > 0) return false;
-  p.hp -= dmg; p.hurt = CFG.hurtInvuln; S.stats.hits++;
+  p.hp -= dmg * takenMul(); p.hurt = CFG.hurtInvuln; S.stats.hits++;
   moveBody(p, Math.cos(dir) * 24, Math.sin(dir) * 24, p.size / 2);
   S.edge = { kind: 'hurt', t: 0.4, max: 0.4 }; S.hitstop = CFG.feel.hurtStop; S.shake = CFG.feel.shakeHurt;
   if (p.hp <= 0) { p.hp = 0; S.dead = true; S.over = 'dead'; S.shake = 0; S.hitstop = 0; S.edge = null; S.slowLeft = 0;
@@ -283,7 +283,7 @@ function update(rdt) {
   const dt0 = dt;
   for (const e of S.enemies) {
     const dt = dt0 * (e.slow > 0 ? SKILL_CFG.slowMul : 1);
-    e.slow -= dt0; tickBurn(e, dt0);
+    e.slow -= dt0; e.cursed -= dt0; tickBurn(e, dt0);
     const tg = enemyTarget(e);   // 보통은 주인공, 은신·골렘이면 다른 곳
     const c = CFG.enemies[e.kind], dx = tg.x - e.x, dy = tg.y - e.y, d = Math.hypot(dx, dy), toP = Math.atan2(dy, dx);
     e.flash -= dt; e.timer -= dt;
