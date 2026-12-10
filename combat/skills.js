@@ -37,14 +37,20 @@ const subOf = j => { const id = (PROG.train[j] || {})[5]; return id && jobLv(j) 
 const mixOf = j => { const u = subOf(j), m = PROG.mix[j]; return u && m ? MIXES.find(x => (x[0] === u.id && x[1] === m) || (x[1] === u.id && x[0] === m)) || null : null; };
 const mixFor = (subId, scroll) => MIXES.find(x => (x[0] === subId && x[1] === scroll) || (x[1] === subId && x[0] === scroll)) || null;
 const mix = () => PROG.job ? mixOf(PROG.job) : null;
-const sub = () => { const u = PROG.job ? subOf(PROG.job) : null, m = mix(); return u && m ? Object.assign({}, u, { name: m[2], el: m[3] }) : u; };
+const aliasOn = () => { const m = mix(); return !!m && !!PROG.alias[PROG.job] && jobLv(PROG.job) >= NAME_CFG.aliasLv; };
+const trueOn = () => aliasOn() && !!PROG.trueName[PROG.job];
+const canAlias = () => { const m = mix(); return !!m && !PROG.alias[PROG.job] && jobLv(PROG.job) >= NAME_CFG.aliasLv && PROG.frags.includes(m[5]); };
+const sub = () => { const u = PROG.job ? subOf(PROG.job) : null, m = mix(); if (!u || !m) return u;
+  const name = trueOn() ? PROG.trueName[PROG.job] + ' ' + m[2] : aliasOn() ? m[4] + ' ' + m[2] : m[2]; return Object.assign({}, u, { name, el: m[3] }); };
+// 진명 추천: 쓰러뜨린 보스에서 따온 말, 최대 3개(최근 보스 먼저)
+const trueSuggest = () => { const m = mix(); return [...new Set(PROG.frags.slice().reverse().flatMap(n => (BOSSES[n] || { words: [] }).words))].filter(w => !m || w !== m[4]).slice(0, 3); };
 const isSub = id => { const u = PROG.job ? subOf(PROG.job) : null; return !!u && (u.id === id || PROG.mix[PROG.job] === id && !!mix()); };
 const jobTitle = () => (sub() || curJob()).name;
-const ultMulNow = () => SKILL_CFG.ultMul;
+const ultMulNow = () => SKILL_CFG.ultMul * (aliasOn() ? 1 + NAME_CFG.aliasUlt : 1);
 const T = (job, lv, opt) => PROG.job === job && (PROG.train[job] || {})[lv] === opt && jobLv(job) >= lv;
 const nextHitMul = () => CFG.just.nextHit, atkDmgMul = () => 1;
 const maxHp = () => Math.round(CFG.player.hp * (curJob().hpMul || 1)) + (T('knight', 10, 'a') ? 30 : 0) + (T(PROG.job, 15, 'a') ? 40 : 0), ultCut = () => T('knight', 10, 'b') ? 30 : CFG.just.ultCut;
-const rangedMul = () => 1, skillDmgMul = () => (PROG.job === 'mage' ? 1 : 1.2) * (mix() ? MIX_CFG.skillMul : 1);   // 성질 없는 직업은 스킬 위력 +20%
+const rangedMul = () => 1, skillDmgMul = () => (PROG.job === 'mage' ? 1 : 1.2) * (mix() ? MIX_CFG.skillMul : 1) * (trueOn() ? NAME_CFG.trueSkill : 1);   // 성질 없는 직업은 스킬 위력 +20%
 const ultCast = () => T('mage', 10, 'a') ? 0.4 : CFG.ult.cast, rangedCount = () => T('mage', 10, 'b') ? 2 : 1;
 const critChance = A => (A.crit || 0) + (isSub('blade') ? SUB_CFG.bladeCrit : 0), moveMul = () => 1;
 const iframeMul = () => T('rogue', 10, 'a') ? 1.5 : 1, atkCdMul = () => (T('rogue', 10, 'b') ? 0.7 : 1) * (isSub('blade') ? SUB_CFG.bladeCd : 1);
@@ -75,7 +81,7 @@ function gainXp(kind) {
     if (J.skills[lv]) S.runNew.push(J.skills[lv].name);
   }
   if (after > before) S.runLvUp = after;
-  if (kind === 'boss') dropScroll();
+  if (kind === 'boss') { dropScroll(); if (!PROG.frags.includes(1)) { PROG.frags.push(1); S.runNew.push(BOSSES[1].name + '의 이름 조각'); } }   // 지금은 1단계 보스뿐
   saveProg();
 }
 // 보스가 전직서를 떨군다: 지금 2단 직업과 섞일 수 있는 것 중 아직 없는 것 하나

@@ -218,13 +218,21 @@ const SUBS = {
     { id: 'necro',    name: '네크로맨서', el: 'death', desc: '적이 쓰러지면 그 자리에서 망령이 6초 싸운다' } ],
 };
 // 섞인 직업(3단): 2단 직업 + "○○의 전직서"(보스가 떨군다). 두 2단 직업의 효과를 모두 갖고, 속성은 새것. Lv10부터. 한 번 섞으면 끝.
+// [2단, 2단, 3단 이름, 속성, 4단 별칭 앞부분, 별칭에 필요한 보스 번호(그 보스의 이름 조각)]
 const MIXES = [
-  ['paladin', 'pyro', '심판관', 'holy'], ['paladin', 'hunter', '빛의 사수', 'holy'], ['darkknt', 'necro', '사령기사', 'death'],
-  ['darkknt', 'storm', '마검사', 'bolt'], ['berserk', 'warlock', '혈마도사', 'blood'], ['berserk', 'tamer', '야만전사', 'wild'],
-  ['guardian', 'golemer', '거인기사', 'earth'], ['guardian', 'cryo', '빙벽기사', 'ice'], ['pyro', 'poisoner', '연금술사', 'fire'],
-  ['cryo', 'assassin', '서리살수', 'ice'], ['storm', 'hunter', '폭풍술사', 'wind'], ['warlock', 'assassin', '암흑신도', 'dark'],
-  ['necro', 'poisoner', '역병의사', 'plague'], ['blade', 'elemnt', '정령검사', 'nature'] ];
+  ['paladin', 'pyro', '심판관', 'holy', '새벽을 선고하는', 9], ['paladin', 'hunter', '빛의 사수', 'holy', '꺼진 별을 쏘는', 9], ['darkknt', 'necro', '사령기사', 'death', '무덤을 이끄는', 2],
+  ['darkknt', 'storm', '마검사', 'bolt', '벼락을 벼린', 4], ['berserk', 'warlock', '혈마도사', 'blood', '붉은 달을 부르는', 5], ['berserk', 'tamer', '야만전사', 'wild', '사슬을 끊은', 1],
+  ['guardian', 'golemer', '거인기사', 'earth', '성채를 짊어진', 4], ['guardian', 'cryo', '빙벽기사', 'ice', '겨울을 맹세한', 3], ['pyro', 'poisoner', '연금술사', 'fire', '업화를 빚는', 6],
+  ['cryo', 'assassin', '서리살수', 'ice', '숨결을 얼리는', 3], ['storm', 'hunter', '폭풍술사', 'wind', '하늘을 찢는', 8], ['warlock', 'assassin', '암흑신도', 'dark', '심연에 기도하는', 5],
+  ['necro', 'poisoner', '역병의사', 'plague', '죽음을 처방하는', 2], ['blade', 'elemnt', '정령검사', 'nature', '숲의 분노를 휘두르는', 8] ];
 const MIX_CFG = { lv: 10, skillMul: 1.15 };
+// 4단 별칭: 섞인 직업 + Lv15 + 그 보스의 이름 조각 → 궁극기 위력 +30%. 5단 진명: 별칭 앞부분을 유저가 짓는다(한 번) → 스킬 위력 +10%
+const NAME_CFG = { aliasLv: 15, aliasUlt: 0.3, trueSkill: 1.1, maxLen: 14 };
+const BOSSES = { 1: { name: '녹슨 파수꾼', words: ['이름을 묻는', '녹슨 방패를 깬'] }, 2: { name: '이름을 닦는 자', words: ['묘비를 닦는', '무덤을 깨운'] },
+  3: { name: '물밑의 종지기', words: ['종을 멈춘', '물밑에서 돌아온'] }, 4: { name: '맹세를 잃은 기사', words: ['맹세를 되찾은', '부러진 성채의'] },
+  5: { name: '속삭이는 사제', words: ['침묵을 깬', '혀를 되찾은'] }, 6: { name: '불꽃을 삼킨 대장장이', words: ['불꽃을 삼킨', '쇠를 벼리는'] },
+  7: { name: '마지막 왕의 그림자', words: ['그림자를 밟는', '왕을 뒤따른'] }, 8: { name: '거울 속의 왕비', words: ['거울을 깬', '숨은 이름을 찾은'] },
+  9: { name: '빛을 먹는 자', words: ['빛을 먹은', '눈먼 심연의'] } };
 const subName = id => { for (const j in SUBS) for (const o of SUBS[j]) if (o.id === id) return o.name; return id; };
 const SUB_CFG = { holyHeal: 1, darkR: 70, darkMul: 0.4, bloodMax: 0.5, earthTaken: 0.75, curseTime: 3, curseMul: 1.25,
   shadowTime: 1, shadowMul: 1.6, poisonTime: 3, poisonDmg: 4, bladeCd: 0.75, bladeCrit: 0.15, necroLife: 6 };
@@ -233,5 +241,5 @@ const JOB_CFG = { maxLv: 15, xpPer: lv => 25 * lv, killXp: { charger: 8, shooter
 let PROG = (() => { try { const v = JSON.parse(localStorage.getItem('combat_prog_v2')); if (v && v.xp) { v.train = v.train || {};
   for (const j in v.train) { const t = v.train[j]; if (!(SUBS[j] || []).some(o => o.id === t[5])) delete t[5]; for (const l of [10, 15]) if (t[l] === 'c') delete t[l]; }   // 옛 저장(단련 a/b·옛 전직 c) 정리
   return v; } } catch (e) {} return { job: null, xp: {}, train: {} }; })();
-PROG.scrolls = PROG.scrolls || []; PROG.mix = PROG.mix || {};   // 가진 전직서(2단 직업 id), 직업별 섞은 상대   // 처음엔 직업 없음 → 시작할 때 고름
+PROG.scrolls = PROG.scrolls || []; PROG.mix = PROG.mix || {}; PROG.frags = PROG.frags || []; PROG.alias = PROG.alias || {}; PROG.trueName = PROG.trueName || {};   // 가진 전직서(2단 직업 id), 직업별 섞은 상대   // 처음엔 직업 없음 → 시작할 때 고름
 function saveProg() { try { localStorage.setItem('combat_prog_v2', JSON.stringify(PROG)); } catch (e) {} }

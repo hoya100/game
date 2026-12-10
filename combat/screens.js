@@ -142,6 +142,7 @@ function renderShrine() {
     PROG.job = b.dataset.job; if (PROG.xp[PROG.job] === undefined) PROG.xp[PROG.job] = 0; saveProg(); useJobLoadout(); saveLoadout();
     if (shFirst) { shFirst = false; SH.style.display = 'none'; S.paused = false; } else renderShrine();
   });
+  bindNames();
   SH.querySelectorAll('[data-mix]').forEach(b => b.onclick = () => { if (mix()) return; PROG.mix[PROG.job] = b.dataset.mix; saveProg(); useJobLoadout(); saveLoadout(); renderShrine(); });
   SH.querySelectorAll('[data-tr]').forEach(b => b.onclick = () => { const [j, l, o] = b.dataset.tr.split(','), t = PROG.train[j] = PROG.train[j] || {};
     if (l === '5' && t[5]) return;   // 전직은 한 번만
@@ -150,10 +151,26 @@ function renderShrine() {
 // 전직서 줄: 2단 직업 + 가진 전직서 → 섞인 직업(Lv10부터, 한 번만)
 function mixRow(id, lv) {
   const u = subOf(id), m = mixOf(id);
-  if (m) return `<div class="sh-row"><em>섞임</em>${subName(m[0])} + ${subName(m[1])} = ${m[2]}(${ELEMENTS[m[3]].name}). 두 직업의 효과를 모두 갖고, 스킬 위력 +15%</div>`;
+  if (m) return `<div class="sh-row"><em>섞임</em>${subName(m[0])} + ${subName(m[1])} = ${m[2]}(${ELEMENTS[m[3]].name}). 두 직업의 효과를 모두 갖고, 스킬 위력 +15%</div>` + nameRow(m, lv);
   const opts = u ? PROG.scrolls.map(s => [s, mixFor(u.id, s)]).filter(x => x[1]) : [];
   const head = `<div class="sh-row"><em>전직서</em>${PROG.scrolls.length ? PROG.scrolls.map(s => subName(s) + '의 전직서').join(', ') : '없다. 보스가 남긴다'}${u ? '' : ' · Lv5 전직 뒤에 쓸 수 있다'}</div>`;
   return head + (opts.length ? `<div class="sh-tr"><em>Lv${MIX_CFG.lv}</em>${opts.map(([s, x]) => `<button class="lo-opt" data-mix="${s}" ${lv < MIX_CFG.lv ? 'disabled' : ''}><b>섞는다: ${x[2]} · ${ELEMENTS[x[3]].name}</b><small>${u.name} + ${subName(s)}. 한 번 섞으면 되돌릴 수 없다</small></button>`).join('')}</div>` : '');
+}
+// 4단 별칭(Lv15 + 보스의 이름 조각) → 5단 진명(별칭 앞부분을 직접 짓는다)
+const esc = t => String(t).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+function nameRow(m, lv) {
+  const B = BOSSES[m[5]], has = PROG.frags.includes(m[5]);
+  if (!PROG.alias[PROG.job]) return `<div class="sh-tr"><em>Lv${NAME_CFG.aliasLv}</em><button class="lo-opt" data-alias ${canAlias() ? '' : 'disabled'}><b>별칭: ${m[4]} ${m[2]}</b><small>${B.name}의 이름 조각${has ? '을 가졌다' : '이 필요하다'}. 궁극기 위력 +30%</small></button></div>`;
+  if (PROG.trueName[PROG.job]) return `<div class="sh-row"><em>진명</em>${esc(PROG.trueName[PROG.job])} ${m[2]}. 스킬 위력 +10%. 이름은 바꿀 수 없다</div>`;
+  return `<div class="sh-row"><em>진명</em>별칭 앞부분을 새로 짓는다. 한 번 지으면 바꿀 수 없다. 스킬 위력 +10%</div>
+    <div class="sh-tr">${trueSuggest().map(w => `<button class="lo-opt" data-sug="${esc(w)}"><b>${esc(w)}</b></button>`).join('')}</div>
+    <div class="sh-tr"><input class="sh-name-in" maxlength="${NAME_CFG.maxLen}" placeholder="직접 쓴다"><button class="lo-opt" data-true><b>${m[2]} 앞에 붙인다</b></button></div>`;
+}
+function bindNames() {
+  const a = SH.querySelector('[data-alias]'); if (a) a.onclick = () => { if (!canAlias()) return; PROG.alias[PROG.job] = true; saveProg(); renderShrine(); };
+  const inp = SH.querySelector('.sh-name-in'); if (!inp) return;
+  SH.querySelectorAll('[data-sug]').forEach(b => b.onclick = () => { inp.value = b.dataset.sug; });
+  SH.querySelector('[data-true]').onclick = () => { const v = inp.value.trim().slice(0, NAME_CFG.maxLen); if (!v || !aliasOn()) return; PROG.trueName[PROG.job] = v; saveProg(); renderShrine(); };
 }
 function openShrine(first) { shFirst = !!first; S.paused = true; renderShrine(); SH.style.display = 'flex'; }
 
