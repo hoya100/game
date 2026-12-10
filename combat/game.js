@@ -794,35 +794,20 @@ function drawHud() {
   const p = S.p;
   if (S.edge) ART.edge(g, vw, vh, S.edge.kind, S.edge.t / S.edge.max);
   // 체력·스태미너 (왼쪽 위, 다크소울처럼 막대 + 초록 칸)
-  const hw = Math.min(200, 110 + p.maxHp * 0.6);
-  g.fillStyle = 'rgba(0,0,0,0.6)'; g.fillRect(12, 12, hw + 4, 12);
   if (p.lag == null || p.lag < p.hp) p.lag = p.hp; else if (!S.paused && !(p.hurt > 0.2)) p.lag = Math.max(p.hp, p.lag - p.maxHp * 0.008);   // 깎인 만큼 잠깐 노랗게 남았다 줄어든다
-  g.fillStyle = '#c8a050'; g.fillRect(14, 14, hw * Math.max(0, p.lag) / p.maxHp, 8);
-  g.fillStyle = '#9a1e22'; g.fillRect(14, 14, hw * Math.max(0, p.hp) / p.maxHp, 8);
-  g.fillStyle = 'rgba(255,255,255,0.12)'; g.fillRect(14, 14, hw * Math.max(0, p.hp) / p.maxHp, 2);
-  for (let i = 0; i < stamMax(); i++) {
-    const f = Math.max(0, Math.min(1, p.stamina - i));
-    g.fillStyle = 'rgba(0,0,0,0.6)'; g.fillRect(12 + i * 30, 28, 26, 7);
-    g.fillStyle = f >= 1 ? '#4fae72' : '#2a5a3c'; g.fillRect(13 + i * 30, 29, 24 * f, 5);
-  }
-  // 지닌 숙련(아직 새기지 않음) — 화톳불에서 새긴다
-  g.font = '12px ' + FONT; g.textAlign = 'left'; g.textBaseline = 'middle';
-  if (S.mode === 'dungeon') { g.fillStyle = S.held ? 'rgba(220,200,150,0.9)' : 'rgba(160,150,130,0.5)'; g.fillText('◈ ' + S.held, 14, 47); }
-  g.textBaseline = 'alphabetic';
+  HUD.bars(g, p, p.stamina, stamMax(), S.held, S.mode === 'dungeon');
   // 오른쪽 위: 장소 이름(흐리게) + 일시정지
-  const pb = pauseBtn();
-  g.fillStyle = 'rgba(0,0,0,0.35)'; g.beginPath(); g.arc(pb.x, pb.y, pb.r, 0, 7); g.fill();
-  g.fillStyle = 'rgba(230,220,200,0.75)'; g.fillRect(pb.x - 5, pb.y - 6, 3, 12); g.fillRect(pb.x + 2, pb.y - 6, 3, 12);
-  g.fillStyle = 'rgba(200,190,170,0.45)'; g.font = '12px ' + FONT; g.textAlign = 'right';
-  g.fillText(S.mode === 'dungeon' ? `${STAGE_INFO[S.stage].name} · ${S.room + 1}/${DUNGEONS[S.stage].length}` : '이름 없는 야영지', pb.x - 24, 26);
+  const pb = pauseBtn(); HUD.pause(g, pb);
+  HUD.place(g, pb.x - 24, pb.y, S.mode === 'dungeon' ? `${STAGE_INFO[S.stage].name} · ${S.room + 1}/${DUNGEONS[S.stage].length}` : '이름 없는 야영지');
   // 화면 밖 적: 가장자리 작은 화살표(락온 대신)
   for (const e of S.enemies) { if (e.hidden || e.state === 'spawn' || e.kind === 'tomb') continue;
     const x = scrX(e.x), y = scrY(e.y) - e.r * cam.z; if (x > 0 && x < vw && y > 0 && y < vh) continue;
     ART.offArrow(g, Math.max(16, Math.min(vw - 16, x)), Math.max(60, Math.min(vh - 16, y)), Math.atan2(y - vh / 2, x - vw / 2), e.kind === 'boss', e === S.lock); }
   // 조이스틱
   if (stick.id !== null) {
-    g.strokeStyle = 'rgba(255,255,255,0.2)'; g.lineWidth = 2; g.beginPath(); g.arc(stick.sx, stick.sy, 50, 0, 7); g.stroke();
-    g.fillStyle = 'rgba(255,255,255,0.22)'; g.beginPath(); g.arc(stick.sx + stick.dx * 50, stick.sy + stick.dy * 50, 20, 0, 7); g.fill();
+    g.strokeStyle = 'rgba(160,126,72,0.45)'; g.lineWidth = 1; g.beginPath(); g.arc(stick.sx, stick.sy, 50, 0, 7); g.stroke();
+    g.fillStyle = 'rgba(5,4,4,0.3)'; g.beginPath(); g.arc(stick.sx, stick.sy, 50, 0, 7); g.fill();
+    HUD.disc(g, stick.sx + stick.dx * 50, stick.sy + stick.dy * 50, 18, true, false);
   }
   // 버튼: 반투명(방을 가리지 않게)
   for (const b of S.paused ? [] : buttons()) {   // 창이 열려 있으면 버튼을 그리지 않는다(창 글자와 겹치지 않게)
@@ -835,19 +820,18 @@ function drawHud() {
     if (b.id === 'attack') ready = p.stamina >= atkCost(curJob().attack) * 0.5;
     if (b.id === 'potion') ready = S.potions > 0;
     if (b.locked) ready = false;
-    g.fillStyle = ready ? (b.id === 'ult' ? 'rgba(120,170,255,0.30)' : 'rgba(255,255,255,0.10)') : 'rgba(255,255,255,0.04)';
-    g.beginPath(); g.arc(b.x, b.y, b.r, 0, 7); g.fill();
-    g.strokeStyle = ready ? 'rgba(230,220,200,0.45)' : 'rgba(255,255,255,0.14)'; g.lineWidth = 2; g.beginPath(); g.arc(b.x, b.y, b.r, 0, 7); g.stroke();
     if (b.slot !== undefined && p.silenced > 0) ready = false;
-    if (icon) { g.globalAlpha = ready ? 0.85 : 0.3; ART.skillIcon(g, b.x, b.y, b.r * 1.3, icon[0], icon[1]); g.globalAlpha = 1; }
+    HUD.disc(g, b.x, b.y, b.r, ready, b.id === 'ult' || b.id === 'attack');
+    if (b.id === 'ult' && ready) HUD.readyGlow(g, b.x, b.y, b.r, S.t);
+    if (icon) { g.globalAlpha = ready ? 0.9 : 0.35; ART.skillIcon(g, b.x, b.y, b.r * 1.3, icon[0], icon[1]); g.globalAlpha = 1; }
+    else if (b.id === 'act') { g.fillStyle = b.locked ? 'rgba(170,160,140,0.4)' : 'rgba(232,222,200,0.9)'; g.font = `${Math.round(b.r * 0.34)}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(b.label, b.x, b.y + 1); g.textBaseline = 'alphabetic'; }
+    else HUD.glyph(g, b.id, b.x, b.y, b.r, ready, S.potions);
     if (b.slot !== undefined && p.silenced > 0) ART.seal(g, b.x, b.y, b.r, S.t);   // 침묵: 기술 칸이 봉인된다
-    if (frac > 0) ART.cooldown(g, b.x, b.y, b.r, frac, left);   // 쿨타임: 어두운 덮개 + 테두리 진행 막대 + 남은 초
-    g.fillStyle = ready ? 'rgba(255,255,255,0.85)' : 'rgba(255,255,255,0.45)'; g.font = `bold ${Math.round(b.r * 0.36)}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText(txt, b.x, b.y); g.textBaseline = 'alphabetic';
+    if (frac > 0) HUD.cool(g, b.x, b.y, b.r, frac, left);   // 쿨타임: 남은 만큼 어둡게 덮고 남은 초
     if (b.id === 'ult' && S.ultPulse > 0) { g.strokeStyle = `rgba(255,211,106,${S.ultPulse / 0.6})`; g.lineWidth = 4; g.beginPath(); g.arc(b.x, b.y, b.r + 6 + (0.6 - S.ultPulse) * 20, 0, 7); g.stroke(); }
   }
   const boss = S.enemies.find(e => e.kind === 'boss' && e.state !== 'spawn');
-  if (boss && !S.dead) ART.bossBar(g, vw, vh, boss);   // 보스 이름·체력: 화면 위 가운데(엄지에 안 가리게)
+  if (boss && !S.dead) HUD.boss(g, vw, vh, boss);   // 보스 이름·체력: 화면 위 가운데(엄지에 안 가리게)
   if (S.msg) ART.subtitle(g, vw, S.msg.text);   // 바닥 새김 글: 밟고 있을 때만, 화면 위쪽 한 줄
   if (S.over === 'dead' && S.endT < 0.6) {   // 죽는 순간: 붉은 번쩍임 + 멈춘 화면 (흔들림 없음)
     const k = S.endT / 0.6; ART.edge(g, vw, vh, 'hurt', 1.6 * (1 - k));
