@@ -59,7 +59,7 @@ const BOSS_MAP = [
 ];
 // 2단계 잊혀진 지하묘지: S 독 늪(밟으면 독, 그 위에서 쓰러진 시체는 다시 일어난다. 불로 태우면 끝), R 무덤(막힘)
 const CRYPT_MAP = [
-  '####T#####T#####T###',
+  '####T####GT#####T###',
   '#..................#',
   '#..R....SSSS....R..#',
   '#......SSSSSS......#',
@@ -72,7 +72,7 @@ const CRYPT_MAP = [
   '####################',
 ];
 const CRYPT_MAP2 = [
-  '####T#####T#####T###',
+  '####T####GT#####T###',
   '#..................#',
   '#.SSS..R....R..SSS.#',
   '#.SSS..........SSS.#',
@@ -85,7 +85,7 @@ const CRYPT_MAP2 = [
   '####################',
 ];
 const CRYPT_REST = [
-  '####T#####T#####T###',
+  '####T####GT#####T###',
   '#..................#',
   '#..R...........R...#',
   '#..................#',
@@ -110,9 +110,9 @@ const CRYPT_BOSS = [
   '#..................#',
   '####################',
 ];
-// 마을(지하 야영지): F 공방, G 1단계 입구, K 2단계 입구(1단계 보스를 쓰러뜨리면 열림), H 직업 사원
+// 마을(지하 야영지): F 공방, G 던전 입구(누르면 던전 선택창), H 직업 사원
 const TOWN_MAP = [
-  '#####T###G###K######',
+  '#####T###G###T######',
   '#..................#',
   '#..................#',
   '#...F..........H...#',
@@ -136,7 +136,6 @@ const DUNGEONS = {
        { map: CRYPT_BOSS, boss: true } ] };
 const DUNGEON = DUNGEONS[1];
 const SPOTS = { F: { id: 'forge', name: '공방', act: '공방 열기' }, G: { id: 'gate', name: '던전 입구', act: '들어가기' }, H: { id: 'shrine', name: '직업 사원', act: '직업 사원' },
-  K: { id: 'gate', stage: 2, name: '지하묘지', act: '들어가기' },
   C: { id: 'fire', name: '화톳불', act: '쉬기' } };
 const CFG = {
   player: { hp: 100, speed: 210, size: 26 },
@@ -315,12 +314,12 @@ const BOSSES = { 1: { name: '녹슨 파수꾼', words: ['이름을 묻는', '녹
   3: { name: '물밑의 종지기', words: ['종을 멈춘', '물밑에서 돌아온'] }, 4: { name: '맹세를 잃은 기사', words: ['맹세를 되찾은', '부러진 성채의'] },
   5: { name: '속삭이는 사제', words: ['침묵을 깬', '혀를 되찾은'] }, 6: { name: '불꽃을 삼킨 대장장이', words: ['불꽃을 삼킨', '쇠를 벼리는'] },
   7: { name: '마지막 왕의 그림자', words: ['그림자를 밟는', '왕을 뒤따른'] }, 8: { name: '거울 속의 왕비', words: ['거울을 깬', '숨은 이름을 찾은'] },
-  9: { name: '빛을 먹는 자', words: ['빛을 먹은', '눈먼 심연의'] } };
+  9: { name: '빛을 먹는 자', words: ['빛을 먹은', '눈먼 심연의'] }, 10: { name: '몰락한 왕관', words: ['왕관을 벗긴', '밤을 깨운'] } };
 const subName = id => { for (const j in SUBS) for (const o of SUBS[j]) if (o.id === id) return o.name; return id; };
 const SUB_CFG = { holyHeal: 1, darkR: 70, darkMul: 0.4, bloodMax: 0.5, earthTaken: 0.75, curseTime: 3, curseMul: 1.25,
   shadowTime: 1, shadowMul: 1.6, poisonTime: 3, poisonDmg: 4, bladeCd: 0.75, bladeCrit: 0.15, necroLife: 6 };
 const TRAIN15 = [{ id: 'a', name: '불굴', desc: '최대 체력 +40' }, { id: 'b', name: '숙달', desc: '쿨타임 -15%' }];
-const JOB_CFG = { maxLv: 15, xpPer: lv => 25 * lv, killXp: { charger: 8, shooter: 8, boss: 80 } };
+const JOB_CFG = { maxLv: 15, xpPer: lv => 25 * lv, killXp: { charger: 8, shooter: 8, corpse: 8, eye: 6, furnace: 10, boss: 80 } };
 let PROG = (() => { try { const v = JSON.parse(localStorage.getItem('combat_prog_v2')); if (v && v.xp) { v.train = v.train || {};
   for (const j in v.train) { const t = v.train[j]; if (!(SUBS[j] || []).some(o => o.id === t[5])) delete t[5]; for (const l of [10, 15]) if (t[l] === 'c') delete t[l]; }   // 옛 저장(단련 a/b·옛 전직 c) 정리
   return v; } } catch (e) {} return { job: null, xp: {}, train: {} }; })();

@@ -18,7 +18,7 @@ function setMap(m) {
     if (SPOTS[c]) spots.push({ ...SPOTS[c], x: x * TILE + TILE / 2, y: y * TILE + TILE / 2 });
   }));
 }
-const solid = (tx, ty) => { const r = MAP[ty]; if (!r) return true; const c = r[tx]; return c === undefined || (c !== '.' && c !== 'S'); };
+const solid = (tx, ty) => { const r = MAP[ty]; if (!r) return true; const c = r[tx]; return c === undefined || (c !== '.' && c !== 'S' && c !== 'W' && c !== 'O'); };
 const onSwamp = (x, y) => (MAP[Math.floor(y / TILE)] || '')[Math.floor(x / TILE)] === 'S' || (S.pools || []).some(q => Math.hypot(q.x - x, q.y - y) < q.r);
 const hitsWall = (x, y, hw) => solid(Math.floor((x - hw) / TILE), Math.floor((y - hw) / TILE)) || solid(Math.floor((x + hw) / TILE), Math.floor((y - hw) / TILE)) ||
   solid(Math.floor((x - hw) / TILE), Math.floor((y + hw) / TILE)) || solid(Math.floor((x + hw) / TILE), Math.floor((y + hw) / TILE));
@@ -43,21 +43,22 @@ function reset(mode = 'town', stage = 1) {
     enemies: [], shots: [], fx: [], texts: [], trails: [],
     stats: { just: 0, dodges: 0, kills: 0, hits: 0, ults: 0 },
   };
-  if (mode === 'town') spots.forEach(s => { if (s.stage === 2) { s.locked = !PROG.frags.includes(1); } else if (s.id === 'gate') s.name = '잿빛 통로'; });
   if (mode === 'dungeon') { sanitizeLoadout(); startRunJob(); S.potions = CFG.potion.max; S.checkpoint = null; enterRoom(0); }
 }
 function enterRoom(i) {   // 방 옮기기: 숙련·체력·쿨은 그대로, 방 안 것만 새로
   const R = DUNGEONS[S.stage][i]; S.room = i; setMap(R.map); spots.forEach(s => { if (s.id === 'gate') { s.name = '다음 방'; s.act = '나아가기'; } }); S.roomWaves = R.waves || []; S.wave = 0; S.bossSpawned = false; S.cleared = !!R.rest;
   Object.assign(S, { enemies: [], shots: [], pshots: [], runes: [], summons: [], spirits: [], plQueue: [], ultQueue: [], slams: [], rings: [], fx: [], trails: [], mark: null, clone: null, king: null, pools: [] });
   const p = S.p; p.x = W / 2; p.y = H - TILE * 2.5; p.lunge = null; p.leap = null; if (S.golem) { S.golem.x = p.x + 40; S.golem.y = p.y; }
-  if (R.boss) { S.bossSpawned = true; if (S.stage === 2) spawnBoss2(); else spawnBoss(); } else if (!R.rest) nextWave();
+  stageEnter(R);
+  if (R.boss) { S.bossSpawned = true; if (S.stage >= 3) spawnBossN(S.stage); else if (S.stage === 2) spawnBoss2(); else spawnBoss(); } else if (!R.rest) nextWave();
 }
 function afterEnd() {   // 끝 화면 다음: 화톳불에서 쉬었으면 거기서 다시, 아니면 마을로
   if (S.over === 'dead' && S.checkpoint != null) { const p = S.p; Object.assign(S, { dead: false, over: null, endT: 0 }); p.hp = p.maxHp; p.hurt = 0; p.invuln = 1; S.potions = CFG.potion.max; enterRoom(S.checkpoint); }
   else reset('town');
 }
 function endLines() {   // 끝 화면에 숙련 결과
-  const out = [`${jobTitle()} 숙련 +${S.runXp}` + (S.runLvUp ? `  ·  Lv ${S.runLvUp}` : '')];
+  const out = S.over === 'won' ? ['이름을 삼켰다'] : [];
+  out.push(`${jobTitle()} 숙련 +${S.runXp}` + (S.runLvUp ? `  ·  Lv ${S.runLvUp}` : ''));
   if (S.runNew.length) out.push('새로 얻음: ' + S.runNew.join(', '));
   if (S.over === 'dead' && S.checkpoint != null) out.push('화톳불에서 다시 일어난다');
   return out;
@@ -70,7 +71,7 @@ function useSpot() {
   const s = nearSpot(); if (!s || s.locked || (S.mode === 'dungeon' && !S.cleared)) return;
   if (s.id === 'forge') { if (!PROG.job) openShrine(true); else openLoadout(); }
   if (s.id === 'shrine') openShrine();
-  if (s.id === 'gate') { if (S.mode === 'town') reset('dungeon', s.stage || 1); else enterRoom(S.room + 1); }
+  if (s.id === 'gate') { if (S.mode === 'town') openStageSelect(); else enterRoom(S.room + 1); }
   if (s.id === 'fire') { const p = S.p; p.hp = p.maxHp; S.potions = CFG.potion.max; S.checkpoint = S.room; S.fx.push({ type: 'nova', x: s.x, y: s.y, R: 120, color: '#ffb060', t: 0.6, max: 0.6 }); }
 }
 function nextWave() {
@@ -85,7 +86,7 @@ function nextWave() {
   });
 }
 function spawnEnemy(kind, x, y, delay) {
-  const c = CFG.enemies[kind], e = { kind, x, y, r: c.r, hp: c.hp, maxHp: c.hp, state: 'spawn', timer: delay, aim: 0, vx: 0, vy: 0, flash: 0, strafe: Math.random() < 0.5 ? 1 : -1, hitDone: false };
+  const c = CFG.enemies[kind], hp = Math.round(c.hp * STAGE_HP(S.stage || 1)), e = { kind, x, y, r: c.r, hp, maxHp: hp, state: 'spawn', timer: delay, aim: 0, vx: 0, vy: 0, flash: 0, strafe: Math.random() < 0.5 ? 1 : -1, hitDone: false };
   S.enemies.push(e); return e;
 }
 const isCh = e => e.kind === 'charger' || e.kind === 'corpse';   // 돌진형 움직임(시체는 짧게 덮침)
@@ -160,7 +161,7 @@ function press(id) {
   if (id === 'act' || (id === 'attack' && (S.mode === 'town' || nearSpot()))) { useSpot(); return; }
   if (id === 'potion') { const p = S.p; if (S.potions > 0 && !(p.drink > 0) && p.hp < p.maxHp) { S.potions--; p.drink = CFG.potion.time; } return; }
   if (S.mode === 'town' && id !== 'dodge') return;
-  if (id.startsWith('skill')) { castSkill(+id.slice(5)); return; }
+  if (id.startsWith('skill')) { if (!(S.p.silenced > 0)) castSkill(+id.slice(5)); return; }   // 침묵 중엔 스킬 못 씀
   const p = S.p;
   if (id === 'dodge') {
     if (p.dodgeCd > 0 || p.stamina < 1 || p.casting > 0 || p.lunge) return;
@@ -224,7 +225,7 @@ function threatSoon(win) {
   for (const e of S.enemies) {
     if (e.kind === 'boss') { if (bossThreat(e, win, hitPath)) return true; continue; }
     const c = CFG.enemies[e.kind];
-    if (e.kind === 'tomb') continue;
+    if (e.kind === 'tomb' || PROP_AI[e.kind]) continue;
     if (isCh(e) && e.state === 'dash' && !e.hitDone && hitPath(e.x, e.y, e.vx, e.vy, e.r, 0)) return true;
     if (e.state === 'windup' && e.timer <= win) {
       const sp = isCh(e) ? c.dash : c.shot, r = isCh(e) ? e.r : 7;
@@ -241,6 +242,8 @@ function nearest(maxD) {
 const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 function damage(e, dmg, dir, kb = 1) {
   if (e.invuln > 0) { S.fx.push({ type: 'spark', x: e.x, y: e.y, dir, t: 0.12, max: 0.12, dim: true }); return; }
+  if (e.gen && genOnHit(e, dmg, dir) === false) return;
+  if (e.groggy > 0) dmg *= 2;   // 휘청일 때 두 배
   if (e.kind === 'boss' && e.state === 'shield') {   // 방패: 앞에서 온 공격은 막고 밀쳐 내기, 등 뒤는 더 아프다
     const B = CFG.boss.shield;
     if (Math.abs(angDiff(dir + Math.PI, e.aim)) < B.arc) { S.fx.push({ type: 'spark', x: e.x + Math.cos(e.aim) * e.r, y: e.y + Math.sin(e.aim) * e.r, dir, t: 0.15, max: 0.15, dim: true });
@@ -297,7 +300,7 @@ function update(rdt) {
     moveBody(p, Math.cos(p.dodgeDir) * CFG.dodge.speed * dt, Math.sin(p.dodgeDir) * CFG.dodge.speed * dt, p.size / 2);
   } else if (!p.lunge && !p.leap) {
     const m = moveInput();
-    if (m.x || m.y) { p.face = Math.atan2(m.y, m.x); { const sl = p.drink > 0 ? 0.35 : 1; moveBody(p, m.x * CFG.player.speed * moveMul() * sl * dt, m.y * CFG.player.speed * moveMul() * sl * dt, p.size / 2); } }
+    if (m.x || m.y) { p.face = Math.atan2(m.y, m.x); { const sl = p.drink > 0 ? 0.35 : 1; slideMove(p, m.x * CFG.player.speed * moveMul() * sl, m.y * CFG.player.speed * moveMul() * sl, dt); } } else slideIdle(p, dt);
   }
   updateSkills(dt);
   // 적
@@ -309,7 +312,8 @@ function update(rdt) {
     const c = CFG.enemies[e.kind], dx = tg.x - e.x, dy = tg.y - e.y, d = Math.hypot(dx, dy), toP = Math.atan2(dy, dx);
     e.flash -= dt; e.timer -= dt;
     if (e.state === 'spawn') { if (e.timer <= 0) { e.state = e.kind === 'boss' ? 'idle' : 'move'; e.timer = 0.5; } continue; }
-    if (e.kind === 'boss') { if (e.stage === 2) updateBoss2(e, dt, d, toP); else updateBoss(e, dt, d, toP); continue; }
+    if (e.kind === 'boss') { if (e.gen) updateBossN(e, dt, d, toP); else if (e.stage === 2) updateBoss2(e, dt, d, toP); else updateBoss(e, dt, d, toP); continue; }
+    if (PROP_AI[e.kind]) { PROP_AI[e.kind](e, dt); continue; }
     if (e.kind === 'tomb') { updateTomb(e, dt); continue; }
     if (isCh(e)) {
       if (e.state === 'move') {
@@ -346,12 +350,12 @@ function update(rdt) {
   for (const b of S.shots) {
     b.x += b.vx * dt; b.y += b.vy * dt;
     if (hitsWall(b.x, b.y, 2)) b.dead = true;
-    else if (Math.hypot(b.x - p.x, b.y - p.y) < b.r + p.size / 2 && hitPlayer(b.dmg, b.dir)) b.dead = true;
+    else if (Math.hypot(b.x - p.x, b.y - p.y) < b.r + p.size / 2 && hitPlayer(b.dmg, b.dir)) { b.dead = true; hitEffect(b); }
   }
   S.shots = S.shots.filter(b => !b.dead);
-  updateHazards(dt);
+  updateHazards(dt); updateStage(dt);
   const before = S.enemies.length;
-  for (const e of S.enemies) if (e.hp <= 0) { S.lastKill = e; if (!corpseRevive(e)) gainXp(e.kind); }
+  for (const e of S.enemies) if (e.hp <= 0) { S.lastKill = e; propDeath(e); if (!corpseRevive(e)) gainXp(e.kind); }
   S.enemies = S.enemies.filter(e => e.hp > 0); S.stats.kills += before - S.enemies.length;
   if (S.mode === 'dungeon' && !S.enemies.length) nextWave();
   for (const f of S.fx) {
@@ -376,6 +380,7 @@ function spawnBoss() {
     aim: 0, vx: 0, vy: 0, flash: 0, invuln: 0, count: 0, volley: 0, last: '', hitDone: false });
 }
 function bossCheckPhase(b) {
+  if (b.gen) return genPhase(b);
   if (b.stage === 2) { if (b.phase === 1 && b.hp <= b.maxHp / 2) { b.phase = 2; b.invuln = CFG.boss2.phaseInvuln; b.state = 'roar'; b.timer = CFG.boss2.phaseInvuln; S.slams = []; placeTombs(CFG.boss2.tombs2); } return; }   // 묘비를 다시 세운다
   if (b.phase === 1 && b.hp <= b.maxHp / 2) {
     b.phase = 2; b.invuln = CFG.boss.phaseInvuln; b.state = 'roar'; b.timer = CFG.boss.phaseInvuln;
@@ -449,11 +454,12 @@ function updateHazards(dt) {
   for (const h of S.rings) {
     h.r += h.speed * dt;
     const d = Math.hypot(h.x - p.x, h.y - p.y);
-    if (!h.hitDone && Math.abs(d - h.r) < h.band + p.size / 2 && hitPlayer(h.damage, Math.atan2(p.y - h.y, p.x - h.x))) h.hitDone = true;
+    if (!h.hitDone && Math.abs(d - h.r) < h.band + p.size / 2 && hitPlayer(h.damage, Math.atan2(p.y - h.y, p.x - h.x))) { h.hitDone = true; hitEffect(h); }
   }
   S.rings = S.rings.filter(h => h.r < h.maxR);
 }
 function bossThreat(b, win, hitPath) {
+  if (b.gen) return genThreat(b, win, hitPath);
   const B = CFG.boss;
   if (b.state === 'dash' && !b.hitDone && hitPath(b.x, b.y, b.vx, b.vy, b.r, 0)) return true;
   if (b.state === 'windup' && b.timer <= win && hitPath(b.x, b.y, Math.cos(b.aim) * B.dash.speed, Math.sin(b.aim) * B.dash.speed, b.r, b.timer)) return true;
@@ -521,7 +527,7 @@ function draw() {
   g.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * (ox + sx), dpr * (oy + sy));
   ART.room(g, MAP);
   for (const t of S.trails) ART.dodgeTrail(g, t);
-  for (const e of S.enemies) { if (e.state === 'spawn') g.globalAlpha = 0.35; ART.enemy(g, e); if (e.state === 'shield') ART.bossShield(g, e); g.globalAlpha = 1; }
+  for (const e of S.enemies) { if (e.hidden) continue; if (e.state === 'spawn') g.globalAlpha = 0.35; ART.enemy(g, e); if (e.state === 'shield') ART.bossShield(g, e); g.globalAlpha = 1; }
   if (S.p.casting > 0) ART.charge(g, S.p, 1 - S.p.casting / S.p.castMax);
   if (S.over === 'dead') ART.shatter(g, S.p, S.endT); else { if (S.stealth > 0) g.globalAlpha = 0.35; ART.player(g, S.p); g.globalAlpha = 1; }
   for (const s of S.spirits) if (s.x) ART.spirit(g, s);
@@ -534,13 +540,15 @@ function draw() {
   for (const b of S.pshots) ART.pshot(g, b);
   for (const b of S.shots) ART.shot(g, b);
   for (const f of S.fx) ART[f.type](g, f);
-  const lights = torches.map(t => ({ x: t.x, y: t.y, r: 230, warm: true }));
-  lights.push({ x: S.p.x, y: S.p.y, r: 170 });
+  const LK = S.mode === 'dungeon' ? S.lightK ?? 1 : 1;   // 9단계: 빛을 먹혀 시야가 준다
+  const lights = torches.map(t => ({ x: t.x, y: t.y, r: 230 * LK, warm: true }));
+  lights.push({ x: S.p.x, y: S.p.y, r: 170 * LK });
+  if (S.lights7) for (const l of S.lights7) lights.push({ x: l.x, y: l.y, r: l.r * 1.4, warm: true });
   for (const s of spots) lights.push({ x: s.x, y: s.y + (s.id === 'gate' ? 30 : 0), r: s.locked ? 70 : 140, warm: s.id === 'forge' || s.id === 'fire' });
   for (const e of S.enemies) lights.push({ x: e.x, y: e.y, r: 60 });
   for (const f of S.fx) if (f.type === 'wave' && f.delay <= 0) lights.push({ x: f.x, y: f.y, r: f.r + 80 });
   if (S.p.casting > 0) lights.push({ x: S.p.x, y: S.p.y, r: 170 + 120 * (1 - S.p.casting / S.p.castMax) });
-  ART.darkness(g, lights, S.t, S.mode === 'town' ? 0.3 : S.stage === 2 ? 0.86 : 0.82);   // 마을은 밝게
+  ART.darkness(g, lights, S.t, S.mode === 'town' ? 0.3 : (STAGE_INFO[S.stage].dark || (S.stage === 2 ? 0.86 : 0.82)));   // 마을은 밝게
   for (const t of torches) ART.torch(g, t.x, t.y, S.t);
   if (S.mode === 'town' || S.cleared) { const n = nearSpot(); for (const s of spots) ART.spotLabel(g, s, s === n); }
   // 예고는 어둠 위에 (항상 보이게)
@@ -549,6 +557,7 @@ function draw() {
     ART.telegraph(g, e.x, e.y, e.aim, ch ? c.dash * c.dashTime : 520, ch ? e.r * 2 : 6, 1 - e.timer / c.windup);
   }
   for (const e of S.enemies) if (e.kind === 'boss') { if (e.stage === 2) drawBoss2Tells(e); else drawBossTells(e); }
+  drawStage(g);
   for (const q of S.pools) { g.globalAlpha = Math.min(1, q.t) * 0.55; g.fillStyle = '#4e7a2c'; g.beginPath(); g.arc(q.x, q.y, q.r, 0, 7); g.fill(); g.globalAlpha = 1; }   // 독 웅덩이
   for (const s of S.slams) ART.slam(g, s, 1 - s.t / s.max);
   for (const h of S.rings) ART.hazRing(g, h);

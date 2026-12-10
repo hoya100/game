@@ -135,6 +135,7 @@ function renderShrine() {
       ${shFirst || !on ? '' : `<div class="sh-row"><em>Lv5</em>전직한다. 넷 중 하나, 한 번 고르면 바꿀 수 없다. 속성이 모든 스킬에 붙는다.</div>` + [5, 10, 15].map(l => `<div class="sh-tr"><em>Lv${l}</em>${(l === 5 ? SUBS[id].map(o => ({ id: o.id, name: o.name + ' · ' + ELEMENTS[o.el].name, desc: o.desc })) : J.train[l] || TRAIN15).map(o =>
         `<button class="lo-opt${tr[l] === o.id ? ' on' : ''}" data-tr="${id},${l},${o.id}" ${lv < l || !used || (l === 5 && tr[5] && tr[5] !== o.id) ? 'disabled' : ''}><b>${o.name}</b><small>${o.desc}</small></button>`).join('')}</div>`).join('')}
       ${shFirst || !on ? '' : mixRow(id, lv)}
+      ${shFirst || !on || !PROG.frags.length ? '' : `<div class="sh-row"><em>칭호</em>${titles().join(' · ')}</div>`}
       ${shFirst ? `<button class="lo-opt sh-pick" data-job="${id}">이 직업으로</button>` : ''}
     </div>`; }).join('')}</div>`;
   const x = SH.querySelector('.sh-x'); if (x) x.onclick = () => { SH.style.display = 'none'; S.paused = false; };

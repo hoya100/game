@@ -1,6 +1,7 @@
 // 그림은 전부 여기서만 그린다. 나중에 도트 그림으로 바꿀 때 이 파일만 교체.
 // 지금은 단순 도형: 주인공 파란 네모, 적 빨간 원.
 'use strict';
+const BOSS_COLOR = { 1: '#8e1b22', 2: '#5e6b4a', 3: '#2e5a7a', 4: '#7a7a88', 5: '#5a3a7a', 6: '#a8401a', 7: '#30303c', 8: '#6a4a8a', 9: '#d8d0b0', 10: '#b0902a' };
 const ART = (() => {
   const roomCache = new Map(); let darkCv = null;
 
@@ -24,6 +25,13 @@ const ART = (() => {
             for (let b = -1; b < 2; b++) r.fillRect(px + off + b * TILE / 2 + 2, py + row * 16 + 2, TILE / 2 - 4, 12);
           }
           r.fillStyle = 'rgba(0,0,0,0.35)'; r.fillRect(px, py + TILE - 5, TILE, 5);
+        } else if (ch === 'W') {                  // 물바닥: 어두운 푸른 물 + 반짝임
+          r.fillStyle = '#14202c'; r.fillRect(px, py, TILE, TILE);
+          r.fillStyle = '#22384a'; r.fillRect(px + 4, py + 14, 18, 3); r.fillRect(px + 24, py + 32, 16, 3);
+          r.fillStyle = '#5a8aa8'; r.fillRect(px + 30, py + 10, 3, 3);
+        } else if (ch === 'O') {                  // 순간이동 판: 바닥에 새긴 원
+          r.fillStyle = '#1c1d24'; r.fillRect(px, py, TILE, TILE);
+          r.strokeStyle = '#4a3e7a'; r.lineWidth = 3; r.beginPath(); r.arc(px + TILE / 2, py + TILE / 2, 16, 0, 7); r.stroke();
         } else if (ch === 'S') {                  // 독 늪: 어두운 녹색 + 거품
           r.fillStyle = '#1a2a1a'; r.fillRect(px, py, TILE, TILE);
           r.fillStyle = '#2c4a26'; r.fillRect(px + 6, py + 10, 14, 6); r.fillRect(px + 28, py + 30, 12, 5);
@@ -123,9 +131,9 @@ const ART = (() => {
     g.globalAlpha = 1;
   }
   function enemy(g, e) {
-    g.fillStyle = 'rgba(0,0,0,0.35)'; g.beginPath(); g.arc(e.x + 3, e.y + 5, e.r, 0, 7); g.fill();
+    if (castsShadow(e)) { g.fillStyle = 'rgba(0,0,0,0.35)'; g.beginPath(); g.arc(e.x + 3, e.y + 5, e.r, 0, 7); g.fill(); }   // 환영은 그림자가 없다
     if (e.kind === 'boss' && e.phase === 2) { g.fillStyle = 'rgba(255,60,40,0.25)'; g.beginPath(); g.arc(e.x, e.y, e.r + 8 + Math.sin(performance.now() / 120) * 3, 0, 7); g.fill(); }
-    g.fillStyle = e.flash > 0 ? '#fff' : e.kind === 'boss' ? (e.invuln > 0 ? '#5a4a50' : e.stage === 2 ? '#5e6b4a' : '#8e1b22') : e.kind === 'corpse' ? (e.risen ? '#6f7a5c' : '#8a9370') : e.kind === 'tomb' ? '#6b6a72' : (e.kind === 'charger' ? '#d8343a' : '#a0242e');
+    g.fillStyle = e.flash > 0 ? '#fff' : (e.kind === 'boss' || e.kind === 'illusion') ? (e.kind === 'boss' && e.invuln > 0 ? '#5a4a50' : BOSS_COLOR[e.stage || (e.mimic && e.mimic.stage)] || '#8e1b22') : e.kind === 'eye' ? '#d8c070' : e.kind === 'furnace' ? '#c0501e' : e.kind === 'corpse' ? (e.risen ? '#6f7a5c' : '#8a9370') : e.kind === 'tomb' ? '#6b6a72' : (e.kind === 'charger' ? '#d8343a' : '#a0242e');
     if (e.kind === 'tomb') { g.fillRect(e.x - e.r * 0.8, e.y - e.r * 1.2, e.r * 1.6, e.r * 2); g.beginPath(); g.arc(e.x, e.y - e.r * 1.2, e.r * 0.8, Math.PI, 0); g.fill(); g.strokeStyle = '#2a2a30'; g.lineWidth = 2; g.strokeRect(e.x - e.r * 0.8, e.y - e.r * 1.2, e.r * 1.6, e.r * 2); }
     else { g.beginPath(); g.arc(e.x, e.y, e.r, 0, 7); g.fill(); }
     g.strokeStyle = e.kind === 'tomb' ? 'transparent' : '#3a0b0e'; g.lineWidth = 2; g.stroke();
@@ -133,7 +141,7 @@ const ART = (() => {
     if (e.slow > 0) { g.strokeStyle = '#7fd4ff'; g.lineWidth = 2; g.beginPath(); g.arc(e.x, e.y, e.r + 6, 0, 7); g.stroke(); }
     if (e.kind === 'shooter') { g.fillStyle = '#ffb0a0'; g.beginPath(); g.arc(e.x, e.y, 5, 0, 7); g.fill(); }
     // 체력 막대
-    if (e.hp < e.maxHp && e.kind !== 'boss') {
+    if (e.hp < e.maxHp && e.kind !== 'boss' && e.kind !== 'illusion') {
       g.fillStyle = '#000'; g.fillRect(e.x - 16, e.y - e.r - 9, 32, 4);
       g.fillStyle = '#e04a4a'; g.fillRect(e.x - 16, e.y - e.r - 9, 32 * e.hp / e.maxHp, 4);
     }
