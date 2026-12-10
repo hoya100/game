@@ -46,17 +46,20 @@ const sub = () => { const u = PROG.job ? subOf(PROG.job) : null, m = mix(); if (
 const trueSuggest = () => { const m = mix(); return [...new Set(PROG.frags.slice().reverse().flatMap(n => (BOSSES[n] || { words: [] }).words))].filter(w => !m || w !== m[4]).slice(0, 3); };
 const isSub = id => { const u = PROG.job ? subOf(PROG.job) : null; return !!u && (u.id === id || PROG.mix[PROG.job] === id && !!mix()); };
 const jobTitle = () => (sub() || curJob()).name;
-const ultMulNow = () => SKILL_CFG.ultMul * (aliasOn() ? 1 + NAME_CFG.aliasUlt : 1);
+// 진화 배율: tierMul('hp') 처럼. 4단·5단이 겹쳐 곱해진다
+const tierMul = k => (aliasOn() ? NAME_CFG.tier4[k] : 1) * (trueOn() ? NAME_CFG.tier5[k] : 1);
+const awaken = () => aliasOn() ? AWAKEN_OF[mix()[2]] : null, awk = k => awaken() === k;
+const ultMulNow = () => SKILL_CFG.ultMul * tierMul('ult');
 const T = (job, lv, opt) => PROG.job === job && (PROG.train[job] || {})[lv] === opt && jobLv(job) >= lv;
-const nextHitMul = () => CFG.just.nextHit, atkDmgMul = () => 1;
-const maxHp = () => Math.round(CFG.player.hp * (curJob().hpMul || 1)) + (T('knight', 10, 'a') ? 30 : 0) + (T(PROG.job, 15, 'a') ? 40 : 0), ultCut = () => T('knight', 10, 'b') ? 30 : CFG.just.ultCut;
-const rangedMul = () => 1, skillDmgMul = () => (PROG.job === 'mage' ? 1 : 1.2) * (mix() ? MIX_CFG.skillMul : 1) * (trueOn() ? NAME_CFG.trueSkill : 1);   // 성질 없는 직업은 스킬 위력 +20%
+const nextHitMul = () => CFG.just.nextHit, atkDmgMul = () => tierMul('atk');
+const maxHp = () => Math.round(CFG.player.hp * (curJob().hpMul || 1) * tierMul('hp')) + (T('knight', 10, 'a') ? 30 : 0) + (T(PROG.job, 15, 'a') ? 40 : 0), ultCut = () => T('knight', 10, 'b') ? 30 : CFG.just.ultCut;
+const rangedMul = () => 1, skillDmgMul = () => (PROG.job === 'mage' ? 1 : 1.2) * (mix() ? MIX_CFG.skillMul : 1) * tierMul('skill');   // 성질 없는 직업은 스킬 위력 +20%
 const ultCast = () => T('mage', 10, 'a') ? 0.4 : CFG.ult.cast, rangedCount = () => T('mage', 10, 'b') ? 2 : 1;
-const critChance = A => (A.crit || 0) + (isSub('blade') ? SUB_CFG.bladeCrit : 0), moveMul = () => 1;
-const iframeMul = () => T('rogue', 10, 'a') ? 1.5 : 1, atkCdMul = () => (T('rogue', 10, 'b') ? 0.7 : 1) * (isSub('blade') ? SUB_CFG.bladeCd : 1);
+const critChance = A => (A.crit || 0) + (isSub('blade') ? SUB_CFG.bladeCrit : 0), moveMul = () => tierMul('move');
+const iframeMul = () => (T('rogue', 10, 'a') ? 1.5 : 1) * (awk('stam') ? AWAKEN.stam.iframe : 1), atkCdMul = () => (T('rogue', 10, 'b') ? 0.7 : 1) * (isSub('blade') ? SUB_CFG.bladeCd : 1);
 // 1차 전직 상시 효과: 광전사(잃은 체력만큼 위력), 암살자(회피 직후 위력), 수호기사(받는 피해 감소)
 const subDmgMul = () => (isSub('berserk') ? 1 + SUB_CFG.bloodMax * Math.max(0, 1 - S.p.hp / S.p.maxHp) : 1) * (isSub('assassin') && S.p.dodgeAge < SUB_CFG.shadowTime ? SUB_CFG.shadowMul : 1);
-const takenMul = () => isSub('guardian') ? SUB_CFG.earthTaken : 1;
+const takenMul = () => (isSub('guardian') ? SUB_CFG.earthTaken : 1) * (awk('lowArmor') && S.p.hp <= S.p.maxHp * AWAKEN.lowArmor.at ? AWAKEN.lowArmor.mul : 1);
 // 직업 고유 스킬: 칸에는 [모양, 성질, 'job:lv'] 로 들어간다
 const uniqueDef = uid => { const [j, l] = uid.split(':'); return JOBS[j].skills[l]; };
 const slotIcon = s => s[2] ? 'J:' + uniqueDef(s[2]).name[0] : s[0];   // 직업 스킬 아이콘은 이름 첫 글자
@@ -68,10 +71,12 @@ const uniqueOpen = uid => { const [j, l] = uid.split(':'); return j === PROG.job
 const slotName = s => (s[2] ? uniqueDef(s[2]).name : skillName(s[0], s[1])) + (s[3] ? ' + ' + moveName(linkMove(s)) : '');
 const slotMods = s => s[2] ? {} : {};
 const justWin = () => CFG.just.window + (PROG.job === 'knight' ? 0.05 : 0);
-const stamMax = () => CFG.dodge.staminaMax + (PROG.job === 'rogue' ? 1 : 0);
-const cdMul = () => (PROG.job === 'mage' ? 0.9 : 1) * (T(PROG.job, 15, 'b') ? 0.85 : 1);
+const stamMax = () => CFG.dodge.staminaMax + (PROG.job === 'rogue' ? 1 : 0) + (awk('stam') ? 1 : 0);
+const cdMul = () => (PROG.job === 'mage' ? 0.9 : 1) * (T(PROG.job, 15, 'b') ? 0.85 : 1) * tierMul('cd');
 function gainXp(kind) {
   const before = jobLv(PROG.job);
+  if (awk('killHeal')) S.p.hp = Math.min(S.p.maxHp, S.p.hp + AWAKEN.killHeal.heal);
+  if (awk('killBurst') && S.lastKill) burst(S.lastKill.x, S.lastKill.y, AWAKEN.killBurst.r, AWAKEN.killBurst.dmg * skillDmgMul(), [sub().el]);
   if (isSub('necro')) addSpirit(['death'], 1.2 * sumPow(), SUB_CFG.necroLife);   // 네크로맨서: 쓰러진 적에서 망령
   PROG.xp[PROG.job] = (PROG.xp[PROG.job] || 0) + (JOB_CFG.killXp[kind] || 0); S.runXp += JOB_CFG.killXp[kind] || 0;
   const after = jobLv(PROG.job);

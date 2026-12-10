@@ -227,7 +227,22 @@ const MIXES = [
   ['necro', 'poisoner', '역병의사', 'plague', '죽음을 처방하는', 2], ['blade', 'elemnt', '정령검사', 'nature', '숲의 분노를 휘두르는', 8] ];
 const MIX_CFG = { lv: 10, skillMul: 1.15 };
 // 4단 별칭: 섞인 직업 + Lv15 + 그 보스의 이름 조각 → 궁극기 위력 +30%. 5단 진명: 별칭 앞부분을 유저가 짓는다(한 번) → 스킬 위력 +10%
-const NAME_CFG = { aliasLv: 15, aliasUlt: 0.3, trueSkill: 1.1, maxLen: 14 };
+// 진화급: 단계마다 능력치가 통째로 오른다(곱). 4단은 섞인 직업마다 각성 패시브 하나, 5단은 '이름을 지킨다'(죽음을 한 번 버팀)
+const NAME_CFG = { aliasLv: 15, maxLen: 14,
+  tier4: { hp: 1.3, atk: 1.3, skill: 1.25, ult: 1.4, cd: 0.9, move: 1.1 },
+  tier5: { hp: 1.2, atk: 1.2, skill: 1.2, ult: 1.3, cd: 0.9, move: 1.05 },
+  rebornHp: 0.3 };
+// 4단 각성 패시브(섞인 직업 이름으로)
+const AWAKEN = {
+  killBurst: { desc: '적이 쓰러지면 그 자리가 속성으로 크게 터진다', r: 90, dmg: 18 },
+  killHeal:  { desc: '적이 쓰러질 때마다 체력 8 회복', heal: 8 },
+  justBurst: { desc: '저스트 회피 때 주변이 속성으로 터진다', r: 110, dmg: 22 },
+  justUlt:   { desc: '저스트 회피 때 궁극기 쿨 추가 -15초', cut: 15 },
+  justHeal:  { desc: '저스트 회피 때 체력 10 회복', heal: 10 },
+  lowArmor:  { desc: '체력 30% 이하일 때 받는 피해 -40%', at: 0.3, mul: 0.6 },
+  stam:      { desc: '회피 칸 +1, 회피 무적 +30%', iframe: 1.3 } };
+const AWAKEN_OF = { 심판관: 'killBurst', '빛의 사수': 'justUlt', 사령기사: 'killHeal', 마검사: 'justBurst', 혈마도사: 'killHeal', 야만전사: 'lowArmor', 거인기사: 'justHeal',
+  빙벽기사: 'lowArmor', 연금술사: 'killBurst', 서리살수: 'stam', 폭풍술사: 'justBurst', 암흑신도: 'justUlt', 역병의사: 'killBurst', 정령검사: 'stam' };
 const BOSSES = { 1: { name: '녹슨 파수꾼', words: ['이름을 묻는', '녹슨 방패를 깬'] }, 2: { name: '이름을 닦는 자', words: ['묘비를 닦는', '무덤을 깨운'] },
   3: { name: '물밑의 종지기', words: ['종을 멈춘', '물밑에서 돌아온'] }, 4: { name: '맹세를 잃은 기사', words: ['맹세를 되찾은', '부러진 성채의'] },
   5: { name: '속삭이는 사제', words: ['침묵을 깬', '혀를 되찾은'] }, 6: { name: '불꽃을 삼킨 대장장이', words: ['불꽃을 삼킨', '쇠를 벼리는'] },

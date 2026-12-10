@@ -186,7 +186,9 @@ function justDodge() {
   const p = S.p; if (p.justUsed) return;
   p.justUsed = true; S.stats.just++;
   S.slowLeft = CFG.just.slowTime; p.empower = true;
-  S.ultCd = Math.max(0, S.ultCd - ultCut());
+  S.ultCd = Math.max(0, S.ultCd - ultCut() - (awk('justUlt') ? AWAKEN.justUlt.cut : 0));
+  if (awk('justHeal')) p.hp = Math.min(p.maxHp, p.hp + AWAKEN.justHeal.heal);
+  if (awk('justBurst')) burst(p.x, p.y, AWAKEN.justBurst.r, AWAKEN.justBurst.dmg * skillDmgMul(), [sub().el]);
   p.invuln = Math.max(p.invuln, CFG.dodge.iframe + 0.1);
   // 글자 대신: 주인공에서 퍼지는 고리 + 화면 가장자리 금빛 + 궁극기 버튼 반짝임
   S.fx.push({ type: 'ring', x: p.x, y: p.y, t: 0.45, max: 0.45 });
@@ -245,6 +247,7 @@ function hitPlayer(dmg, dir, unblockable) {   // unblockable: 방어 깨기(내�
   p.hp -= dmg * takenMul(); p.hurt = CFG.hurtInvuln; S.stats.hits++;
   moveBody(p, Math.cos(dir) * 24, Math.sin(dir) * 24, p.size / 2);
   S.edge = { kind: 'hurt', t: 0.4, max: 0.4 }; S.hitstop = CFG.feel.hurtStop; S.shake = CFG.feel.shakeHurt;
+  if (p.hp <= 0 && trueOn() && !S.reborn) { S.reborn = true; p.hp = Math.round(p.maxHp * NAME_CFG.rebornHp); p.invuln = 1.2; S.fx.push({ type: 'ring', x: p.x, y: p.y, t: 0.6, max: 0.6 }); return true; }   // 5단: 이름을 지킨다(한 번)
   if (p.hp <= 0) { p.hp = 0; S.dead = true; S.over = 'dead'; S.shake = 0; S.hitstop = 0; S.edge = null; S.slowLeft = 0;
     try { navigator.vibrate && navigator.vibrate([90, 70, 260]); } catch (e) {} }   // 폰 진동(안드로이드 등 지원 기기만)
   return true;
@@ -329,7 +332,7 @@ function update(rdt) {
   S.shots = S.shots.filter(b => !b.dead);
   updateHazards(dt);
   const before = S.enemies.length;
-  for (const e of S.enemies) if (e.hp <= 0) gainXp(e.kind);
+  for (const e of S.enemies) if (e.hp <= 0) { S.lastKill = e; gainXp(e.kind); }
   S.enemies = S.enemies.filter(e => e.hp > 0); S.stats.kills += before - S.enemies.length;
   if (S.mode === 'dungeon' && !S.enemies.length) nextWave();
   for (const f of S.fx) {

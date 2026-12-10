@@ -157,12 +157,14 @@ function mixRow(id, lv) {
   return head + (opts.length ? `<div class="sh-tr"><em>Lv${MIX_CFG.lv}</em>${opts.map(([s, x]) => `<button class="lo-opt" data-mix="${s}" ${lv < MIX_CFG.lv ? 'disabled' : ''}><b>섞는다: ${x[2]} · ${ELEMENTS[x[3]].name}</b><small>${u.name} + ${subName(s)}. 한 번 섞으면 되돌릴 수 없다</small></button>`).join('')}</div>` : '');
 }
 // 4단 별칭(Lv15 + 보스의 이름 조각) → 5단 진명(별칭 앞부분을 직접 짓는다)
+const tierDesc = t => `체력 +${Math.round((t.hp - 1) * 100)}%, 공격 +${Math.round((t.atk - 1) * 100)}%, 스킬 +${Math.round((t.skill - 1) * 100)}%, 궁극기 +${Math.round((t.ult - 1) * 100)}%, 쿨 -${Math.round((1 - t.cd) * 100)}%, 이동 +${Math.round((t.move - 1) * 100)}%`;
 const esc = t => String(t).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 function nameRow(m, lv) {
   const B = BOSSES[m[5]], has = PROG.frags.includes(m[5]);
-  if (!PROG.alias[PROG.job]) return `<div class="sh-tr"><em>Lv${NAME_CFG.aliasLv}</em><button class="lo-opt" data-alias ${canAlias() ? '' : 'disabled'}><b>별칭: ${m[4]} ${m[2]}</b><small>${B.name}의 이름 조각${has ? '을 가졌다' : '이 필요하다'}. 궁극기 위력 +30%</small></button></div>`;
-  if (PROG.trueName[PROG.job]) return `<div class="sh-row"><em>진명</em>${esc(PROG.trueName[PROG.job])} ${m[2]}. 스킬 위력 +10%. 이름은 바꿀 수 없다</div>`;
-  return `<div class="sh-row"><em>진명</em>별칭 앞부분을 새로 짓는다. 한 번 지으면 바꿀 수 없다. 스킬 위력 +10%</div>
+  if (!PROG.alias[PROG.job]) return `<div class="sh-tr"><em>Lv${NAME_CFG.aliasLv}</em><button class="lo-opt" data-alias ${canAlias() ? '' : 'disabled'}><b>별칭: ${m[4]} ${m[2]}</b><small>${B.name}의 이름 조각${has ? '을 가졌다' : '이 필요하다'}. 진화: ${tierDesc(NAME_CFG.tier4)}. 각성: ${AWAKEN[AWAKEN_OF[m[2]]].desc}</small></button></div>`;
+  const aw = `<div class="sh-row"><em>각성</em>${AWAKEN[AWAKEN_OF[m[2]]].desc}</div>`;
+  if (PROG.trueName[PROG.job]) return aw + `<div class="sh-row"><em>진명</em>${esc(PROG.trueName[PROG.job])} ${m[2]}. 한 번 더 진화했다. 던전에서 한 번, 죽음을 버티고 일어선다</div>`;
+  return `${aw}<div class="sh-row"><em>진명</em>별칭 앞부분을 새로 짓는다. 한 번 지으면 바꿀 수 없다. 진화: ${tierDesc(NAME_CFG.tier5)}, 던전에서 한 번 죽음을 버틴다</div>
     <div class="sh-tr">${trueSuggest().map(w => `<button class="lo-opt" data-sug="${esc(w)}"><b>${esc(w)}</b></button>`).join('')}</div>
     <div class="sh-tr"><input class="sh-name-in" maxlength="${NAME_CFG.maxLen}" placeholder="직접 쓴다"><button class="lo-opt" data-true><b>${m[2]} 앞에 붙인다</b></button></div>`;
 }
