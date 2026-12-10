@@ -57,9 +57,62 @@ const BOSS_MAP = [
   '#..................#',
   '####################',
 ];
-// 마을(지하 야영지): F 공방, G 던전 입구(벽), H 직업 사원(준비 중)
+// 2단계 잊혀진 지하묘지: S 독 늪(밟으면 독, 그 위에서 쓰러진 시체는 다시 일어난다. 불로 태우면 끝), R 무덤(막힘)
+const CRYPT_MAP = [
+  '####T#####T#####T###',
+  '#..................#',
+  '#..R....SSSS....R..#',
+  '#......SSSSSS......#',
+  '#.......SSSS.......#',
+  '#..................#',
+  '#..R...........R...#',
+  '#..................#',
+  '#..................#',
+  '#..................#',
+  '####################',
+];
+const CRYPT_MAP2 = [
+  '####T#####T#####T###',
+  '#..................#',
+  '#.SSS..R....R..SSS.#',
+  '#.SSS..........SSS.#',
+  '#..................#',
+  '#......R....R......#',
+  '#.SSS..........SSS.#',
+  '#.SSS..........SSS.#',
+  '#..................#',
+  '#..................#',
+  '####################',
+];
+const CRYPT_REST = [
+  '####T#####T#####T###',
+  '#..................#',
+  '#..R...........R...#',
+  '#..................#',
+  '#..................#',
+  '#........C.........#',
+  '#..................#',
+  '#..R...........R...#',
+  '#..................#',
+  '#..................#',
+  '####################',
+];
+const CRYPT_BOSS = [
+  '####T#####T#####T###',
+  '#SS..............SS#',
+  '#S................S#',
+  '#..................#',
+  '#..................#',
+  '#..................#',
+  '#..................#',
+  '#S................S#',
+  '#SS..............SS#',
+  '#..................#',
+  '####################',
+];
+// 마을(지하 야영지): F 공방, G 1단계 입구, K 2단계 입구(1단계 보스를 쓰러뜨리면 열림), H 직업 사원
 const TOWN_MAP = [
-  '#####T###G###T######',
+  '#####T###G###K######',
   '#..................#',
   '#..................#',
   '#...F..........H...#',
@@ -72,13 +125,18 @@ const TOWN_MAP = [
   '####################',
 ];
 // 던전: 방을 차례로 지난다. 방을 비우면 위쪽 문이 열린다
-const DUNGEON = [
-  { map: ROOM_MAP, waves: [['charger', 'charger'], ['charger', 'shooter']] },
-  { map: ROOM_MAP2, waves: [['charger', 'shooter', 'charger'], ['shooter', 'shooter', 'charger']] },
-  { map: REST_MAP, rest: true },
-  { map: BOSS_MAP, boss: true },
-];
+const DUNGEONS = {
+  1: [ { map: ROOM_MAP, waves: [['charger', 'charger'], ['charger', 'shooter']] },
+       { map: ROOM_MAP2, waves: [['charger', 'shooter', 'charger'], ['shooter', 'shooter', 'charger']] },
+       { map: REST_MAP, rest: true },
+       { map: BOSS_MAP, boss: true } ],
+  2: [ { map: CRYPT_MAP, waves: [['corpse', 'corpse', 'corpse'], ['corpse', 'shooter', 'corpse']] },
+       { map: CRYPT_MAP2, waves: [['corpse', 'corpse', 'charger', 'corpse'], ['corpse', 'shooter', 'corpse', 'shooter']] },
+       { map: CRYPT_REST, rest: true },
+       { map: CRYPT_BOSS, boss: true } ] };
+const DUNGEON = DUNGEONS[1];
 const SPOTS = { F: { id: 'forge', name: '공방', act: '공방 열기' }, G: { id: 'gate', name: '던전 입구', act: '들어가기' }, H: { id: 'shrine', name: '직업 사원', act: '직업 사원' },
+  K: { id: 'gate', stage: 2, name: '지하묘지', act: '들어가기' },
   C: { id: 'fire', name: '화톳불', act: '쉬기' } };
 const CFG = {
   player: { hp: 100, speed: 210, size: 26 },
@@ -94,10 +152,20 @@ const CFG = {
     // 돌진형: 다가오다 멈칫(예고선) → 일직선 돌진
     charger: { hp: 40, r: 17, speed: 90, aggro: 230, windup: 0.7, dash: 560, dashTime: 0.38, rest: 0.8, damage: 30 },
     // 원거리형: 거리 유지, 조준(예고선) → 돌 탄환
+    // 시체(2단계): 느리게 다가와 짧게 덮친다. 독 늪 위에서 쓰러지면 3초 뒤 다시 일어난다(불에 탄 채 쓰러지면 끝)
+    corpse: { hp: 34, r: 16, speed: 62, aggro: 120, windup: 0.55, dash: 330, dashTime: 0.25, rest: 0.9, damage: 22, revive: 3 },
+    // 묘비(2단계 보스방): 움직이지 않고, 몇 초마다 시체를 일으킨다. 서 있는 동안 보스는 다치지 않는다
+    tomb: { hp: 70, r: 20, raise: 6, maxCorpse: 4 },
     shooter: { hp: 28, r: 14, speed: 80, keep: 260, windup: 0.8, shot: 330, rest: 1.4, damage: 20 },
   },
   // 웨이브: 모두 처치하면 다음 웨이브, 마지막 웨이브 뒤에 보스
   waves: [ ['charger', 'charger'], ['charger', 'shooter', 'charger'] ],
+  swamp: { tick: 0.5, dmg: 4 },   // 독 늪: 0.5초마다 4(체력 1 아래로는 안 내려감)
+  // 2단계 보스 이름을 닦는 자(묘비 닦는 늙은 묘지기): 묘비로 시체를 일으킴, 묘비를 먼저 부숴야 다친다. 체력 50%에서 묘비를 다시 세운다
+  boss2: { hp: 520, r: 30, speed: 45, idle: 1.3, idle2: 0.8, phaseInvuln: 1.6, tombs: 3, tombs2: 3,
+    scythe: { windup: 0.75, r: 100, damage: 32 },                 // 낫 휘두르기: 내 자리에 원 예고 → 터짐
+    pool: { windup: 0.6, r: 75, life: 6, count: 2 },              // 독 웅덩이 던지기(늪처럼 독, 잠시 남음)
+    raise: { n: 2, n2: 3 } },                                    // 시체 일으키기
   potion: { max: 3, heal: 45, time: 0.8 },   // 회복약: 0.8초 동안 천천히 마시며(느려짐) 체력 45
   // 1단계 보스 녹슨 파수꾼(이름을 묻는 갑옷): 방패 반격·방어 깨기. 2페이즈, 체력 50%에서 페이즈 2(전환 중 무적)
   boss: { hp: 600, r: 34, speed: 55, idle: 1.1, idle2: 0.65, phaseInvuln: 1.6,

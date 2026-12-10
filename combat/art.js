@@ -24,6 +24,14 @@ const ART = (() => {
             for (let b = -1; b < 2; b++) r.fillRect(px + off + b * TILE / 2 + 2, py + row * 16 + 2, TILE / 2 - 4, 12);
           }
           r.fillStyle = 'rgba(0,0,0,0.35)'; r.fillRect(px, py + TILE - 5, TILE, 5);
+        } else if (ch === 'S') {                  // 독 늪: 어두운 녹색 + 거품
+          r.fillStyle = '#1a2a1a'; r.fillRect(px, py, TILE, TILE);
+          r.fillStyle = '#2c4a26'; r.fillRect(px + 6, py + 10, 14, 6); r.fillRect(px + 28, py + 30, 12, 5);
+          r.fillStyle = '#5c8a3a'; r.fillRect(px + 34, py + 12, 4, 4); r.fillRect(px + 12, py + 34, 3, 3);
+        } else if (ch === 'R') {                  // 무덤: 바닥 위 둥근 돌
+          r.fillStyle = '#1c1d24'; r.fillRect(px, py, TILE, TILE);
+          r.fillStyle = '#3e3d46'; r.fillRect(px + 10, py + 14, TILE - 20, TILE - 18); r.beginPath(); r.arc(px + TILE / 2, py + 14, TILE / 2 - 10, Math.PI, 0); r.fill();
+          r.fillStyle = 'rgba(0,0,0,0.4)'; r.fillRect(px + 8, py + TILE - 6, TILE - 16, 4);
         } else {                                  // 단색 돌바닥 + 얇은 줄눈
           r.fillStyle = '#1c1d24'; r.fillRect(px, py, TILE, TILE);
           r.fillStyle = '#16171d'; r.fillRect(px, py, TILE, 2); r.fillRect(px, py, 2, TILE);
@@ -101,7 +109,7 @@ const ART = (() => {
   function spotLabel(g, s, near) {   // 마을 장소 이름 (전투 화면 아님)
     g.textAlign = 'center'; g.font = (near ? 'bold ' : '') + '14px ' + FONT;
     g.fillStyle = s.locked ? 'rgba(150,150,160,0.6)' : near ? '#ffd88a' : 'rgba(230,220,200,0.8)';
-    const t = s.name + (s.locked ? ' (준비 중)' : '');
+    const t = s.name + (s.locked ? ' (닫힘)' : '');
     if (s.id === 'gate') { g.textAlign = 'left'; g.fillText(t, s.x + TILE * 0.8, s.y + TILE * 0.9); } else g.fillText(t, s.x, s.y - 30);
   }
   function shatter(g, p, t) {   // 죽음: 파란 네모가 회색 조각으로 부서져 흩어짐
@@ -117,9 +125,10 @@ const ART = (() => {
   function enemy(g, e) {
     g.fillStyle = 'rgba(0,0,0,0.35)'; g.beginPath(); g.arc(e.x + 3, e.y + 5, e.r, 0, 7); g.fill();
     if (e.kind === 'boss' && e.phase === 2) { g.fillStyle = 'rgba(255,60,40,0.25)'; g.beginPath(); g.arc(e.x, e.y, e.r + 8 + Math.sin(performance.now() / 120) * 3, 0, 7); g.fill(); }
-    g.fillStyle = e.flash > 0 ? '#fff' : e.kind === 'boss' ? (e.invuln > 0 ? '#5a4a50' : '#8e1b22') : (e.kind === 'charger' ? '#d8343a' : '#a0242e');
-    g.beginPath(); g.arc(e.x, e.y, e.r, 0, 7); g.fill();
-    g.strokeStyle = '#3a0b0e'; g.lineWidth = 2; g.stroke();
+    g.fillStyle = e.flash > 0 ? '#fff' : e.kind === 'boss' ? (e.invuln > 0 ? '#5a4a50' : e.stage === 2 ? '#5e6b4a' : '#8e1b22') : e.kind === 'corpse' ? (e.risen ? '#6f7a5c' : '#8a9370') : e.kind === 'tomb' ? '#6b6a72' : (e.kind === 'charger' ? '#d8343a' : '#a0242e');
+    if (e.kind === 'tomb') { g.fillRect(e.x - e.r * 0.8, e.y - e.r * 1.2, e.r * 1.6, e.r * 2); g.beginPath(); g.arc(e.x, e.y - e.r * 1.2, e.r * 0.8, Math.PI, 0); g.fill(); g.strokeStyle = '#2a2a30'; g.lineWidth = 2; g.strokeRect(e.x - e.r * 0.8, e.y - e.r * 1.2, e.r * 1.6, e.r * 2); }
+    else { g.beginPath(); g.arc(e.x, e.y, e.r, 0, 7); g.fill(); }
+    g.strokeStyle = e.kind === 'tomb' ? 'transparent' : '#3a0b0e'; g.lineWidth = 2; g.stroke();
     if (e.burn > 0) { g.strokeStyle = '#ff7a3a'; g.lineWidth = 2; g.beginPath(); g.arc(e.x, e.y, e.r + 3, 0, 7); g.stroke(); }
     if (e.slow > 0) { g.strokeStyle = '#7fd4ff'; g.lineWidth = 2; g.beginPath(); g.arc(e.x, e.y, e.r + 6, 0, 7); g.stroke(); }
     if (e.kind === 'shooter') { g.fillStyle = '#ffb0a0'; g.beginPath(); g.arc(e.x, e.y, 5, 0, 7); g.fill(); }
@@ -174,7 +183,7 @@ const ART = (() => {
     const bw = Math.min(420, w * 0.5), x = (w - bw) / 2, y = h - 26;
     g.fillStyle = 'rgba(0,0,0,0.6)'; g.fillRect(x - 2, y - 2, bw + 4, 10);
     g.fillStyle = b.invuln > 0 ? '#777' : '#b02a2a'; g.fillRect(x, y, bw * Math.max(0, b.hp) / b.maxHp, 6);
-    g.fillStyle = 'rgba(230,220,200,0.85)'; g.font = '13px ' + FONT; g.textAlign = 'left'; g.fillText('녹슨 파수꾼', x, y - 6);
+    g.fillStyle = 'rgba(230,220,200,0.85)'; g.font = '13px ' + FONT; g.textAlign = 'left'; g.fillText(BOSSES[b.stage || 1].name, x, y - 6);
   }
   function ending(g, w, h, kind, t, lines = []) {   // 잔잔한 끝 화면: 천천히 어두워지고 글자가 서서히 떠오름
     t = Math.max(0, t); const dark = Math.min(1, t / 2.2), txt = Math.max(0, Math.min(1, (t - 0.7) / 1.6));
@@ -290,7 +299,7 @@ const ART = (() => {
     for (let i = -2; i <= 2; i++) { const a = f.dir + i * 0.45, d = 8 + k * 26; g.fillRect(f.x + Math.cos(a) * d - 2, f.y + Math.sin(a) * d - 2, 4, 4); }
   }
   function edge(g, w, h, kind, a) {   // 화면 가장자리 빛 (글자 대신 신호)
-    const c = kind === 'hurt' ? '220,40,40' : kind === 'just' ? '255,200,90' : '170,210,255';
+    const c = kind === 'hurt' ? '220,40,40' : kind === 'just' ? '255,200,90' : kind === 'poison' ? '110,190,70' : '170,210,255';
     const gr = g.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.35, w / 2, h / 2, Math.max(w, h) * 0.7);
     gr.addColorStop(0, `rgba(${c},0)`); gr.addColorStop(1, `rgba(${c},${0.5 * a})`);
     g.fillStyle = gr; g.fillRect(0, 0, w, h);

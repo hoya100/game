@@ -86,7 +86,7 @@ function gainXp(kind) {
     if (J.skills[lv]) S.runNew.push(J.skills[lv].name);
   }
   if (after > before) S.runLvUp = after;
-  if (kind === 'boss') { dropScroll(); if (!PROG.frags.includes(1)) { PROG.frags.push(1); S.runNew.push(BOSSES[1].name + '의 이름 조각'); } }   // 지금은 1단계 보스뿐
+  if (kind === 'boss') { dropScroll(); const n = S.stage || 1; if (!PROG.frags.includes(n)) { PROG.frags.push(n); S.runNew.push(BOSSES[n].name + '의 이름 조각'); } }   // 그 단계 보스의 이름 조각
   saveProg();
 }
 // 보스가 전직서를 떨군다: 지금 2단 직업과 섞일 수 있는 것 중 아직 없는 것 하나
@@ -256,7 +256,7 @@ function applyHit(e, dmg, dir, els, chained) {
   if (n('plague')) { e.burn = C.poisonTime; e.burnDmg = C.poisonDmg * 1.5 * n('plague'); e.burnT = e.burnT || SKILL_CFG.burnTick; }
   if (n('poison')) { e.burn = C.poisonTime; e.burnDmg = C.poisonDmg * n('poison'); e.burnT = e.burnT || SKILL_CFG.burnTick; }
   if (n('dark') && !chained) for (const o of S.enemies) if (o !== e && o.state !== 'spawn' && Math.hypot(o.x - e.x, o.y - e.y) < C.darkR + o.r) applyHit(o, dmg * C.darkMul, Math.atan2(o.y - e.y, o.x - e.x), els, true);
-  if (n('fire')) { e.burn = SKILL_CFG.burnTime; e.burnDmg = SKILL_CFG.burnDmg * n('fire'); e.burnT = e.burnT || SKILL_CFG.burnTick; }
+  if (n('fire')) { e.onFire = SKILL_CFG.burnTime; e.burn = SKILL_CFG.burnTime; e.burnDmg = SKILL_CFG.burnDmg * n('fire'); e.burnT = e.burnT || SKILL_CFG.burnTick; }
   if (n('ice')) e.slow = SKILL_CFG.slowTime * n('ice');
   if (n('bolt') && !chained) {
     let best = null, bd = SKILL_CFG.chainRange;
