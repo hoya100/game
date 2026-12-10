@@ -9,37 +9,8 @@ const ART = (() => {
   // 바닥은 세로로 눌린 면(floorT)에, 벽·기둥·사람은 세워서 그린다. 벽은 위쪽 벽의 앞면이 보이고, 아래쪽 벽은 낮은 턱만.
   const isWall = c => c === '#' || c === 'T' || c === 'G';
   const hash = (x, y) => ((x * 73856093) ^ (y * 19349663)) >>> 0;
-  function floor(g, map) {
-    if (!roomCache.has(map)) {
-      const W = ROOM_W * TILE, H = ROOM_H * TILE;
-      const cvs = document.createElement('canvas'); cvs.width = W; cvs.height = H; roomCache.set(map, cvs);
-      const r = cvs.getContext('2d');
-      for (let y = 0; y < ROOM_H; y++) for (let x = 0; x < ROOM_W; x++) {
-        const ch = map[y][x], px = x * TILE, py = y * TILE, h = hash(x, y);
-        if (isWall(ch)) { r.fillStyle = '#0b0b10'; r.fillRect(px, py, TILE, TILE); continue; }
-        if (ch === 'W') {                         // 물바닥: 어두운 푸른 물 + 반짝임
-          r.fillStyle = '#14202c'; r.fillRect(px, py, TILE, TILE);
-          r.fillStyle = '#22384a'; r.fillRect(px + 4, py + 14, 18, 3); r.fillRect(px + 24, py + 32, 16, 3);
-          r.fillStyle = '#5a8aa8'; r.fillRect(px + 30, py + 10, 3, 3); continue;
-        }
-        if (ch === 'S') {                         // 독 늪: 어두운 녹색 + 거품
-          r.fillStyle = '#1a2a1a'; r.fillRect(px, py, TILE, TILE);
-          r.fillStyle = '#2c4a26'; r.fillRect(px + 6, py + 10, 14, 6); r.fillRect(px + 28, py + 30, 12, 5);
-          r.fillStyle = '#5c8a3a'; r.fillRect(px + 34, py + 12, 4, 4); r.fillRect(px + 12, py + 34, 3, 3); continue;
-        }
-        // 단색 돌바닥: 판석마다 아주 조금 다른 색 + 줄눈 + 가끔 금
-        const v = h % 3; r.fillStyle = ['#2a2b33', '#2d2e36', '#272830'][v]; r.fillRect(px, py, TILE, TILE);
-        r.fillStyle = '#1a1b21'; r.fillRect(px, py, TILE, 2); r.fillRect(px, py, 2, TILE);
-        r.fillStyle = 'rgba(255,255,255,0.025)'; r.fillRect(px + 2, py + 2, TILE - 2, 3);
-        if (h % 7 === 0) { r.fillStyle = '#1c1d23'; r.fillRect(px + 10 + h % 15, py + 18, 14, 2); r.fillRect(px + 22 + h % 15, py + 20, 2, 9); }
-        if (ch === 'O') { r.strokeStyle = '#4a3e7a'; r.lineWidth = 3; r.beginPath(); r.arc(px + TILE / 2, py + TILE / 2, 16, 0, 7); r.stroke(); }
-        if (ch === 'C') { r.fillStyle = '#100c0a'; r.beginPath(); r.arc(px + TILE / 2, py + TILE / 2, TILE * 0.62, 0, 7); r.fill(); }   // 화톳불 밑 재
-        if (ch === 'P' || ch === 'R' || ch === 'F' || ch === 'H') { r.fillStyle = 'rgba(0,0,0,0.45)'; r.fillRect(px + 2, py + 6, TILE - 2, TILE - 4); }
-      }
-      // 벽 밑 그늘
-      const gr = r.createLinearGradient(0, TILE, 0, TILE * 2.2); gr.addColorStop(0, 'rgba(0,0,0,0.55)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); r.fillStyle = gr; r.fillRect(TILE, TILE, W - TILE * 2, TILE * 1.2);
-    }
-    g.imageSmoothingEnabled = false; g.drawImage(roomCache.get(map), 0, 0); g.imageSmoothingEnabled = true;
+  function floor(g, map) {   // 도트 바닥(pixel.js): 단계마다 판석 짜임·색·장식이 다르다
+    g.imageSmoothingEnabled = false; g.drawImage(PIX.floor(map), 0, 0, ROOM_W * TILE, ROOM_H * TILE); g.imageSmoothingEnabled = true;
   }
   function brickFace(g, x0, y0, x1, y1, seed) {   // 벽 앞면: 벽돌 줄
     g.fillStyle = '#34333d'; g.fillRect(x0, y0, x1 - x0, y1 - y0);
@@ -58,7 +29,7 @@ const ART = (() => {
         const yb = V.sy((ty + 1) * T), yt0 = V.sy(ty * T) - Hh, yt1 = yb - Hh;
         const below = ty < last ? map[ty + 1][tx] : null, face = ty === last || !isWall(below) || ty + 1 === last;
         if (face) {
-          brickFace(g, x0, yt1, x1, yb, tx + ty);
+          PIX.drawFace(g, x0, yt1, x1, yb, tx, ty, ty === last);
           if (ch === 'G') {   // 문: 아치 모양 구멍(던전 입구는 아래로 내려가는 계단, 보스 앞은 안개, 방을 비우기 전엔 창살)
             const cx = (x0 + x1) / 2, w = (x1 - x0) * 0.8, top = yt1 + (yb - yt1) * 0.12;
             g.fillStyle = '#4a4855'; g.fillRect(cx - w / 2 - 4, top - 4, w + 8, yb - top + 4);
@@ -69,8 +40,7 @@ const ART = (() => {
           }
         }
         // 윗면(벽 꼭대기)
-        g.fillStyle = '#17161c'; g.fillRect(x0, yt0, x1 - x0, yt1 - yt0 + 0.5);
-        g.fillStyle = '#25242c'; if (face) g.fillRect(x0, yt1 - 2, x1 - x0, 2);
+        PIX.drawCap(g, x0, yt0, x1, yt1 + 0.5, tx, ty, map);
       }
     }
   }
@@ -114,31 +84,18 @@ const ART = (() => {
     if (o.ch === 'P') {   // 기둥: 뒤에 사람이 가려지면 반투명
       const behind = p && p.y < py && p.y > py - T * 1.6 && Math.abs(p.x - o.x) < T * 0.9;
       g.globalAlpha = behind ? 0.45 : 1;
-      const b = block(g, V, px + 6, px + T - 6, py + T - 6, py + 6, VIEW.pillarH, '#4f4d5a', '#3b3a45', '#5c5a68');
-      g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(b.x1 - (b.x1 - b.x0) * 0.3, b.yf - b.H, (b.x1 - b.x0) * 0.3, b.H);   // 오른쪽 그늘
-      g.fillStyle = '#2d2c35'; for (let i = 1; i < 4; i++) g.fillRect(b.x0, b.yf - b.H * i / 4, b.x1 - b.x0, Math.max(1, z));
+      const x0 = V.sx(px + 6), x1 = V.sx(px + T - 6), yf = V.sy(py + T - 6), yb = V.sy(py + 6), H = VIEW.pillarH * z, u = (x1 - x0) / 12, spr = PIX.pillar();
+      g.imageSmoothingEnabled = false; g.drawImage(spr, x0 - u, yf - H - (yf - yb), (x1 - x0) + 2 * u, H + (yf - yb)); g.imageSmoothingEnabled = true;
       g.globalAlpha = 1; return;
     }
     if (o.ch === 'R') {   // 무덤: 낮은 둥근 돌
-      const b = block(g, V, px + 10, px + T - 10, py + T - 8, py + 14, 22, '#4a4952', '#3e3d46', '#55545e');
-      g.fillStyle = '#3e3d46'; g.beginPath(); g.arc((b.x0 + b.x1) / 2, b.yf - b.H, (b.x1 - b.x0) / 2, Math.PI, 0); g.fill();
-      g.fillStyle = '#2a2930'; g.fillRect((b.x0 + b.x1) / 2 - 1.5 * z, b.yf - b.H - 2 * z, 3 * z, 12 * z); g.fillRect((b.x0 + b.x1) / 2 - 5 * z, b.yf - b.H + 2 * z, 10 * z, 3 * z);
+      const x0 = V.sx(px + 9), x1 = V.sx(px + T - 9), yf = V.sy(py + T - 4), u = (x1 - x0) / 10;
+      g.imageSmoothingEnabled = false; g.drawImage(PIX.grave(), x0, yf - 15 * u, x1 - x0, 15 * u); g.imageSmoothingEnabled = true;
       return;
     }
-    if (o.ch === 'F') {   // 공방: 작업대 + 모루 + 불씨
-      const b = block(g, V, px + 2, px + T - 2, py + T - 6, py + 10, 20, '#4a3426', '#3a2a1e', '#5a4030');
-      const cx = (b.x0 + b.x1) / 2, top = b.yf - b.H;
-      g.fillStyle = '#5b5f6b'; g.fillRect(cx - 12 * z, top - 9 * z, 24 * z, 6 * z); g.fillRect(cx - 5 * z, top - 4 * z, 10 * z, 5 * z); g.fillStyle = '#7a7f8c'; g.fillRect(cx - 12 * z, top - 9 * z, 24 * z, 1.5 * z);
-      g.fillStyle = `rgba(255,${120 + 40 * Math.sin(t * 7)},40,0.9)`; g.fillRect(b.x0 + 4 * z, b.yf - 8 * z, 7 * z, 5 * z);
-      return;
-    }
-    if (o.ch === 'H') {   // 직업 사원: 돌 제단 + 이름 없는 석상
-      const b = block(g, V, px + 4, px + T - 4, py + T - 6, py + 12, 22, '#44434f', '#34333d', '#55545f');
-      const cx = (b.x0 + b.x1) / 2, top = b.yf - b.H;
-      g.fillStyle = '#5a5866'; g.fillRect(cx - 7 * z, top - 34 * z, 14 * z, 34 * z); g.beginPath(); g.arc(cx, top - 34 * z, 7 * z, Math.PI, 0); g.fill();
-      g.fillStyle = '#3e3d48'; g.fillRect(cx + 2 * z, top - 34 * z, 5 * z, 34 * z);
-      g.fillStyle = `rgba(170,190,255,${0.35 + 0.2 * Math.sin(t * 2)})`; g.fillRect(cx - 1.5 * z, top - 30 * z, 3 * z, 3 * z);
-      return;
+    if (o.ch === 'F' || o.ch === 'H') {   // 마을 공방·사원: 3칸 크기 도트 건물. 뒤에 서면 반투명
+      const behind = p && p.y < (o.ty + 1) * T && p.y > (o.ty - 4) * T && Math.abs(p.x - o.x) < T * 1.7;
+      g.globalAlpha = behind ? 0.5 : 1; PIX.drawBuilding(g, V, o, t); g.globalAlpha = 1; return;
     }
     if (o.ch === 'C') {   // 화톳불: 돌 둘레 + 엇갈린 장작 + 일렁이는 불
       const cx = V.sx(o.x), cy = V.sy(py + T / 2);
@@ -188,12 +145,8 @@ const ART = (() => {
     g.fillStyle = 'rgba(255,200,140,0.92)'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, w / 2, 64); g.textBaseline = 'alphabetic';
   }
 
-  function torch(g, V, wx, t) {   // 위쪽 벽 앞면에 걸린 횃불
-    const z = V.z, x = V.sx(wx), y = V.sy(TILE) - VIEW.wallH * z * 0.55;
-    g.fillStyle = '#5a3d22'; g.fillRect(x - 2 * z, y, 4 * z, 10 * z);
-    const f = 1 + Math.sin(t * 13 + wx) * 0.15;
-    g.fillStyle = '#ff8a2a'; g.fillRect(x - 4 * z * f, y - 9 * z * f, 8 * z * f, 10 * z * f);
-    g.fillStyle = '#ffd36a'; g.fillRect(x - 2 * z, y - 5 * z, 4 * z, 5 * z);
+  function torch(g, V, wx, t) {   // 위쪽 벽 앞면에 걸린 횃불(도트)
+    PIX.torch(g, V.sx(wx), V.sy(TILE) - VIEW.wallH * V.z * 0.5, V.z, t, wx);
   }
 
   // 어둠: 횃불과 주인공 주변만 밝게. 빛 그림(스탬프)은 한 번 만들어 재사용하고, 어둠은 절반 해상도로 그린다(폰 배터리)
