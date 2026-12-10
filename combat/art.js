@@ -459,10 +459,13 @@ const ART = (() => {
   function fusePreview(g, W, H, a, b, t, col) {
     const T = t % 2.2, P = { x: 40, y: H / 2 }, E = [{ x: W - 70, y: H * 0.25 }, { x: W - 45, y: H / 2 }, { x: W - 70, y: H * 0.75 }];
     if (a === 'spin' || a === 'cleave') P.x = W - 120;
-    g.clearRect(0, 0, W, H); g.fillStyle = '#0b0d14'; g.fillRect(0, 0, W, H);
+    g.clearRect(0, 0, W, H); { const bg = g.createRadialGradient(W / 2, H * 0.6, 10, W / 2, H / 2, W * 0.7); bg.addColorStop(0, '#16130f'); bg.addColorStop(1, '#050404'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+      g.fillStyle = 'rgba(255,255,255,0.025)'; for (let x = 0; x < W; x += 24) g.fillRect(x, 0, 1, H); for (let y = 0; y < H; y += 16) g.fillRect(0, y, W, 1); }
     const lerp = (p, q, k) => ({ x: p.x + (q.x - p.x) * k, y: p.y + (q.y - p.y) * k });
-    const dot = (q, r, c) => { g.fillStyle = c; g.beginPath(); g.arc(q.x, q.y, r, 0, 7); g.fill(); };
-    const ring = (q, r, c, al) => { g.globalAlpha = al; g.strokeStyle = c; g.lineWidth = 3; g.beginPath(); g.arc(q.x, q.y, r, 0, 7); g.stroke(); g.globalAlpha = 1; };
+    const dot = (q, r, c) => { if (ART.fxBloom && c !== '#8a3a3a') { const o = g.globalCompositeOperation; g.globalCompositeOperation = 'lighter'; ART.fxBloom(g, q.x, q.y, r * 3.2, c, 0.7); g.globalCompositeOperation = o; }
+      g.fillStyle = c; g.beginPath(); g.arc(q.x, q.y, r, 0, 7); g.fill(); if (c !== '#8a3a3a') { g.fillStyle = '#fff'; g.beginPath(); g.arc(q.x, q.y, r * 0.45, 0, 7); g.fill(); } };
+    const ring = (q, r, c, al) => { const o = g.globalCompositeOperation; g.globalCompositeOperation = 'lighter'; g.globalAlpha = al * 0.4; g.strokeStyle = c; g.lineWidth = 9; g.beginPath(); g.arc(q.x, q.y, r, 0, 7); g.stroke();
+      g.globalAlpha = al; g.lineWidth = 3; g.stroke(); g.strokeStyle = '#fff'; g.lineWidth = 1; g.stroke(); g.globalAlpha = 1; g.globalCompositeOperation = o; };
     const k1 = Math.min(1, T / 0.6);   // ① 진행
     let hits = [], me = P;
     if (a === 'bolt' || a === 'dagger' || a === 'sprite') { const s = a === 'sprite' ? { x: P.x + 18, y: P.y - 22 } : P; if (a === 'sprite') dot(s, 6, '#9cf0d8');
@@ -475,7 +478,7 @@ const ART = (() => {
     if (a === 'spin') { if (k1 < 1) ring(P, 20 + k1 * 70, col, 1 - k1); hits = E; }
     if (a === 'cleave') { if (k1 < 1) { g.globalAlpha = 1 - k1; g.strokeStyle = col; g.lineWidth = 4; g.beginPath(); g.arc(P.x, P.y, 85, -1.1, 1.1); g.stroke(); g.globalAlpha = 1; } hits = E; }
     if (a === 'fist') { if (k1 > 0.4 && k1 < 1) { g.fillStyle = col; g.fillRect(E[0].x - 7, E[0].y - 18 * (k1 - 0.4) / 0.6, 14, 18 * (k1 - 0.4) / 0.6); } hits = [E[0]]; }
-    E.forEach(e => dot(e, 9, '#8a3a3a'));
+    E.forEach(e => { g.fillStyle = 'rgba(0,0,0,0.5)'; g.beginPath(); g.ellipse(e.x, e.y + 9, 10, 4, 0, 0, 7); g.fill(); dot(e, 9, '#8a3a3a'); g.strokeStyle = '#2a0e0e'; g.lineWidth = 2; g.beginPath(); g.arc(e.x, e.y, 9, 0, 7); g.stroke(); });
     g.fillStyle = '#e8e2d4'; g.fillRect(me.x - 7, me.y - 7, 14, 14);
     if (!b || T < 0.6) return;
     const k2 = Math.min(1, (T - 0.6) / 0.6), next = q => E.find(e => e !== q && Math.hypot(e.x - q.x, e.y - q.y) > 5) || E[1];
@@ -491,6 +494,20 @@ const ART = (() => {
     }
   }
 
+  function ultPreview(g, W, H, moves, cols, t) {   // 궁극기: 재료 동작이 차례로 이어지고, 마지막에 모든 성질 색으로 크게 터진다
+    const n = moves.length, seg = 1.0, T = t % (n * seg + 1.6), i = Math.min(n - 1, Math.floor(T / seg));
+    if (T < n * seg) { fusePreview(g, W, H, moves[i], null, (T - i * seg) * 0.9, cols[i] || cols[0]);
+      g.fillStyle = 'rgba(232,220,188,0.85)'; g.font = '12px serif'; g.fillText('①②③'[i], 8, 16); return; }
+    const k = (T - n * seg) / 1.6, cx = W - 60, cy = H / 2;
+    fusePreview(g, W, H, '__none', null, 0, cols[0]);
+    const o = g.globalCompositeOperation; g.globalCompositeOperation = 'lighter';
+    if (k < 0.2 && ART.fxBloom) ART.fxBloom(g, cx, cy, H * 0.9, cols[0], (0.2 - k) * 2.5);
+    cols.forEach((c, j) => { const r = (k * 1.3 - j * 0.12) * W * 0.6; if (r <= 0) return; const a = Math.max(0, 1 - k);
+      g.globalAlpha = a * 0.45; g.strokeStyle = c; g.lineWidth = 16 * a + 2; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.stroke();
+      g.globalAlpha = a; g.lineWidth = 3; g.stroke(); });
+    g.globalAlpha = 1; g.globalCompositeOperation = o;
+    g.fillStyle = 'rgba(232,220,188,0.85)'; g.font = '12px serif'; g.fillText('터진다', 8, 16);
+  }
   function bossShield(g, b) {   // 녹슨 방패: 앞쪽 두꺼운 호 + 등 뒤 약점(금빛 마름모가 깜빡임)
     { const a = b.aim + Math.PI, x = b.x + Math.cos(a) * (b.r + 14), y = b.y + Math.sin(a) * (b.r + 14), s = 7 + Math.sin(performance.now() / 110) * 2;
       g.fillStyle = 'rgba(255,214,120,0.9)'; g.beginPath(); g.moveTo(x, y - s); g.lineTo(x + s, y); g.lineTo(x, y + s); g.lineTo(x - s, y); g.closePath(); g.fill();
@@ -498,5 +515,5 @@ const ART = (() => {
     g.strokeStyle = '#8a6a48'; g.lineWidth = 9; g.beginPath(); g.arc(b.x, b.y, b.r + 8, b.aim - CFG.boss.shield.arc * 0.75, b.aim + CFG.boss.shield.arc * 0.75); g.stroke();
     g.strokeStyle = '#c49a62'; g.lineWidth = 2; g.beginPath(); g.arc(b.x, b.y, b.r + 12, b.aim - CFG.boss.shield.arc * 0.7, b.aim + CFG.boss.shield.arc * 0.7); g.stroke();
   }
-  return { grade, seal, fogSpill, floor, walls, propList, prop, chest, shadow, lockRing, floorMsg, stain, rim, offArrow, subtitle, bossShield, fusePreview, torch, darkness, player, shatter, spotLabel, spirit, summon, mark, king, totem, clone, guard, rune, cooldown, enemy, telegraph, shot, slash, wave, skillIcon, pshot, nova, zap, charge, slam, hazRing, ringTell, bossBar, ending, ring, spark, edge, dodgeTrail, popText };
+  return { ultPreview, grade, seal, fogSpill, floor, walls, propList, prop, chest, shadow, lockRing, floorMsg, stain, rim, offArrow, subtitle, bossShield, fusePreview, torch, darkness, player, shatter, spotLabel, spirit, summon, mark, king, totem, clone, guard, rune, cooldown, enemy, telegraph, shot, slash, wave, skillIcon, pshot, nova, zap, charge, slam, hazRing, ringTell, bossBar, ending, ring, spark, edge, dodgeTrail, popText };
 })();

@@ -367,17 +367,25 @@ const PIX = (() => {
       const b = pick(r, ['#171513', '#151412', '#191715']); sd.fillStyle = b; sd.fillRect(x, y, w - 1, h - 1);
       for (let i = 0; i < w * h / 7; i++) { sd.fillStyle = r() < 0.5 ? '#1d1b18' : '#100f0d'; sd.fillRect(x + Math.floor(r() * (w - 1)), y + Math.floor(r() * (h - 1)), 1, 1); }
       sd.fillStyle = '#201e1a'; sd.fillRect(x, y, w - 1, 1); sd.fillStyle = '#0a0908'; sd.fillRect(x, y + h - 1, w, 1); sd.fillRect(x + w - 1, y, 1, h); }
-    const F = frame(24), B = frame(12), BO = frame(12, true), ST = url(sc);
+    // 차분한 틀: 가는 검은 선 + 어두운 청동 한 줄, 모서리만 작은 꺾쇠(리벳·두꺼운 쇠 없음)
+    const thin = (gold) => { const n = 12, [cv, d] = mk(n, n), P = (c, x, y, w = 1, h = 1) => { d.fillStyle = c; d.fillRect(x, y, w, h); };
+      P('#050404', 0, 0, n, n); P('#0b0a08', 1, 1, n - 2, n - 2);
+      const ln = gold ? '#6a5530' : '#2e281e'; P(ln, 1, 1, n - 2, 1); P(ln, 1, n - 2, n - 2, 1); P(ln, 1, 1, 1, n - 2); P(ln, n - 2, 1, 1, n - 2);
+      const cr = gold ? '#a8884a' : '#5a4a2c'; for (const [x, y, dx, dy] of [[1, 1, 1, 1], [n - 2, 1, -1, 1], [1, n - 2, 1, -1], [n - 2, n - 2, -1, -1]]) { P(cr, x, y); P(cr, x + dx, y); P(cr, x, y + dy); }
+      P('#0b0a08', 3, 3, n - 6, n - 6); return url(cv); };
+    const F = thin(false), FG = thin(true);
+    for (let i = 0; i < 48 * 48 / 3; i++) { sd.fillStyle = 'rgba(0,0,0,0.25)'; sd.fillRect(Math.floor(r() * 48), Math.floor(r() * 48), 1, 1); }   // 돌 무늬를 더 가라앉힘
+    const ST = url(sc);
     const css = `
-      #menu.sm-panel, #shrine, #loadout { background: radial-gradient(ellipse at 50% 30%, rgba(0,0,0,0.25), rgba(0,0,0,0.8)), url(${ST}) repeat !important; background-size: auto, 144px !important; image-rendering: pixelated; }
-      .sm-body, .sh-info { border: 15px solid transparent !important; border-image: url(${F}) 8 / 15px stretch !important; background: rgba(9,8,6,0.9) padding-box !important; image-rendering: pixelated; }
-      .sm-item, .sm-x, .sh-x, .sh-close, .lo-wrap .lo-back, .lo-wrap .lo-go, .lo-wrap .lo-rec { border: 6px solid transparent !important; border-image: url(${B}) 4 fill / 6px stretch !important; background: none !important; image-rendering: pixelated; }
-      .sm-item { padding: 4px 10px !important; }
-      .sm-item.on, .sm-item:active, .sm-item.t-go, .sh-go { border: 6px solid transparent !important; border-image: url(${BO}) 4 fill / 6px stretch !important; background: none !important; color: #f2e6c4 !important; }
-      .sm-item.on { box-shadow: 0 0 12px rgba(200,160,80,0.18); }
-      .sm-cap { letter-spacing: 4px; color: #b8964a !important; text-shadow: 0 1px 0 #000; }
-      .sm-h, .sh-info b { text-shadow: 0 2px 0 #000; }
-      .sm-body hr, .sh-rule { height: 2px !important; background: linear-gradient(90deg, #7a6236 0 2px, transparent 2px 4px, #5a4a2c 4px 60%, transparent) !important; }`;
+      #menu.sm-panel, #shrine, #loadout { background: radial-gradient(ellipse at 50% 35%, rgba(0,0,0,0.45), rgba(0,0,0,0.88)), url(${ST}) repeat !important; background-size: auto, 144px !important; image-rendering: pixelated; }
+      .sm-body, .sh-info, .ds-right { border: 8px solid transparent !important; border-image: url(${F}) 4 fill / 8px stretch !important; background: none !important; image-rendering: pixelated; box-shadow: 0 10px 30px rgba(0,0,0,0.6); }
+      .sm-x, .sh-x, .sh-close, .lo-wrap .lo-back, .lo-wrap .lo-go, .lo-wrap .lo-rec, .ds-btn { border: 6px solid transparent !important; border-image: url(${F}) 4 fill / 6px stretch !important; background: none !important; image-rendering: pixelated; }
+      .sm-item.t-go, .sh-go { border: 6px solid transparent !important; border-image: url(${FG}) 4 fill / 6px stretch !important; background: none !important; color: #f2e6c4 !important; image-rendering: pixelated; }
+      .sm-item:not(.t-go) { background: linear-gradient(90deg, rgba(30,26,20,0.55), rgba(0,0,0,0)) !important; border: 0 !important; border-left: 2px solid #1e1a14 !important; }
+      .sm-item.on:not(.t-go), .sm-item:not(.t-go):active { color: #efe3c2 !important; border-left-color: #a8884a !important; background: linear-gradient(90deg, rgba(80,62,34,0.45), rgba(0,0,0,0)) !important; }
+      .sm-cap { letter-spacing: 4px; color: #a8884a !important; text-shadow: 0 1px 0 #000; }
+      .sm-h, .sh-info b, .ds-h { text-shadow: 0 2px 0 #000; }
+      .sm-body hr, .sh-rule { height: 1px !important; background: linear-gradient(90deg, #6a5530, rgba(106,85,48,0.15) 70%, transparent) !important; }`;
     const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
   }
   try { uiSkin(); } catch (e) {}

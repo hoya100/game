@@ -48,10 +48,10 @@ function renderLoadout() {
   if (!loMode) { const F = loFocus, isU = F === 3, fs = isU ? null : sk[F];
     const row = (i, icons, name) => `<button class="ds-slot${F === i ? ' on' : ''}" data-focus="${i}"><span class="ds-ics">${icons}</span><span class="ds-nm">${name}</span></button>`;
     const info = isU
-      ? `<div class="ds-h">${LOADOUT.ultName || '이름 없는 궁극기'}</div><div class="ds-sub">궁극기</div><hr>
+      ? `<div class="ds-h">${LOADOUT.ultName || '이름 없는 궁극기'}</div><div class="ds-sub">궁극기</div><hr><canvas class="ds-cv" data-ult="1"></canvas>
          <div class="ds-desc">${u.names.map((n, i) => '①②③'[i] + ' ' + n).join(' → ')} 순서로 크게 터진다.</div>
          <table class="ds-st"><tr><td>재료</td><td>${ul.map(slotName).join(' · ')}</td></tr><tr><td>위력</td><td>×${ultMulNow()}</td></tr><tr><td>쿨타임</td><td>길다 · 저스트 회피로 줄어듦</td></tr></table>`
-      : `<div class="ds-h">${slotName(fs)}</div><div class="ds-sub">기술 ${F + 1}</div><hr>
+      : `<div class="ds-h">${slotName(fs)}</div><div class="ds-sub">기술 ${F + 1}</div><hr><canvas class="ds-cv"></canvas>
          <div class="ds-desc">${fs[3] ? slotDesc(fs) : slotDesc(fs) + '<br><span class="ds-dim">② 칸을 채우면 합체된다.</span>'}</div>
          <table class="ds-st"><tr><td>① 길</td><td>${moveName(fs)}</td></tr><tr><td>② 터짐</td><td>${fs[3] ? moveName(linkMove(fs)) : '—'}</td></tr>
          ${fs[1] !== 'none' ? `<tr><td>성질</td><td>${ELEMENTS[fs[1]].name}</td></tr>` : ''}<tr><td>쿨타임</td><td>${slotCd(fs).toFixed(1)}초</td></tr></table>`;
@@ -80,6 +80,7 @@ function renderLoadout() {
   else h = `
     <div class="lo-head"><button class="lo-back">← 뒤로</button><b class="lo-title">궁극기</b></div>
     <div class="lo-rule">${u.names.map((n, i) => '①②③'[i] + ' ' + n).join(' → ')} 순서로 크게 터진다${u.els.some(k => k !== 'none') ? ', ' + u.els.filter(k => k !== 'none').map(k => `<em style="color:${ELEMENTS[k].color}">${ELEMENTS[k].name}</em>`).join(' + ') + ' 효과가 모두 붙는다' : ''} (위력 ×${ultMulNow()})</div>
+    <canvas class="ds-cv" data-ult="1"></canvas>
     <div class="lo-row">${ul.map((s, i) => `<button class="lo-slot${i === loUlt ? ' on' : ''}" data-ui="${i}" style="--c:${ELEMENTS[s[1]].color}"><span class="lo-num">재료 ${i + 1}</span><span data-ic="${slotIcon(s)},${s[1]},22"></span><b>${slotName(s)}</b></button>`).join('')}</div>
     <div class="lo-cap">재료 ${loUlt + 1}에 넣을 것</div>
     ${picker(ul[loUlt])}
@@ -102,6 +103,13 @@ function renderLoadout() {
     const [t, v] = k.split(/:(.*)/); if (t === 's') { cur[0] = v; cur[2] = null; } else { cur[0] = 'bolt'; cur[2] = v; }
     if (loMode[0] === 'skills') loPart = !cur[3] ? 1 : 0; renderLoadout(); });   // 첫 스킬을 고르면 바로 ② 고르기로
   LO.querySelectorAll('[data-el]').forEach(b => b.onclick = () => { cur[1] = b.dataset.el; renderLoadout(); });
+  { const colOf = el => ELEMENTS[el].color === '#c9cfdc' ? '#9cc4ff' : ELEMENTS[el].color, pa = x => x[2] ? PREV_JOB[actOf(x)][0] : x[0], pb = x => x[2] ? PREV_JOB[actOf(x)][1] : x[0];
+    LO.querySelectorAll('.ds-cv').forEach(cv => { const W = cv.clientWidth || 300, H = cv.clientHeight || 96; cv.width = W * 2; cv.height = H * 2; const g = cv.getContext('2d'), t0 = performance.now(), ult = cv.dataset.ult === '1', fs = ult ? null : sk[loFocus];
+      const loop = () => { if (!cv.isConnected || LO.style.display === 'none') return; const t = (performance.now() - t0) / 1000; g.setTransform(2, 0, 0, 2, 0, 0);
+        if (ult) { const U = ultParts(); ART.ultPreview(g, W, H, U.moves.map(pa), U.els.map(colOf), t); }
+        else { const L = linkMove(fs); ART.fusePreview(g, W, H, pa(fs), L ? pb(L) : null, t, colOf(fs[1])); }
+        requestAnimationFrame(loop); };
+      loop(); }); }
   const cv = LO.querySelector('.fz-cv');
   if (cv) { cv.width = cv.clientWidth || 220; cv.height = cv.clientHeight || 64; const g = cv.getContext('2d'), L = linkMove(cur), a = cur[2] ? PREV_JOB[actOf(cur)][0] : cur[0], t0 = performance.now();
     const loop = () => { if (!cv.isConnected || LO.style.display === 'none') return;

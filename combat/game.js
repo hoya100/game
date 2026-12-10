@@ -691,7 +691,6 @@ function draw() {
   for (const e of S.enemies) if (e.state === 'shield' && e.kind === 'boss') ART.bossShield(g, e);
   if (S.mark && S.mark.t > 0 && S.enemies.includes(S.mark.e)) ART.mark(g, S.mark.e);
   if (S.lock && S.enemies.includes(S.lock)) ART.lockRing(g, S.lock, S.t);
-  for (const f of S.fx) if (f.type !== 'spark') ART[f.type](g, f);
   if (S.p.casting > 0) ART.charge(g, S.p, 1 - S.p.casting / S.p.castMax);
   // 2) 뒤쪽 벽(위 벽의 앞면 + 윗면)
   screenT(); ART.walls(g, MAP, V, 'back', S.t);
@@ -711,8 +710,6 @@ function draw() {
   // 4) 떠 있는 것: 탄·정령
   for (const s of S.spirits) if (s.x) { standT(s.x, s.y, 26); ART.spirit(g, s); }
   if (S.king) { standT(S.king.x, S.king.y, 40); ART.king(g, S.king); }
-  for (const b of S.pshots) { standT(b.x, b.y, 14); ART.pshot(g, b); }
-  for (const f of S.fx) if (f.type === 'spark') { standT(f.x, f.y, 14); ART.spark(g, f); }
   // 5) 앞쪽 벽(아래 낮은 턱)
   screenT(); ART.walls(g, MAP, V, 'front', S.t);
   // 6) 어둠: 횃불·주인공·화톳불 주변만 밝다
@@ -728,6 +725,11 @@ function draw() {
   screenT(); ART.grade(g, vw, vh);   // 화면 전체: 차갑게 가라앉힌 색 + 가장자리 어둠(횃불 빛은 그 위에 따뜻하게)
   floorT(); ART.darkness(g, lights, S.t, S.mode === 'town' ? 0.42 : (STAGE_INFO[S.stage].dark || (S.stage === 2 ? 0.86 : 0.82)) * 0.8, PREF.low);   // v4.5: 더 다크하게(사용자 요청)
   drawParts(false); drawParts(true);
+  // 빛나는 이펙트는 어둠 위에 그린다(어둠에 묻히지 않게)
+  floorT();
+  for (const f of S.fx) if (f.type !== 'spark') ART[f.type](g, f);
+  for (const b of S.pshots) { standT(b.x, b.y, 14); ART.pshot(g, b); }
+  for (const f of S.fx) if (f.type === 'spark') { standT(f.x, f.y, 14); ART.spark(g, f); }
   screenT(); for (const t of torches) ART.torch(g, V, t.x, S.t);
   // 7) 어둠 위: 적 윤곽(어둠에 묻히지 않게), 공격 예고, 적 탄
   for (const e of S.enemies) if (!e.hidden && e.state !== 'spawn') { const P = pose(e); standT(e.x + P.dx, e.y + P.dy, e.r * P.sy + P.lift); ART.rim(g, e, P); }
