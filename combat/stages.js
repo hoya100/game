@@ -3,19 +3,22 @@
 'use strict';
 // ---------------- 던전 정보 ----------------
 const STAGE_INFO = {
-  1: { name: '잿빛 통로', gim: '기본 패턴' },
-  2: { name: '잊혀진 지하묘지', gim: '독 늪, 되살아나는 시체' },
-  3: { name: '고요한 저수지', gim: '미끄러운 물바닥', dark: 0.84 },
-  4: { name: '부러진 성채', gim: '무너져 좁아지는 바닥', dark: 0.82 },
-  5: { name: '잠든 대성당', gim: '기둥, 소환', dark: 0.84 },
-  6: { name: '붉은 용광로', gim: '솟는 불길', dark: 0.78 },
-  7: { name: '빛바랜 옥좌의 회랑', gim: '순찰하는 시선, 빛 속에서만', dark: 0.9 },
-  8: { name: '검은 서고', gim: '순간이동, 환영', dark: 0.86 },
-  9: { name: '눈 먼 심연', gim: '시야가 줄어든다', dark: 0.95 },
-  10: { name: '왕관의 방', gim: '모든 기믹', dark: 0.88 },
+  1: { name: '잿빛 통로', gim: '기본 패턴', lv: 1 },
+  2: { name: '잊혀진 지하묘지', gim: '독 늪, 되살아나는 시체', lv: 3 },
+  3: { name: '고요한 저수지', gim: '미끄러운 물바닥', lv: 5, dark: 0.84 },
+  4: { name: '부러진 성채', gim: '무너져 좁아지는 바닥', lv: 6, dark: 0.82 },
+  5: { name: '잠든 대성당', gim: '기둥, 소환', lv: 8, dark: 0.84 },
+  6: { name: '붉은 용광로', gim: '솟는 불길', lv: 9, dark: 0.78 },
+  7: { name: '빛바랜 옥좌의 회랑', gim: '순찰하는 시선, 빛 속에서만', lv: 11, dark: 0.9 },
+  8: { name: '검은 서고', gim: '순간이동, 환영', lv: 12, dark: 0.86 },
+  9: { name: '눈 먼 심연', gim: '시야가 줄어든다', lv: 14, dark: 0.95 },
+  10: { name: '왕관의 방', gim: '모든 기믹', lv: 15, dark: 0.88 },
 };
 const stageOpen = n => n === 1 || PROG.frags.includes(n - 1);
 const STAGE_HP = n => 1 + 0.3 * (n - 1);   // 단계마다 적 체력 배율
+const STAGE_DMG = n => 1 + 0.1 * (n - 1);   // 단계마다 적 공격력 배율(10단계 ×1.9)
+// 뒤 단계일수록 바닥 예고가 흐려진다(몸짓을 읽게). 1~3단계는 그대로
+const tellAlpha = () => S && S.mode === 'dungeon' && S.stage > 3 ? Math.max(0.45, 1 - (S.stage - 3) * 0.08) : 1;
 
 // ---------------- 지도 만들기 (고정 맵) ----------------
 // W 물바닥(미끄러움), S 독 늪, O 순간이동 판, P 기둥(막힘), R 무덤(막힘)
@@ -30,38 +33,40 @@ const PILLARS = [['P', 5, 3], ['P', 14, 3], ['P', 5, 7], ['P', 14, 7]];
 const rest = st => ({ map: mkMap(true, [['C', 9, 5], ...st]), rest: true });
 Object.assign(DUNGEONS, {
   3: [ { map: mkMap(true, [['W', 3, 2, 8, 5], ['W', 11, 5, 16, 8]]), waves: [['charger', 'charger', 'shooter'], ['shooter', 'charger', 'shooter']] },
-       { map: mkMap(true, [['W', 2, 2, 17, 3], ['W', 2, 7, 17, 8], ...PILLARS]), waves: [['charger', 'charger', 'charger'], ['shooter', 'shooter', 'charger', 'charger']] },
+       { map: mkMap(true, [['W', 2, 2, 17, 3], ['W', 2, 7, 17, 8], ...PILLARS]), waves: [['charger', 'shield', 'charger'], ['shooter', 'brute', 'charger', 'charger']] },
        rest([['W', 2, 2, 5, 8], ['W', 14, 2, 17, 8]]),
        { map: mkMap(false, [['W', 3, 2, 16, 8]]), boss: true } ],
   4: [ { map: mkMap(true, [...PILLARS]), waves: [['charger', 'charger', 'charger'], ['charger', 'charger', 'shooter', 'charger']], collapse: true },
-       { map: mkMap(true, []), waves: [['charger', 'shooter', 'charger', 'charger'], ['charger', 'charger', 'charger', 'charger']], collapse: true },
+       { map: mkMap(true, []), waves: [['charger', 'shooter', 'shield', 'charger'], ['charger', 'brute', 'charger', 'shield']], collapse: true },
        rest([]),
        { map: mkMap(false, []), boss: true, collapse: true } ],
   5: [ { map: mkMap(true, [...PILLARS, ['P', 9, 5], ['P', 10, 5]]), waves: [['shooter', 'shooter', 'charger'], ['shooter', 'shooter', 'shooter', 'charger']] },
-       { map: mkMap(true, [['P', 3, 3], ['P', 7, 3], ['P', 12, 3], ['P', 16, 3], ['P', 3, 7], ['P', 7, 7], ['P', 12, 7], ['P', 16, 7]]), waves: [['shooter', 'charger', 'shooter', 'charger'], ['shooter', 'shooter', 'shooter', 'shooter']] },
+       { map: mkMap(true, [['P', 3, 3], ['P', 7, 3], ['P', 12, 3], ['P', 16, 3], ['P', 3, 7], ['P', 7, 7], ['P', 12, 7], ['P', 16, 7]]), waves: [['shooter', 'shield', 'shooter', 'charger'], ['shooter', 'brute', 'shooter', 'shooter']] },
        rest(PILLARS),
        { map: mkMap(false, PILLARS), boss: true } ],
   6: [ { map: mkMap(true, []), waves: [['charger', 'charger', 'shooter'], ['charger', 'shooter', 'charger', 'shooter']], fire: true },
-       { map: mkMap(true, PILLARS), waves: [['charger', 'charger', 'charger', 'shooter'], ['shooter', 'shooter', 'charger', 'charger']], fire: true },
+       { map: mkMap(true, PILLARS), waves: [['charger', 'brute', 'charger', 'shooter'], ['shooter', 'shield', 'charger', 'brute']], fire: true },
        rest([]),
        { map: mkMap(false, []), boss: true, fire: true } ],
   7: [ { map: mkMap(true, PILLARS), waves: [['eye', 'eye', 'charger'], ['eye', 'charger', 'shooter', 'eye']] },
-       { map: mkMap(true, [['P', 4, 4], ['P', 9, 4], ['P', 10, 4], ['P', 15, 4], ['P', 4, 7], ['P', 15, 7]]), waves: [['eye', 'eye', 'eye', 'charger'], ['eye', 'charger', 'charger', 'shooter']] },
+       { map: mkMap(true, [['P', 4, 4], ['P', 9, 4], ['P', 10, 4], ['P', 15, 4], ['P', 4, 7], ['P', 15, 7]]), waves: [['eye', 'eye', 'shield', 'charger'], ['eye', 'brute', 'charger', 'shooter']] },
        rest([]),
        { map: mkMap(false, []), boss: true } ],
   8: [ { map: mkMap(true, [['O', 2, 8], ['O', 17, 2]]), waves: [['shooter', 'shooter', 'charger'], ['charger', 'shooter', 'charger', 'shooter']] },
-       { map: mkMap(true, [['O', 2, 2], ['O', 17, 8], ...PILLARS]), waves: [['charger', 'charger', 'shooter', 'shooter'], ['shooter', 'shooter', 'shooter', 'charger']] },
+       { map: mkMap(true, [['O', 2, 2], ['O', 17, 8], ...PILLARS]), waves: [['charger', 'shield', 'shooter', 'shooter'], ['shooter', 'brute', 'shooter', 'charger']] },
        rest([]),
        { map: mkMap(false, [['O', 2, 5], ['O', 17, 5]]), boss: true } ],
   9: [ { map: mkMap(true, []), waves: [['corpse', 'charger', 'corpse'], ['charger', 'charger', 'shooter', 'corpse']], blind: true },
-       { map: mkMap(true, PILLARS), waves: [['charger', 'charger', 'corpse', 'corpse'], ['shooter', 'charger', 'charger', 'corpse']], blind: true },
+       { map: mkMap(true, PILLARS), waves: [['charger', 'shield', 'corpse', 'corpse'], ['shooter', 'brute', 'charger', 'corpse']], blind: true },
        rest([]),
        { map: mkMap(false, []), boss: true, blind: true } ],
   10: [ { map: mkMap(true, [['W', 3, 2, 7, 4], ['S', 12, 6, 16, 8], ['O', 2, 8], ['O', 17, 2]]), waves: [['eye', 'corpse', 'charger', 'shooter'], ['charger', 'charger', 'shooter', 'shooter']], fire: true },
-        { map: mkMap(true, [['S', 3, 2, 6, 4], ['W', 12, 6, 16, 8], ...PILLARS]), waves: [['corpse', 'corpse', 'eye', 'charger'], ['charger', 'shooter', 'charger', 'shooter', 'charger']], collapse: true },
+        { map: mkMap(true, [['S', 3, 2, 6, 4], ['W', 12, 6, 16, 8], ...PILLARS]), waves: [['corpse', 'shield', 'eye', 'brute'], ['charger', 'shooter', 'shield', 'shooter', 'brute']], collapse: true },
         rest([]),
         { map: mkMap(false, [['W', 3, 2, 6, 3], ['S', 13, 7, 16, 8], ['O', 2, 5], ['O', 17, 5]]), boss: true, fire: true } ],
 });
+// 숨은 상자: 단계마다 두 번째 방 어두운 구석에 하나. 홀수 단계 = 약병 조각(회복약 +1, 영구), 짝수 단계 = 숙련 덩어리
+for (const n in DUNGEONS) { const R = DUNGEONS[n][1], at = +n % 2 ? [1, 9] : [18, 9]; if (R.map[at[1]][at[0]] === '.') R.chest = at; }
 // 새 적·물체(단계 기믹)
 Object.assign(CFG.enemies, {
   eye: { hp: 40, r: 14, turn: 0.8, range: 230, half: 0.42, cd: 7 },        // 순찰하는 시선: 들키면 적이 몰려온다
@@ -73,14 +78,14 @@ const STAGE_CFG = { swampTick: 0.5, collapse: { r0: 430, min: 170, speed: 2.4, t
 
 // ---------------- 보스 수치 ----------------
 const BOSSN = {
-  3: { hp: 680, r: 30, speed: 40, keep: 140, idle: [1.2, 0.8], phases: [0.5], pats: [['bell', 'bellPlant', 'dive'], ['bell', 'bellPlant', 'dive', 'lunge']], beat: [0.62, 0.46] },
-  4: { hp: 740, r: 28, speed: 72, keep: 70, idle: [1.0, 0.7], phases: [0.5], pats: [['combo', 'parry', 'lunge'], ['combo', 'parry', 'lunge', 'combo']] },
-  5: { hp: 660, r: 26, speed: 0, keep: 0, idle: [1.3, 0.9], phases: [0.5], pats: [['silence', 'weaken', 'summon', 'blink'], ['silence', 'weaken', 'summon', 'blink', 'silence']] },
-  6: { hp: 840, r: 34, speed: 50, keep: 90, idle: [1.2, 0.85], phases: [0.5], pats: [['form'], ['form']] },
-  7: { hp: 660, r: 26, speed: 88, keep: 80, idle: [1.0, 0.7], phases: [0.5], pats: [['behind', 'lunge', 'fan'], ['behind', 'behind', 'lunge', 'fan']] },
-  8: { hp: 620, r: 26, speed: 50, keep: 200, idle: [1.2, 0.85], phases: [0.5], pats: [['mirror', 'fan', 'blinkSlam'], ['mirror', 'fan', 'blinkSlam', 'mirror']] },
-  9: { hp: 920, r: 36, speed: 45, keep: 100, idle: [1.2, 0.8], phases: [0.5], pats: [['void', 'ring2', 'lunge', 'devour'], ['void', 'ring2', 'lunge', 'devour', 'void']] },
-  10: { hp: 1450, r: 38, speed: 55, keep: 110, idle: [1.1, 0.85, 0.65], phases: [0.66, 0.33],
+  3: { hp: 1500, r: 30, speed: 40, keep: 140, idle: [1.2, 0.8], phases: [0.5], pats: [['bell', 'bellPlant', 'dive'], ['bell', 'bellPlant', 'dive', 'lunge']], beat: [0.62, 0.46] },
+  4: { hp: 1600, r: 28, speed: 72, keep: 70, idle: [1.0, 0.7], phases: [0.5], pats: [['combo', 'parry', 'lunge'], ['combo', 'parry', 'lunge', 'combo']] },
+  5: { hp: 1450, r: 26, speed: 0, keep: 0, idle: [1.3, 0.9], phases: [0.5], pats: [['silence', 'weaken', 'summon', 'blink'], ['silence', 'weaken', 'summon', 'blink', 'silence']] },
+  6: { hp: 1850, r: 34, speed: 50, keep: 90, idle: [1.2, 0.85], phases: [0.5], pats: [['form'], ['form']] },
+  7: { hp: 1450, r: 26, speed: 88, keep: 80, idle: [1.0, 0.7], phases: [0.5], pats: [['behind', 'lunge', 'fan'], ['behind', 'behind', 'lunge', 'fan']] },
+  8: { hp: 1350, r: 26, speed: 50, keep: 200, idle: [1.2, 0.85], phases: [0.5], pats: [['mirror', 'fan', 'blinkSlam'], ['mirror', 'fan', 'blinkSlam', 'mirror']] },
+  9: { hp: 2000, r: 36, speed: 45, keep: 100, idle: [1.2, 0.8], phases: [0.5], pats: [['void', 'ring2', 'lunge', 'devour'], ['void', 'ring2', 'lunge', 'devour', 'void']] },
+  10: { hp: 3200, r: 38, speed: 55, keep: 110, idle: [1.1, 0.85, 0.65], phases: [0.66, 0.33],
         pats: [['bell', 'combo', 'lunge', 'parry'], ['bell', 'combo', 'silence', 'form', 'behind'], ['bellPlant', 'mirror', 'void', 'devour', 'form', 'behind']] },
 };
 const LIGHTS7 = [[4, 6], [10, 3], [16, 6]].map(([x, y]) => ({ x: x * TILE, y: y * TILE, r: 105 }));
@@ -169,6 +174,7 @@ const toPl = b => Math.atan2(S.p.y - b.y, S.p.x - b.x);
 function freeSpot(minD = 150) { let x, y, k = 0; do { x = TILE * (2 + Math.random() * (ROOM_W - 4)); y = TILE * (2 + Math.random() * (ROOM_H - 4)); k++; } while ((hitsWall(x, y, 30) || Math.hypot(x - S.p.x, y - S.p.y) < minD) && k < 80); return { x, y }; }
 // 돌진 하나: 예고선(w초) → 돌진
 function dashAt(b, t0, w = 0.55, sp = 640, time = 0.4, dmg = 30) {
+  if (S.stage >= 4 && Math.random() < 0.3) w += 0.4;   // 멈칫하는 박자(딜레이 공격): 뒤 단계에서만 가끔
   at(b, t0, b => { b.aim = toPl(b); S.tells.push({ k: 'line', x: b.x, y: b.y, aim: b.aim, len: sp * time, w: b.r * 2, sp, t: w, max: w, b }); });
   at(b, t0 + w, b => { b.vx = Math.cos(b.aim) * sp; b.vy = Math.sin(b.aim) * sp; b.moveT = time; b.hitDone = false; b.dashDmg = dmg; });
 }
@@ -228,7 +234,7 @@ function genPick(b) {
 function genPhase(b) {
   const B = BOSSN[b.stage], next = B.phases[b.phase - 1];
   if (next == null || b.hp > b.maxHp * next) return;
-  b.phase++; b.invuln = 1.6; b.state = 'roar'; b.timer = 1.6; b.q = []; b.moveT = 0; b.parry = 0; S.slams = []; S.tells = [];
+  b.phase++; SND.phase2(); b.invuln = 1.6; b.state = 'roar'; b.timer = 1.6; b.q = []; b.moveT = 0; b.parry = 0; S.slams = []; S.tells = [];
   S.rings.push({ x: b.x, y: b.y, r: b.r, speed: 420, band: 14, maxR: 260, damage: 10, hitDone: false, soft: true });
   if (b.stage === 6 || (b.stage === 10 && b.phase === 2)) placeProps('furnace', 2);   // 화로를 다시 지핀다
 }
@@ -251,9 +257,10 @@ function updateBossN(b, dt, d, toP) {
     if (!b.hitDone && Math.hypot(p.x - b.x, p.y - b.y) < b.r + p.size / 2 && hitPlayer(b.dashDmg || 30, Math.atan2(b.vy, b.vx))) b.hitDone = true;
     if (blocked) b.moveT = 0; return; }
   if (b.state === 'idle') {
+    if (b.opening > 0) return;   // 틈: 숨을 고르며 서 있다
     if (B.speed && d > B.keep && !b.hidden) moveBody(b, Math.cos(toP) * B.speed * dt, Math.sin(toP) * B.speed * dt, b.r * 0.7);
-    if (b.timer <= 0) { b.state = 'act'; b.timer = PAT[genPick(b)](b); }
-  } else if (b.state === 'act' && b.timer <= 0 && !b.q.length) { b.state = 'idle'; b.timer = B.idle[Math.min(b.phase, B.idle.length) - 1]; }
+    if (b.timer <= 0) { b.state = 'act'; b.timer = PAT[genPick(b)](b); SND.play('tell'); }
+  } else if (b.state === 'act' && b.timer <= 0 && !b.q.length) { bossRest(b, B.idle[Math.min(b.phase, B.idle.length) - 1]); }
 }
 function genThreat(b, win, hitPath) {
   if (b.moveT > 0 && !b.hitDone && hitPath(b.x, b.y, b.vx, b.vy, b.r, 0)) return true;
@@ -262,14 +269,17 @@ function genThreat(b, win, hitPath) {
 }
 
 // ---------------- 그리기 ----------------
-function drawStage(g) {
+function drawStageFloor(g) {   // 바닥에 깔리는 것(무너지는 바닥·순간이동 판·빛 웅덩이·시선)
   if (S.mode !== 'dungeon') return;
-  if (S.arena) { g.save(); g.fillStyle = 'rgba(70,10,10,0.55)'; g.beginPath(); g.rect(0, 0, W, H); g.arc(S.arena.x, S.arena.y, S.arena.r, 0, 7, true); g.fill('evenodd');
+  if (S.arena) { g.save(); g.fillStyle = 'rgba(70,10,10,0.55)'; g.beginPath(); g.rect(-200, -200, W + 400, H + 400); g.arc(S.arena.x, S.arena.y, S.arena.r, 0, 7, true); g.fill('evenodd');
     g.strokeStyle = 'rgba(255,120,80,0.6)'; g.lineWidth = 2; g.beginPath(); g.arc(S.arena.x, S.arena.y, S.arena.r, 0, 7); g.stroke(); g.restore(); }
   for (const q of S.pads) { g.strokeStyle = 'rgba(160,140,255,0.8)'; g.lineWidth = 2; g.beginPath(); g.arc(q.x, q.y, 16 + Math.sin(S.t * 4) * 2, 0, 7); g.stroke(); }
   if (S.lights7) for (const l of S.lights7) { g.strokeStyle = 'rgba(255,220,150,0.5)'; g.lineWidth = 2; g.beginPath(); g.arc(l.x, l.y, l.r, 0, 7); g.stroke(); }
   for (const e of S.enemies) if (e.kind === 'eye' && e.state !== 'spawn') { const c = CFG.enemies.eye;
     g.fillStyle = e.seen > 0 ? 'rgba(255,80,60,0.25)' : 'rgba(255,230,150,0.12)'; g.beginPath(); g.moveTo(e.x, e.y); g.arc(e.x, e.y, c.range, e.look - c.half, e.look + c.half); g.closePath(); g.fill(); }
+}
+function drawStageTells(g) {   // 예고(어둠 위)
+  if (S.mode !== 'dungeon') return;
   for (const t of S.tells || []) { const k = Math.min(1, 1 - t.t / t.max);
     if (t.k === 'line') ART.telegraph(g, t.x, t.y, t.aim, t.len, t.w, k);
     if (t.k === 'ring') ART.ringTell(g, { x: t.x, y: t.y, r: t.r }, k);
@@ -277,21 +287,34 @@ function drawStage(g) {
     if (t.k === 'bell') { g.fillStyle = '#8a7a4a'; g.fillRect(t.x - 10, t.y - 14, 20, 22); g.beginPath(); g.arc(t.x, t.y - 14, 10, Math.PI, 0); g.fill(); } }
   for (const b of S.enemies) if (b.kind === 'boss' && b.gen) {
     if (b.parry > 0) { g.strokeStyle = 'rgba(220,230,255,0.9)'; g.lineWidth = 4; g.beginPath(); g.arc(b.x, b.y, b.r + 8, 0, 7); g.stroke(); }
-    if (b.groggy > 0) { g.fillStyle = '#ffd27a'; for (let i = 0; i < 3; i++) { const a = S.t * 4 + i * 2.1; g.fillRect(b.x + Math.cos(a) * 20 - 3, b.y - b.r - 12 + Math.sin(a) * 5, 6, 6); } }
+    if (b.groggy > 0) { g.fillStyle = '#ffd27a'; for (let i = 0; i < 3; i++) { const a = S.t * 4 + i * 2.1; g.fillRect(b.x + Math.cos(a) * 20 - 3, b.y - (b.r * 2.4) / VIEW.K + Math.sin(a) * 5, 6, 6); } }
   }
 }
 // 진짜 보스 판별용: 환영은 그림자가 없다(art.js enemy에서 씀)
 const castsShadow = e => e.kind !== 'illusion';
 
-// ---------------- 던전 선택창 ----------------
+// ---------------- 던전 선택창 (다크소울의 화톳불 이동처럼: 왼쪽 목록, 오른쪽 설명) ----------------
+let stPick = null;
 function openStageSelect() {
-  const SH = document.getElementById('shrine'); S.paused = true;
-  SH.innerHTML = `<div class="sh-head"><b class="lo-title">어디로 내려가나</b><span class="lo-cap">보스를 쓰러뜨리면 다음 문이 열린다.</span><button class="lo-opt sh-x">나가기</button></div>
-  <div class="st-list">${Object.keys(STAGE_INFO).map(n => { const I = STAGE_INFO[n], on = stageOpen(+n), done = PROG.frags.includes(+n);
-    return `<button class="lo-opt st-item" data-stage="${n}" ${on ? '' : 'disabled'}><b>${n}. ${on ? I.name : '닫힌 문'}</b><small>${on ? I.gim + ' · ' + BOSSES[n].name + (done ? ' · 쓰러뜨렸다' : '') : '앞 단계 보스를 쓰러뜨려야 열린다'}</small></button>`; }).join('')}</div>`;
-  SH.style.display = 'flex';
-  SH.querySelector('.sh-x').onclick = () => { SH.style.display = 'none'; S.paused = false; };
-  SH.querySelectorAll('[data-stage]').forEach(b => b.onclick = () => { SH.style.display = 'none'; reset('dungeon', +b.dataset.stage); });
+  const open = Object.keys(STAGE_INFO).map(Number).filter(stageOpen);
+  if (stPick == null || !stageOpen(stPick)) stPick = open[open.length - 1];
+  const I = STAGE_INFO[stPick], done = PROG.frags.includes(stPick), my = PROG.job ? jobLv(PROG.job) : 1, lit = PROG.lit.includes(stPick);
+  const st = PROG.stain && PROG.stain.stage === stPick ? PROG.stain : null;
+  menuOpen('panel', `<div class="sm-panel"><div class="sm-top"><span class="sm-cap">어디로 내려가나</span><button class="sm-x" data-a="back">나가기</button></div>
+    <div class="sm-split"><div class="sm-col sm-scroll">${Object.keys(STAGE_INFO).map(Number).map(n => { const on = stageOpen(n);
+      return `<button class="sm-item${n === stPick ? ' on' : ''}" data-st="${n}" ${on ? '' : 'disabled'}><b>${on ? STAGE_INFO[n].name : '닫힌 문'}</b><small>${PROG.frags.includes(n) ? '쓰러뜨렸다' : on ? '권장 Lv ' + STAGE_INFO[n].lv : ''}</small></button>`; }).join('')}</div>
+    <div class="sm-body">
+      <div class="sm-h">${I.name}</div><div class="sm-sub">${stPick}번째 깊이</div><hr>
+      <table class="sm-st"><tr><td>기믹</td><td>${I.gim}</td></tr><tr><td>주인</td><td>${done ? BOSSES[stPick].name + ' (쓰러뜨렸다)' : BOSSES[stPick].name}</td></tr>
+        <tr><td>권장 숙련</td><td>Lv ${I.lv} <span class="${my >= I.lv ? 'sm-dim' : 'sm-warn'}">· 지금 Lv ${my}</span></td></tr>
+        ${st ? `<tr><td>남긴 숙련</td><td>${st.xp} <span class="sm-dim">· ${st.room + 1}번째 방</span></td></tr>` : ''}</table>
+      <div class="sm-btns">${lit ? '<button class="sm-item" data-a="fire">화톳불에서 시작</button>' : ''}<button class="sm-item t-go" data-a="go">입구부터 내려간다</button></div>
+    </div></div></div>`, M => {
+    M.querySelector('[data-a=back]').onclick = menuClose;
+    M.querySelectorAll('[data-st]').forEach(b => b.onclick = () => { stPick = +b.dataset.st; openStageSelect(); });
+    M.querySelector('[data-a=go]').onclick = () => { menuClose(); SND.play('door'); reset('dungeon', stPick); };
+    const f = M.querySelector('[data-a=fire]'); if (f) f.onclick = () => { menuClose(); reset('dungeon', stPick, DUNGEONS[stPick].findIndex(r => r.rest)); };
+  });
 }
 // 칭호: 누구를 쓰러뜨렸는가
 const josa = w => { const c = w.charCodeAt(w.length - 1) - 0xac00; return c >= 0 && c % 28 ? '을' : '를'; };

@@ -177,7 +177,96 @@ function bindNames() {
 }
 function openShrine(first) { shFirst = !!first; S.paused = true; renderShrine(); SH.style.display = 'flex'; }
 
+
+// ---------------- 다크소울식 창: 타이틀·캐릭터 만들기·일시정지·화톳불·상태 ----------------
+// 공통: 짙은 바탕, 가는 금빛 선, 왼쪽 목록 / 오른쪽 설명. 버튼은 엄지로 누르기 좋게 큼직하게.
+const MN = document.getElementById('menu');
+let mnKind = null;
+function menuOpen(kind, html, bind) {
+  S.paused = true; mnKind = kind; MN.className = 'sm-' + kind; MN.innerHTML = html; MN.style.display = 'flex';
+  MN.querySelectorAll('button').forEach(b => b.addEventListener('click', () => SND.play('ui')));
+  bind && bind(MN);
+}
+function menuClose() { MN.style.display = 'none'; MN.innerHTML = ''; mnKind = null; S.paused = false; }
+const lvLine = () => PROG.job ? `${jobTitle()} · 숙련 Lv ${jobLv(PROG.job)}` : '';
+function statusHtml() {
+  const id = PROG.job, p = S.p, st = PROG.stain;
+  const xpBar = id ? `<div class="sm-bar"><i style="width:${Math.round(jobXpFrac(id) * 100)}%"></i></div>` : '';
+  return `<div class="sm-h">${esc(PROG.name || '이름 없는 자')}</div><div class="sm-sub">${lvLine()}</div>${xpBar}
+    <table class="sm-st">
+      <tr><td>체력</td><td>${Math.ceil(p.hp)} / ${p.maxHp}</td></tr>
+      <tr><td>스태미너</td><td>${stamMax()}칸 · 구르기 1칸, 공격 ${atkCost(curJob().attack).toFixed(2)}칸</td></tr>
+      <tr><td>회복약</td><td>${S.mode === 'dungeon' ? S.potions + ' / ' : ''}${potMax()}${PROG.flask ? ` (약병 조각 ${PROG.flask})` : ''}</td></tr>
+      <tr><td>지닌 숙련</td><td>${S.held || 0} <span class="sm-dim">· 화톳불에서 새긴다</span></td></tr>
+      ${st ? `<tr><td>남긴 숙련</td><td>${st.xp} <span class="sm-dim">· ${STAGE_INFO[st.stage].name} ${st.room + 1}번째 방</span></td></tr>` : ''}
+      <tr><td>이름 조각</td><td>${PROG.frags.length ? PROG.frags.slice().sort((a, b) => a - b).map(n => BOSSES[n].name).join(', ') : '없다'}</td></tr>
+      <tr><td>전직서</td><td>${PROG.scrolls.length ? PROG.scrolls.map(s => subName(s)).join(', ') : '없다'}</td></tr>
+      ${PROG.frags.length ? `<tr><td>칭호</td><td>${titles().slice(-2).join(' · ')}</td></tr>` : ''}
+    </table>`;
+}
+function openStatus(back) {
+  menuOpen('panel', `<div class="sm-panel"><div class="sm-top"><span class="sm-cap">상태</span><button class="sm-x" data-a="back">닫기</button></div><div class="sm-body">${statusHtml()}</div></div>`,
+    M => M.querySelector('[data-a=back]').onclick = () => back ? back() : menuClose());
+}
+function togglePause() {
+  if (!S || S.dead) return;
+  if (mnKind === 'pause') return menuClose();
+  if (S.paused) return;   // 다른 창이 열려 있으면 그대로
+  const items = [['resume', '이어 한다'], ['status', '상태'], ['sound', '소리: ' + (PREF.sound ? '켬' : '끔')], ['low', '절전(30fps): ' + (PREF.low ? '켬' : '끔')]];
+  if (S.mode === 'dungeon') items.push(['leave', '마을로 돌아간다']);
+  menuOpen('pause', `<div class="sm-list"><div class="sm-cap">일시정지</div>${items.map(([a, t]) => `<button class="sm-item" data-a="${a}">${t}</button>`).join('')}</div>
+    <div class="sm-side">${S.mode === 'dungeon' ? `<div class="sm-sub">${STAGE_INFO[S.stage].name} · ${S.room + 1}번째 방</div>` : '<div class="sm-sub">이름 없는 야영지</div>'}<div class="sm-dim">지닌 숙련 ${S.held || 0}${S.mode === 'dungeon' ? ' · 돌아가면 새긴다' : ''}</div></div>`, M => {
+    M.querySelector('[data-a=resume]').onclick = menuClose;
+    M.querySelector('[data-a=status]').onclick = () => openStatus(() => { mnKind = null; S.paused = false; togglePause(); });
+    M.querySelector('[data-a=sound]').onclick = () => { PREF.sound = !PREF.sound; savePref(); if (!PREF.sound) SND.boss(false); mnKind = null; S.paused = false; togglePause(); };
+    M.querySelector('[data-a=low]').onclick = () => { PREF.low = !PREF.low; savePref(); mnKind = null; S.paused = false; togglePause(); };
+    const lv = M.querySelector('[data-a=leave]'); if (lv) lv.onclick = () => { bankXp(); SND.boss(false); menuClose(); reset('town'); };
+  });
+}
+// 화톳불: 앉으면 체력·회복약이 차고 지닌 숙련을 새긴다. 마을 화톳불에서는 던전으로 내려가고, 던전 화톳불에서는 기술을 바꿀 수 있다
+function openBonfire() {
+  const town = S.mode === 'town', items = town ? [['go', '던전으로 내려간다'], ['status', '상태'], ['bye', '일어선다']]
+    : [['forge', '기술을 바꾼다'], ['status', '상태'], ['home', '마을로 돌아간다'], ['bye', '일어선다']];
+  menuOpen('pause', `<div class="sm-list"><div class="sm-cap">화톳불</div>${items.map(([a, t]) => `<button class="sm-item" data-a="${a}">${t}</button>`).join('')}</div>
+    <div class="sm-side"><div class="sm-sub">${esc(PROG.name || '이름 없는 자')} · ${lvLine()}</div>${S.banked ? `<div class="sm-dim">숙련을 새겼다 (+${S.banked})</div>` : ''}<div class="sm-dim">체력과 회복약 ${potMax()}개가 찼다</div></div>`, M => {
+    const on = (a, f) => { const b = M.querySelector(`[data-a=${a}]`); if (b) b.onclick = f; };
+    on('bye', menuClose); on('status', () => openStatus(() => { mnKind = null; S.paused = false; openBonfire(); }));
+    on('go', () => { menuClose(); openStageSelect(); });
+    on('forge', () => { menuClose(); openLoadout(); });
+    on('home', () => { SND.boss(false); menuClose(); reset('town'); });
+  });
+}
+// 타이틀: 제목 + 이어서/시작. 처음이면 캐릭터 만들기(이름 + 직업)
+function openTitle() {
+  menuOpen('title', `<div class="sm-title"><div class="t-en">THE NAMELESS CROWN</div><div class="t-ko">이름을 삼키는 자</div>
+    <button class="sm-item t-go" data-a="go">${PROG.job ? '이어서 한다' : '눈을 뜬다'}</button>${PROG.job ? `<div class="sm-dim">${esc(PROG.name || '이름 없는 자')} · ${lvLine()}</div>` : ''}</div>`, M => {
+    M.querySelector('[data-a=go]').onclick = () => { SND.unlock(); if (PROG.job) menuClose(); else openCreate(); };
+  });
+}
+let crPick = 'knight';
+function openCreate() {
+  const J = JOBS[crPick];
+  menuOpen('panel', `<div class="sm-panel sm-create"><div class="sm-top"><span class="sm-cap">스스로 이름을 붙인다</span></div>
+    <div class="sm-split"><div class="sm-col">
+      <input class="sm-in" maxlength="10" placeholder="이름 없는 자" value="${esc(PROG.name || '')}">
+      ${Object.keys(JOBS).map(id => `<button class="sm-item${id === crPick ? ' on' : ''}" data-job="${id}" style="--c:${JOBS[id].color}"><b>${JOBS[id].name}</b><small>${JOBS[id].fam}</small></button>`).join('')}
+    </div><div class="sm-body">
+      <div class="sm-h" style="color:${J.color}">${J.name}</div><div class="sm-sub">${J.fam} 계열</div>
+      <table class="sm-st"><tr><td>공격</td><td>${J.atkDesc}</td></tr><tr><td>패시브</td><td>${J.passive}</td></tr>
+        <tr><td>스킬</td><td>${Object.keys(J.skills).map(l => `Lv${l} ${J.skills[l].name}`).join(' · ')}</td></tr>
+        <tr><td>전직</td><td>Lv5에 ${SUBS[crPick].map(o => o.name).join(' · ')} 중 하나</td></tr></table>
+      <div class="sm-dim">한 번 정한 직업은 바꿀 수 없다. 전직으로만 나아간다.</div>
+      <button class="sm-item t-go" data-a="start">이 모습으로 깨어난다</button>
+    </div></div></div>`, M => {
+    const inp = M.querySelector('.sm-in');
+    M.querySelectorAll('[data-job]').forEach(b => b.onclick = () => { PROG.name = inp.value.trim(); crPick = b.dataset.job; openCreate(); });
+    M.querySelector('[data-a=start]').onclick = () => {
+      PROG.name = inp.value.trim().slice(0, 10) || '이름 없는 자'; PROG.job = crPick; if (PROG.xp[PROG.job] === undefined) PROG.xp[PROG.job] = 0;
+      saveProg(); useJobLoadout(); saveLoadout(); menuClose(); reset('town'); };
+  });
+}
+
 // 모든 스크립트가 읽힌 뒤 게임 시작 (먼저 시작하면 다른 파일의 함수가 아직 없어서 검은 화면이 됨)
 useJobLoadout();
 reset(); requestAnimationFrame(frame);
-if (!PROG.job) openShrine(true);   // 처음 시작: 직업부터
+openTitle();   // 타이틀 → (처음이면) 캐릭터 만들기 → 마을 화톳불 앞
