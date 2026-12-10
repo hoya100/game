@@ -121,12 +121,12 @@ function openLoadout() { S.paused = true; loMode = null; sanitizeLoadout(); rend
 const SH = document.getElementById('shrine');
 let shFirst = false;
 function renderShrine() {
-  const head = shFirst ? '<b class="lo-title">직업을 고른다</b><span class="lo-cap">나중에 직업 사원에서 바꿀 수 있다. 직업마다 쓸 수 있는 스킬이 다르다.</span>'
-    : '<b class="lo-title">직업 사원</b><span class="lo-cap">직업마다 쓸 수 있는 스킬이 다르다. 숙련은 그 직업으로 적을 쓰러뜨리면 오른다.</span><button class="lo-opt sh-x">나가기</button>';
+  const head = shFirst ? '<b class="lo-title">직업을 고른다</b><span class="lo-cap">한 번 정한 직업은 바꿀 수 없다. 전직으로만 나아간다.</span>'
+    : '<b class="lo-title">직업 사원</b><span class="lo-cap">숙련은 적을 쓰러뜨리면 오른다. 전직서는 보스가 남긴다.</span><button class="lo-opt sh-x">나가기</button>';
   SH.innerHTML = `<div class="sh-head">${head}</div>
-  <div class="sh-cards">${Object.keys(JOBS).map(id => { const J = JOBS[id], lv = jobLv(id), on = PROG.job === id, used = PROG.xp[id] !== undefined, tr = PROG.train[id] || {};
+  <div class="sh-cards">${Object.keys(JOBS).filter(id => shFirst || id === PROG.job).map(id => { const J = JOBS[id], lv = jobLv(id), on = PROG.job === id, used = PROG.xp[id] !== undefined, tr = PROG.train[id] || {};
     return `<div class="sh-card${on ? ' on' : ''}" style="--c:${J.color}">
-      <div class="sh-name"><b>${(subOf(id) || J).name}</b><small>${J.fam}${subOf(id) ? ' · ' + ELEMENTS[subOf(id).el].name : ''}</small><span>Lv ${lv}</span></div>
+      <div class="sh-name"><b>${(sub() || J).name}</b><small>${J.fam}${sub() ? ' · ' + ELEMENTS[sub().el].name : ''}</small><span>Lv ${lv}</span></div>
       <div class="sh-bar"><i style="width:${Math.round(jobXpFrac(id) * 100)}%"></i></div>
       <div class="sh-row"><em>공격</em>${J.atkDesc}</div>
       <div class="sh-row"><em>패시브</em>${J.passive}</div>
@@ -134,16 +134,26 @@ function renderShrine() {
       <div class="sh-row"><em>스킬</em>${Object.keys(J.skills).map(l => `<span class="${used && lv >= +l ? 'got' : 'no'}">Lv${l} ${J.skills[l].name}</span>`).join(' · ')}</div>
       ${shFirst || !on ? '' : `<div class="sh-row"><em>Lv5</em>전직한다. 넷 중 하나, 한 번 고르면 바꿀 수 없다. 속성이 모든 스킬에 붙는다.</div>` + [5, 10, 15].map(l => `<div class="sh-tr"><em>Lv${l}</em>${(l === 5 ? SUBS[id].map(o => ({ id: o.id, name: o.name + ' · ' + ELEMENTS[o.el].name, desc: o.desc })) : J.train[l] || TRAIN15).map(o =>
         `<button class="lo-opt${tr[l] === o.id ? ' on' : ''}" data-tr="${id},${l},${o.id}" ${lv < l || !used || (l === 5 && tr[5] && tr[5] !== o.id) ? 'disabled' : ''}><b>${o.name}</b><small>${o.desc}</small></button>`).join('')}</div>`).join('')}
-      <button class="lo-opt sh-pick${on ? ' on' : ''}" data-job="${id}" ${on ? 'disabled' : ''}>${on ? '사용 중' : '이 직업으로'}</button>
+      ${shFirst || !on ? '' : mixRow(id, lv)}
+      ${shFirst ? `<button class="lo-opt sh-pick" data-job="${id}">이 직업으로</button>` : ''}
     </div>`; }).join('')}</div>`;
   const x = SH.querySelector('.sh-x'); if (x) x.onclick = () => { SH.style.display = 'none'; S.paused = false; };
   SH.querySelectorAll('[data-job]').forEach(b => b.onclick = () => {
     PROG.job = b.dataset.job; if (PROG.xp[PROG.job] === undefined) PROG.xp[PROG.job] = 0; saveProg(); useJobLoadout(); saveLoadout();
     if (shFirst) { shFirst = false; SH.style.display = 'none'; S.paused = false; } else renderShrine();
   });
+  SH.querySelectorAll('[data-mix]').forEach(b => b.onclick = () => { if (mix()) return; PROG.mix[PROG.job] = b.dataset.mix; saveProg(); useJobLoadout(); saveLoadout(); renderShrine(); });
   SH.querySelectorAll('[data-tr]').forEach(b => b.onclick = () => { const [j, l, o] = b.dataset.tr.split(','), t = PROG.train[j] = PROG.train[j] || {};
     if (l === '5' && t[5]) return;   // 전직은 한 번만
     t[l] = o; saveProg(); if (l === '5') { useJobLoadout(); saveLoadout(); } renderShrine(); });
+}
+// 전직서 줄: 2단 직업 + 가진 전직서 → 섞인 직업(Lv10부터, 한 번만)
+function mixRow(id, lv) {
+  const u = subOf(id), m = mixOf(id);
+  if (m) return `<div class="sh-row"><em>섞임</em>${subName(m[0])} + ${subName(m[1])} = ${m[2]}(${ELEMENTS[m[3]].name}). 두 직업의 효과를 모두 갖고, 스킬 위력 +15%</div>`;
+  const opts = u ? PROG.scrolls.map(s => [s, mixFor(u.id, s)]).filter(x => x[1]) : [];
+  const head = `<div class="sh-row"><em>전직서</em>${PROG.scrolls.length ? PROG.scrolls.map(s => subName(s) + '의 전직서').join(', ') : '없다. 보스가 남긴다'}${u ? '' : ' · Lv5 전직 뒤에 쓸 수 있다'}</div>`;
+  return head + (opts.length ? `<div class="sh-tr"><em>Lv${MIX_CFG.lv}</em>${opts.map(([s, x]) => `<button class="lo-opt" data-mix="${s}" ${lv < MIX_CFG.lv ? 'disabled' : ''}><b>섞는다: ${x[2]} · ${ELEMENTS[x[3]].name}</b><small>${u.name} + ${subName(s)}. 한 번 섞으면 되돌릴 수 없다</small></button>`).join('')}</div>` : '');
 }
 function openShrine(first) { shFirst = !!first; S.paused = true; renderShrine(); SH.style.display = 'flex'; }
 

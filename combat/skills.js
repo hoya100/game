@@ -33,13 +33,18 @@ const curJob = () => JOBS[PROG.job || 'knight'], curLv = () => PROG.job ? jobLv(
 // 단련: 지금 직업이 lv 갈림길에서 opt를 골랐고 그 레벨에 닿았는가
 // 1차 전직: Lv5에 고른 하위 직업(지금 직업 것만). isSub('paladin') 처럼 확인
 const subOf = j => { const id = (PROG.train[j] || {})[5]; return id && jobLv(j) >= 5 ? (SUBS[j] || []).find(o => o.id === id) || null : null; };
-const sub = () => PROG.job ? subOf(PROG.job) : null, isSub = id => { const u = sub(); return !!u && u.id === id; };
+// 섞인 직업(3단): 지금 2단 + 전직서 상대. isSub는 섞은 상대 직업의 효과도 참으로 본다
+const mixOf = j => { const u = subOf(j), m = PROG.mix[j]; return u && m ? MIXES.find(x => (x[0] === u.id && x[1] === m) || (x[1] === u.id && x[0] === m)) || null : null; };
+const mixFor = (subId, scroll) => MIXES.find(x => (x[0] === subId && x[1] === scroll) || (x[1] === subId && x[0] === scroll)) || null;
+const mix = () => PROG.job ? mixOf(PROG.job) : null;
+const sub = () => { const u = PROG.job ? subOf(PROG.job) : null, m = mix(); return u && m ? Object.assign({}, u, { name: m[2], el: m[3] }) : u; };
+const isSub = id => { const u = PROG.job ? subOf(PROG.job) : null; return !!u && (u.id === id || PROG.mix[PROG.job] === id && !!mix()); };
 const jobTitle = () => (sub() || curJob()).name;
 const ultMulNow = () => SKILL_CFG.ultMul;
 const T = (job, lv, opt) => PROG.job === job && (PROG.train[job] || {})[lv] === opt && jobLv(job) >= lv;
 const nextHitMul = () => CFG.just.nextHit, atkDmgMul = () => 1;
 const maxHp = () => Math.round(CFG.player.hp * (curJob().hpMul || 1)) + (T('knight', 10, 'a') ? 30 : 0) + (T(PROG.job, 15, 'a') ? 40 : 0), ultCut = () => T('knight', 10, 'b') ? 30 : CFG.just.ultCut;
-const rangedMul = () => 1, skillDmgMul = () => PROG.job === 'mage' ? 1 : 1.2;   // 성질 없는 직업은 스킬 위력 +20%
+const rangedMul = () => 1, skillDmgMul = () => (PROG.job === 'mage' ? 1 : 1.2) * (mix() ? MIX_CFG.skillMul : 1);   // 성질 없는 직업은 스킬 위력 +20%
 const ultCast = () => T('mage', 10, 'a') ? 0.4 : CFG.ult.cast, rangedCount = () => T('mage', 10, 'b') ? 2 : 1;
 const critChance = A => (A.crit || 0) + (isSub('blade') ? SUB_CFG.bladeCrit : 0), moveMul = () => 1;
 const iframeMul = () => T('rogue', 10, 'a') ? 1.5 : 1, atkCdMul = () => (T('rogue', 10, 'b') ? 0.7 : 1) * (isSub('blade') ? SUB_CFG.bladeCd : 1);
@@ -70,7 +75,15 @@ function gainXp(kind) {
     if (J.skills[lv]) S.runNew.push(J.skills[lv].name);
   }
   if (after > before) S.runLvUp = after;
+  if (kind === 'boss') dropScroll();
   saveProg();
+}
+// 보스가 전직서를 떨군다: 지금 2단 직업과 섞일 수 있는 것 중 아직 없는 것 하나
+function dropScroll() {
+  const u = PROG.job ? subOf(PROG.job) : null; if (!u || mix()) return;
+  const c = MIXES.filter(x => x[0] === u.id || x[1] === u.id).map(x => x[0] === u.id ? x[1] : x[0]).filter(id => !PROG.scrolls.includes(id));
+  if (!c.length) return; const id = c[Math.floor(Math.random() * c.length)];
+  PROG.scrolls.push(id); S.runNew.push(subName(id) + '의 전직서');
 }
 // 정령: 주인공 곁을 돌며 가까운 적에게 작은 탄을 쏜다
 function addSpirit(els, mul, life) { S.spirits.push({ els, mul, life, cd: 0.4, a: Math.random() * 6.28, pl: FUSE }); }
@@ -229,6 +242,7 @@ function applyHit(e, dmg, dir, els, chained) {
   damage(e, dmg, dir, 1 + n('wind') * (SKILL_CFG.windKnock - 1));
   if (n('holy')) S.p.hp = Math.min(S.p.maxHp, S.p.hp + C.holyHeal);
   if (n('curse')) e.cursed = C.curseTime;
+  if (n('plague')) { e.burn = C.poisonTime; e.burnDmg = C.poisonDmg * 1.5 * n('plague'); e.burnT = e.burnT || SKILL_CFG.burnTick; }
   if (n('poison')) { e.burn = C.poisonTime; e.burnDmg = C.poisonDmg * n('poison'); e.burnT = e.burnT || SKILL_CFG.burnTick; }
   if (n('dark') && !chained) for (const o of S.enemies) if (o !== e && o.state !== 'spawn' && Math.hypot(o.x - e.x, o.y - e.y) < C.darkR + o.r) applyHit(o, dmg * C.darkMul, Math.atan2(o.y - e.y, o.x - e.x), els, true);
   if (n('fire')) { e.burn = SKILL_CFG.burnTime; e.burnDmg = SKILL_CFG.burnDmg * n('fire'); e.burnT = e.burnT || SKILL_CFG.burnTick; }

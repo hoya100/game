@@ -142,6 +142,7 @@ const ELEMENTS = {
   nature: { name: '자연', color: '#6ccf7a', desc: '' },
   wild:   { name: '야성', color: '#e09a50', desc: '' },
   death:  { name: '죽음', color: '#a0b4a8', desc: '' },
+  plague: { name: '역병', color: '#9ab84a', desc: '3초 동안 독이 퍼진다' },
 };
 const SKILL_CFG = { burnTick: 0.5, burnDmg: 4, burnTime: 2, slowTime: 2, slowMul: 0.5, chainRange: 170, chainMul: 0.6, windKnock: 3,
   ultMul: 3, ultGap: 0.35, linkGap: 0.35, linkCd: 0.6, fuseMul: 0.55, fuseMax: 4 };   // 합체: ②는 닿은 곳에서 위력 ×0.55로 터짐   // 연결 스킬: 두 번째는 0.35초 뒤, 쿨은 첫 쿨 + 두 번째 쿨×0.6   // 궁극기: 앞 두 스킬의 모양을 순서대로, 세 스킬의 성질을 모두 더해 위력 ×3
@@ -216,11 +217,21 @@ const SUBS = {
     { id: 'tamer',    name: '야수조련사', el: 'wild', desc: '정령 +1마리, 소환수 위력 +15%' },
     { id: 'necro',    name: '네크로맨서', el: 'death', desc: '적이 쓰러지면 그 자리에서 망령이 6초 싸운다' } ],
 };
+// 섞인 직업(3단): 2단 직업 + "○○의 전직서"(보스가 떨군다). 두 2단 직업의 효과를 모두 갖고, 속성은 새것. Lv10부터. 한 번 섞으면 끝.
+const MIXES = [
+  ['paladin', 'pyro', '심판관', 'holy'], ['paladin', 'hunter', '빛의 사수', 'holy'], ['darkknt', 'necro', '사령기사', 'death'],
+  ['darkknt', 'storm', '마검사', 'bolt'], ['berserk', 'warlock', '혈마도사', 'blood'], ['berserk', 'tamer', '야만전사', 'wild'],
+  ['guardian', 'golemer', '거인기사', 'earth'], ['guardian', 'cryo', '빙벽기사', 'ice'], ['pyro', 'poisoner', '연금술사', 'fire'],
+  ['cryo', 'assassin', '서리살수', 'ice'], ['storm', 'hunter', '폭풍술사', 'wind'], ['warlock', 'assassin', '암흑신도', 'dark'],
+  ['necro', 'poisoner', '역병의사', 'plague'], ['blade', 'elemnt', '정령검사', 'nature'] ];
+const MIX_CFG = { lv: 10, skillMul: 1.15 };
+const subName = id => { for (const j in SUBS) for (const o of SUBS[j]) if (o.id === id) return o.name; return id; };
 const SUB_CFG = { holyHeal: 1, darkR: 70, darkMul: 0.4, bloodMax: 0.5, earthTaken: 0.75, curseTime: 3, curseMul: 1.25,
   shadowTime: 1, shadowMul: 1.6, poisonTime: 3, poisonDmg: 4, bladeCd: 0.75, bladeCrit: 0.15, necroLife: 6 };
 const TRAIN15 = [{ id: 'a', name: '불굴', desc: '최대 체력 +40' }, { id: 'b', name: '숙달', desc: '쿨타임 -15%' }];
 const JOB_CFG = { maxLv: 15, xpPer: lv => 25 * lv, killXp: { charger: 8, shooter: 8, boss: 80 } };
 let PROG = (() => { try { const v = JSON.parse(localStorage.getItem('combat_prog_v2')); if (v && v.xp) { v.train = v.train || {};
   for (const j in v.train) { const t = v.train[j]; if (!(SUBS[j] || []).some(o => o.id === t[5])) delete t[5]; for (const l of [10, 15]) if (t[l] === 'c') delete t[l]; }   // 옛 저장(단련 a/b·옛 전직 c) 정리
-  return v; } } catch (e) {} return { job: null, xp: {}, train: {} }; })();   // 처음엔 직업 없음 → 시작할 때 고름
+  return v; } } catch (e) {} return { job: null, xp: {}, train: {} }; })();
+PROG.scrolls = PROG.scrolls || []; PROG.mix = PROG.mix || {};   // 가진 전직서(2단 직업 id), 직업별 섞은 상대   // 처음엔 직업 없음 → 시작할 때 고름
 function saveProg() { try { localStorage.setItem('combat_prog_v2', JSON.stringify(PROG)); } catch (e) {} }
