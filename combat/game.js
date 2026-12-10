@@ -823,7 +823,7 @@ function drawHud() {
     if (b.slot !== undefined && p.silenced > 0) ready = false;
     HUD.disc(g, b.x, b.y, b.r, ready, b.id === 'ult' || b.id === 'attack');
     if (b.id === 'ult' && ready) HUD.readyGlow(g, b.x, b.y, b.r, S.t);
-    if (icon) { g.globalAlpha = ready ? 0.9 : 0.35; ART.skillIcon(g, b.x, b.y, b.r * 1.3, icon[0], icon[1]); g.globalAlpha = 1; }
+    if (icon) HUD.skill(g, b.x, b.y, b.r, icon[0], icon[1], ready);
     else if (b.id === 'act') { g.fillStyle = b.locked ? 'rgba(170,160,140,0.4)' : 'rgba(232,222,200,0.9)'; g.font = `${Math.round(b.r * 0.34)}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(b.label, b.x, b.y + 1); g.textBaseline = 'alphabetic'; }
     else HUD.glyph(g, b.id, b.x, b.y, b.r, ready, S.potions);
     if (b.slot !== undefined && p.silenced > 0) ART.seal(g, b.x, b.y, b.r, S.t);   // 침묵: 기술 칸이 봉인된다
