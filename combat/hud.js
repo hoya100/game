@@ -54,7 +54,7 @@ const HUD = (() => {
   }
   function bars(g, p, stam, stamMax, held, dungeon) {
     const t = performance.now() / 1000, low = p.hp / p.maxHp < 0.3, X = 70;
-    const hw = Math.min(260, 130 + p.maxHp * 0.8), sw = Math.min(220, 50 + stamMax * 38);
+    const hw = Math.min(170, 90 + p.maxHp * 0.5), sw = Math.min(140, 36 + stamMax * 26);
     bar(g, X, 26, hw, 9, [{ f: p.lag / p.maxHp, c: LAG }, { f: p.hp / p.maxHp, c: HP }]);
     if (low) { g.globalCompositeOperation = 'lighter'; g.fillStyle = `rgba(255,60,40,${0.12 + 0.12 * Math.sin(t * 6)})`; g.fillRect(X, 26, hw * Math.max(0, p.hp) / p.maxHp, 9); g.globalCompositeOperation = 'source-over'; }
     bar(g, X, 44, sw, 6, [{ f: Math.max(0, stam) / stamMax, c: p.winded > 0 ? STT : ST }], { ticks: stamMax });
@@ -128,12 +128,12 @@ const HUD = (() => {
     g.fillStyle = gr; g.fillRect(x - w, y + 9, w, 1);
   }
   function boss(g, w, h, b) {   // 보스 체력: 같은 양식의 긴 막대, 양끝 매듭, 이름은 위
-    const L = Math.max(w * 0.4, 340), bw = Math.max(200, Math.min(480, w - L - 190)), y = 38;
+    const bw = Math.max(200, Math.min(460, w - 2 * 275)), L = (w - bw) / 2, y = 38;   // 화면 한가운데
     if (b.flash > 0) b.lagHold = 0.6; b.lagHold = (b.lagHold || 0) - 1 / 60; if (b.lagHold <= 0) b.lag = Math.max(b.hp, (b.lag ?? b.hp) - b.maxHp * 0.006); else b.lag = Math.max(b.lag ?? b.hp, b.hp);
     bar(g, L, y, bw, 7, [{ f: b.lag / b.maxHp, c: LAG }, { f: b.hp / b.maxHp, c: b.invuln > 0 ? GREY : HP }], { knot: false });
     knot(g, L - 4, y + 3.5, 8, -1); knot(g, L + bw + 6, y + 3.5, 8, 1);
-    g.font = '14px ' + FONT; g.textAlign = 'left'; g.fillStyle = '#000'; g.fillText(BOSSES[b.stage || 1].name, L + 1, y - 9);
-    g.fillStyle = 'rgba(236,232,222,0.95)'; g.fillText(BOSSES[b.stage || 1].name, L, y - 10);
+    g.font = '14px ' + FONT; g.textAlign = 'center'; g.fillStyle = '#000'; g.fillText(BOSSES[b.stage || 1].name, w / 2 + 1, y - 9);
+    g.fillStyle = 'rgba(236,232,222,0.95)'; g.fillText(BOSSES[b.stage || 1].name, w / 2, y - 10);
   }
   return { bars, disc, glyph, skill, cool, readyGlow, pause, place, boss };
 })();
