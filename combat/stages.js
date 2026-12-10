@@ -342,10 +342,10 @@ function openStageSelect() {
   const st = PROG.stain && PROG.stain.stage === stPick ? PROG.stain : null;
   menuOpen('panel', `<div class="sm-panel"><div class="sm-top"><span class="sm-cap">심연</span><button class="sm-x" data-a="back">닫기</button></div>
     <div class="sm-split"><div class="sm-col sm-scroll">${Object.keys(STAGE_INFO).map(Number).map(n => { const on = stageOpen(n);
-      return `<button class="sm-item${n === stPick ? ' on' : ''}" data-st="${n}" ${on ? '' : 'disabled'}><b>${on ? STAGE_INFO[n].name : '닫힌 문'}</b><small>${PROG.frags.includes(n) ? '주인 없음' : on ? 'Lv ' + STAGE_INFO[n].lv : ''}</small></button>`; }).join('')}</div>
+      return `<button class="sm-item${n === stPick ? ' on' : ''}" data-st="${n}" ${on ? '' : 'disabled'}><b>${on ? STAGE_INFO[n].name : '닫힌 문'}</b><small>${PROG.frags.includes(n) ? '<i class="sm-seal">◆</i>' : on ? 'Lv ' + STAGE_INFO[n].lv : ''}</small></button>`; }).join('')}</div>
     <div class="sm-body">
       <div class="sm-h">${I.name}</div><div class="sm-sub">지하 ${stPick}층</div><hr>
-      <table class="sm-st"><tr><td>위협</td><td>${I.gim}</td></tr><tr><td>주인</td><td>${done ? BOSSES[stPick].name + ' <span class="sm-dim">· 이미 죽었다</span>' : BOSSES[stPick].name}</td></tr>
+      <table class="sm-st"><tr><td>위협</td><td>${I.gim}</td></tr><tr><td>주인</td><td>${done ? '<s class="sm-gone">' + BOSSES[stPick].name + '</s> <span class="sm-dim">· 이름을 삼켰다</span>' : BOSSES[stPick].name}</td></tr>
         <tr><td>권장</td><td>Lv ${I.lv} <span class="${my >= I.lv ? 'sm-dim' : 'sm-warn'}">· 나는 Lv ${my}</span></td></tr>
         ${st ? `<tr><td>두고 온 것</td><td>경험치 ${st.xp} <span class="sm-dim">· ${st.room + 1}번째 방</span></td></tr>` : ''}</table>
       <div class="sm-btns">${lit ? '<button class="sm-item" data-a="fire">화톳불에서</button>' : ''}<button class="sm-item t-go" data-a="go">입구에서</button></div>
@@ -358,4 +358,4 @@ function openStageSelect() {
 }
 // 칭호: 누구를 쓰러뜨렸는가
 const josa = w => { const c = w.charCodeAt(w.length - 1) - 0xac00; return c >= 0 && c % 28 ? '을' : '를'; };
-const titles = () => PROG.frags.slice().sort((a, b) => a - b).map(n => BOSSES[n].name + josa(BOSSES[n].name) + ' 쓰러뜨린 자');
+const titles = () => PROG.frags.slice().sort((a, b) => a - b).map(n => BOSSES[n].name + '의 이름을 삼킨 자');

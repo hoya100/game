@@ -95,7 +95,7 @@ function afterEnd() {   // 끝 화면 다음: 화톳불에서 쉬었으면 거�
 }
 function endLines() {   // 끝 화면: 숙련 결과 (큰 글씨는 '이름을 삼켰다' / '쓰러졌다')
   const out = [];
-  if (S.over === 'won') out.push(`${BOSSES[S.stage].name}${josa(BOSSES[S.stage].name)} 쓰러뜨렸다`);
+  if (S.over === 'won') out.push(`${BOSSES[S.stage].name}의 이름`);
   if (S.banked) out.push(`경험치 +${S.banked}` + (S.runLvUp ? `  ·  Lv ${S.runLvUp}` : ''));
   if (S.runNew.length) out.push('얻은 것 · ' + S.runNew.join(', '));
   if (S.over === 'dead' && S.lostXp) out.push(`경험치 ${S.lostXp} · 죽은 자리에 두고 왔다. 또 죽기 전에 되찾아라`);
