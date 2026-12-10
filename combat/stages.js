@@ -306,8 +306,8 @@ function openStageSelect() {
     <div class="sm-body">
       <div class="sm-h">${I.name}</div><div class="sm-sub">${stPick}번째 깊이</div><hr>
       <table class="sm-st"><tr><td>기믹</td><td>${I.gim}</td></tr><tr><td>주인</td><td>${done ? BOSSES[stPick].name + ' (쓰러뜨렸다)' : BOSSES[stPick].name}</td></tr>
-        <tr><td>권장 숙련</td><td>Lv ${I.lv} <span class="${my >= I.lv ? 'sm-dim' : 'sm-warn'}">· 지금 Lv ${my}</span></td></tr>
-        ${st ? `<tr><td>남긴 숙련</td><td>${st.xp} <span class="sm-dim">· ${st.room + 1}번째 방</span></td></tr>` : ''}</table>
+        <tr><td>권장 레벨</td><td>Lv ${I.lv} <span class="${my >= I.lv ? 'sm-dim' : 'sm-warn'}">· 지금 Lv ${my}</span></td></tr>
+        ${st ? `<tr><td>떨어뜨린 경험치</td><td>${st.xp} <span class="sm-dim">· ${st.room + 1}번째 방</span></td></tr>` : ''}</table>
       <div class="sm-btns">${lit ? '<button class="sm-item" data-a="fire">화톳불에서 시작</button>' : ''}<button class="sm-item t-go" data-a="go">입구부터 내려간다</button></div>
     </div></div></div>`, M => {
     M.querySelector('[data-a=back]').onclick = menuClose;

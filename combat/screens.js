@@ -122,7 +122,7 @@ const SH = document.getElementById('shrine');
 let shFirst = false;
 function renderShrine() {
   const head = shFirst ? '<b class="lo-title">직업을 고른다</b><span class="lo-cap">한 번 정한 직업은 바꿀 수 없다. 전직으로만 나아간다.</span>'
-    : '<b class="lo-title">직업 사원</b><span class="lo-cap">숙련은 적을 쓰러뜨리면 오른다. 전직서는 보스가 남긴다.</span><button class="lo-opt sh-x">나가기</button>';
+    : '<b class="lo-title">사원</b><span class="lo-cap">경험치는 적을 쓰러뜨리면 쌓이고, 화톳불에서 레벨이 된다. 전직서는 보스가 남긴다.</span><button class="lo-opt sh-x">나가기</button>';
   SH.innerHTML = `<div class="sh-head">${head}</div>
   <div class="sh-cards">${Object.keys(JOBS).filter(id => shFirst || id === PROG.job).map(id => { const J = JOBS[id], lv = jobLv(id), on = PROG.job === id, used = PROG.xp[id] !== undefined, tr = PROG.train[id] || {};
     return `<div class="sh-card${on ? ' on' : ''}" style="--c:${J.color}">
@@ -188,7 +188,7 @@ function menuOpen(kind, html, bind) {
   bind && bind(MN);
 }
 function menuClose() { MN.style.display = 'none'; MN.innerHTML = ''; mnKind = null; S.paused = false; }
-const lvLine = () => PROG.job ? `${jobTitle()} · 숙련 Lv ${jobLv(PROG.job)}` : '';
+const lvLine = () => PROG.job ? `${jobTitle()} · Lv ${jobLv(PROG.job)}` : '';
 function statusHtml() {
   const id = PROG.job, p = S.p, st = PROG.stain;
   const xpBar = id ? `<div class="sm-bar"><i style="width:${Math.round(jobXpFrac(id) * 100)}%"></i></div>` : '';
@@ -197,8 +197,8 @@ function statusHtml() {
       <tr><td>체력</td><td>${Math.ceil(p.hp)} / ${p.maxHp}</td></tr>
       <tr><td>스태미너</td><td>${stamMax()}칸 · 구르기 1칸, 공격 ${atkCost(curJob().attack).toFixed(2)}칸</td></tr>
       <tr><td>회복약</td><td>${S.mode === 'dungeon' ? S.potions + ' / ' : ''}${potMax()}${PROG.flask ? ` (약병 조각 ${PROG.flask})` : ''}</td></tr>
-      <tr><td>지닌 숙련</td><td>${S.held || 0} <span class="sm-dim">· 화톳불에서 새긴다</span></td></tr>
-      ${st ? `<tr><td>남긴 숙련</td><td>${st.xp} <span class="sm-dim">· ${STAGE_INFO[st.stage].name} ${st.room + 1}번째 방</span></td></tr>` : ''}
+      <tr><td>지닌 경험치</td><td>${S.held || 0} <span class="sm-dim">· 화톳불에서 레벨로 바뀐다</span></td></tr>
+      ${st ? `<tr><td>떨어뜨린 경험치</td><td>${st.xp} <span class="sm-dim">· ${STAGE_INFO[st.stage].name} ${st.room + 1}번째 방</span></td></tr>` : ''}
       <tr><td>이름 조각</td><td>${PROG.frags.length ? PROG.frags.slice().sort((a, b) => a - b).map(n => BOSSES[n].name).join(', ') : '없다'}</td></tr>
       <tr><td>전직서</td><td>${PROG.scrolls.length ? PROG.scrolls.map(s => subName(s)).join(', ') : '없다'}</td></tr>
       ${PROG.frags.length ? `<tr><td>칭호</td><td>${titles().slice(-2).join(' · ')}</td></tr>` : ''}
@@ -215,7 +215,7 @@ function togglePause() {
   const items = [['resume', '이어 한다'], ['status', '상태'], ['sound', '소리: ' + (PREF.sound ? '켬' : '끔')], ['low', '절전(30fps): ' + (PREF.low ? '켬' : '끔')]];
   if (S.mode === 'dungeon') items.push(['leave', '마을로 돌아간다']);
   menuOpen('pause', `<div class="sm-list"><div class="sm-cap">일시정지</div>${items.map(([a, t]) => `<button class="sm-item" data-a="${a}">${t}</button>`).join('')}</div>
-    <div class="sm-side">${S.mode === 'dungeon' ? `<div class="sm-sub">${STAGE_INFO[S.stage].name} · ${S.room + 1}번째 방</div>` : '<div class="sm-sub">이름 없는 야영지</div>'}<div class="sm-dim">지닌 숙련 ${S.held || 0}${S.mode === 'dungeon' ? ' · 돌아가면 새긴다' : ''}</div></div>`, M => {
+    <div class="sm-side">${S.mode === 'dungeon' ? `<div class="sm-sub">${STAGE_INFO[S.stage].name} · ${S.room + 1}번째 방</div>` : '<div class="sm-sub">이름 없는 야영지</div>'}<div class="sm-dim">지닌 경험치 ${S.held || 0}${S.mode === 'dungeon' ? ' · 돌아가면 레벨로 바뀐다' : ''}</div></div>`, M => {
     M.querySelector('[data-a=resume]').onclick = menuClose;
     M.querySelector('[data-a=status]').onclick = () => openStatus(() => { mnKind = null; S.paused = false; togglePause(); });
     M.querySelector('[data-a=sound]').onclick = () => { PREF.sound = !PREF.sound; savePref(); if (!PREF.sound) SND.boss(false); mnKind = null; S.paused = false; togglePause(); };
@@ -228,7 +228,7 @@ function openBonfire() {
   const town = S.mode === 'town', items = town ? [['go', '던전으로 내려간다'], ['status', '상태'], ['bye', '일어선다']]
     : [['forge', '기술을 바꾼다'], ['status', '상태'], ['home', '마을로 돌아간다'], ['bye', '일어선다']];
   menuOpen('pause', `<div class="sm-list"><div class="sm-cap">화톳불</div>${items.map(([a, t]) => `<button class="sm-item" data-a="${a}">${t}</button>`).join('')}</div>
-    <div class="sm-side"><div class="sm-sub">${esc(PROG.name || '이름 없는 자')} · ${lvLine()}</div>${S.banked ? `<div class="sm-dim">숙련을 새겼다 (+${S.banked})</div>` : ''}<div class="sm-dim">체력과 회복약 ${potMax()}개가 찼다</div></div>`, M => {
+    <div class="sm-side"><div class="sm-sub">${esc(PROG.name || '이름 없는 자')} · ${lvLine()}</div>${S.banked ? `<div class="sm-dim">경험치를 레벨로 바꿨다 (+${S.banked})</div>` : ''}<div class="sm-dim">체력과 회복약 ${potMax()}개가 찼다</div></div>`, M => {
     const on = (a, f) => { const b = M.querySelector(`[data-a=${a}]`); if (b) b.onclick = f; };
     on('bye', menuClose); on('status', () => openStatus(() => { mnKind = null; S.paused = false; openBonfire(); }));
     on('go', () => { menuClose(); openStageSelect(); });

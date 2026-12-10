@@ -72,7 +72,7 @@ function enterRoom(i) {   // 방 옮기기: 숙련·체력·쿨은 그대로, �
   const R = DUNGEONS[S.stage][i]; S.room = i; setMap(R.map); const fog = !!(DUNGEONS[S.stage][i + 1] || {}).boss;
   spots.forEach(s => { if (s.id === 'gate') { s.name = fog ? '안개 문' : '다음 방'; s.act = fog ? '안개 속으로' : '나아가기'; s.fog = fog; } });
   S.chest = R.chest && !PROG.chests.includes(S.stage) ? { x: R.chest[0] * TILE + TILE / 2, y: R.chest[1] * TILE + TILE / 2 } : null;
-  S.msgs = S.stage === 1 && i === 0 && !PROG.frags.length ? FLOOR_MSGS : []; S.roomWaves = R.waves || []; S.wave = 0; S.bossSpawned = false; S.cleared = !!R.rest;
+  S.msgs = S.stage === 1 && i === 0 && !PROG.frags.length ? FLOOR_MSGS : []; S.fadeIn = 0.6; S.parts = []; S.roomWaves = R.waves || []; S.wave = 0; S.bossSpawned = false; S.cleared = !!R.rest;
   Object.assign(S, { enemies: [], shots: [], pshots: [], runes: [], summons: [], spirits: [], plQueue: [], ultQueue: [], slams: [], rings: [], fx: [], trails: [], mark: null, clone: null, king: null, pools: [], lock: null, buf: null, winT: 0 });
   const p = S.p; p.x = W / 2; p.y = H - TILE * 2.5; p.lunge = null; p.leap = null; if (S.golem) { S.golem.x = p.x + 40; S.golem.y = p.y; }
   stageEnter(R);
@@ -96,9 +96,9 @@ function afterEnd() {   // 끝 화면 다음: 화톳불에서 쉬었으면 거�
 function endLines() {   // 끝 화면: 숙련 결과 (큰 글씨는 '이름을 삼켰다' / '쓰러졌다')
   const out = [];
   if (S.over === 'won') out.push(`${BOSSES[S.stage].name}${josa(BOSSES[S.stage].name)} 쓰러뜨렸다`);
-  if (S.banked) out.push(`${jobTitle()} 숙련 +${S.banked}` + (S.runLvUp ? `  ·  Lv ${S.runLvUp}` : ''));
+  if (S.banked) out.push(`경험치 +${S.banked}` + (S.runLvUp ? `  ·  Lv ${S.runLvUp}` : ''));
   if (S.runNew.length) out.push('얻음: ' + S.runNew.join(', '));
-  if (S.over === 'dead' && S.lostXp) out.push(`새기지 못한 숙련 ${S.lostXp}이 쓰러진 자리에 남았다`);
+  if (S.over === 'dead' && S.lostXp) out.push(`경험치 ${S.lostXp}을 쓰러진 자리에 떨어뜨렸다. 다시 가서 닿으면 되찾는다`);
   if (S.over === 'dead' && S.checkpoint != null) out.push('화톳불에서 다시 일어난다');
   return out;
 }
@@ -147,6 +147,34 @@ function updateBrute(e, c, dt, d, toP) {
       S.slams.push({ x: e.x + Math.cos(toP) * c.reach, y: e.y + Math.sin(toP) * c.reach, r: c.slamR, t: c.windup, max: c.windup, dmg: c.damage, src: e }); } }
   else if (e.state === 'windup') { if (e.timer <= 0) { e.state = 'rest'; e.timer = c.rest; S.shake = Math.max(S.shake, 6); SND.play('slam'); } }
   else if (e.state === 'rest' && e.timer <= 0) { e.state = 'move'; e.timer = 0.4; }
+}
+// ---------------- 입자(불꽃·먼지·재): 타격감과 표현 ----------------
+// z = 바닥에서 높이. 화면에서는 위로 올라가 보인다. glow = 어둠 위에 밝게(더하기)
+function addPart(x, y, z, vx, vy, vz, life, color, size, glow, dust) {
+  if (!S.parts) S.parts = []; if (S.parts.length > (PREF.low ? 160 : 360)) return;
+  S.parts.push({ x, y, z, vx, vy, vz, life, max: life, color, size, glow, dust });
+}
+function burstParts(x, y, r, n, color, sp = 1, dir) {
+  for (let i = 0; i < n; i++) { const a = dir != null ? dir + (Math.random() - 0.5) * 1.8 : Math.random() * 6.28, v = (90 + Math.random() * 220) * sp;
+    addPart(x + Math.cos(a) * r * 0.5, y + Math.sin(a) * r * 0.5, r * 0.9, Math.cos(a) * v, Math.sin(a) * v, 60 + Math.random() * 160, 0.25 + Math.random() * 0.3, color, 2 + Math.random() * 2.5, true); }
+}
+function deathParts(e) {   // 쓰러지면 재가 되어 흩어진다(보스는 오래, 많이)
+  const boss = e.kind === 'boss', n = boss ? 90 : 22, col = boss ? (BOSS_COLOR[e.stage] || '#8e1b22') : '#a85a50';
+  for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, rr = Math.random() * e.r;
+    addPart(e.x + Math.cos(a) * rr, e.y + Math.sin(a) * rr * 0.6, e.r * (0.4 + Math.random()), Math.cos(a) * 30, Math.sin(a) * 20, 30 + Math.random() * 70, (boss ? 1.6 : 0.8) + Math.random() * 0.8, i % 3 ? col : '#ffd0a0', 2 + Math.random() * 3, i % 3 === 0); }
+}
+function updateParts(dt) {
+  if (!S.parts) return;
+  for (const q of S.parts) { q.life -= dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt;
+    if (q.dust) { q.vx *= 0.9; q.vy *= 0.9; q.vz -= 30 * dt; } else { q.vx *= 0.96; q.vy *= 0.96; q.vz -= (q.glow ? 380 : 120) * dt; }
+    if (q.z < 0) { q.z = 0; q.vz *= -0.3; q.vx *= 0.6; q.vy *= 0.6; } }
+  S.parts = S.parts.filter(q => q.life > 0);
+}
+function drawParts(glow) {
+  if (!S.parts) return; screenT(); if (glow) g.globalCompositeOperation = 'lighter';
+  for (const q of S.parts) { if (!!q.glow !== glow) continue; const k = q.life / q.max, z = cam.z, sz = q.size * z * (q.dust ? 1 + (1 - k) * 2 : 1);
+    g.globalAlpha = q.dust ? k * 0.35 : Math.min(1, k * 1.5); g.fillStyle = q.color; g.fillRect(scrX(q.x) - sz / 2, scrY(q.y) - q.z * z - sz / 2, sz, sz); }
+  g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
 }
 // 보스가 패턴을 끝내면 숨을 고르는 틈이 생긴다(이때 치면 ×1.3)
 function bossRest(b, idle) { const o = b.phase >= 2 ? CFG.bossOpen.time2 : CFG.bossOpen.time; b.state = 'idle'; b.opening = o; b.timer = idle + o; }
@@ -343,7 +371,12 @@ function damage(e, dmg, dir, kb = 1) {
       SND.play('block'); if (!e.countered) { e.countered = true; S.slams.push({ x: e.x, y: e.y, r: B.counterR, t: B.counterT, max: B.counterT, dmg: B.damage }); } return; }
     dmg *= B.back;
   }
+  // 등 뒤 치기(다크소울의 백스탭): 공격 준비·돌진·쉬는 중인 적의 등을 치면 ×1.6(보스 ×1.3)
+  const face = (e.state === 'windup' || e.state === 'dash' || e.state === 'rest' || e.opening > 0) ? (e.aimF ?? e.aim) : null, back = face != null && Math.abs(angDiff(dir, face)) < 0.9;
+  if (back) { dmg *= e.kind === 'boss' ? 1.3 : 1.6; burstParts(e.x, e.y, e.r, 14, '#ffd88a', 1.4, dir); SND.play('block'); }
   e.hp -= dmg; e.flash = 0.1; SND.play('hit');
+  burstParts(e.x, e.y, e.r, 7 + Math.min(10, dmg / 4), e.kind === 'boss' ? '#ffb07a' : '#ffe2c0', 1, dir);   // 타격 불꽃
+  if (e.hp <= 0) deathParts(e);
   if (e.kind === 'boss') { kb *= 0.12; bossCheckPhase(e); }
   for (let i = 0, k = CFG.feel.knock * kb; i < 4; i++) moveBody(e, Math.cos(dir) * k / 4, Math.sin(dir) * k / 4, e.r * 0.7);
   if (e.kind !== 'boss' && e.state === 'windup' && kb > 1) { e.state = 'move'; e.timer = 0.6; }   // 강한 공격은 예고 끊기
@@ -359,6 +392,7 @@ function hitPlayer(dmg, dir, unblockable) {   // unblockable: 방어 깨기(내�
   }
   if (p.hurt > 0) return false;
   p.hp -= dmg * takenMul() * (S.mode === 'dungeon' ? STAGE_DMG(S.stage) : 1); p.hurt = CFG.hurtInvuln; S.stats.hits++; SND.play('hurt'); buzz(18);
+  burstParts(p.x, p.y, p.size / 2, 12, '#d8323c', 1.1, dir);
   moveBody(p, Math.cos(dir) * 24, Math.sin(dir) * 24, p.size / 2);
   S.edge = { kind: 'hurt', t: 0.4, max: 0.4 }; S.hitstop = CFG.feel.hurtStop; S.shake = CFG.feel.shakeHurt;
   if (p.hp <= 0 && trueOn() && !S.reborn) { S.reborn = true; p.hp = Math.round(p.maxHp * NAME_CFG.rebornHp); p.invuln = 1.2; S.fx.push({ type: 'ring', x: p.x, y: p.y, t: 0.6, max: 0.6 }); return true; }   // 5단: 이름을 지킨다(한 번)
@@ -391,13 +425,16 @@ function update(rdt) {
     }
   } else if (p.dodging > 0) {
     p.dodging -= dt;
-    S.trails.push({ x: p.x, y: p.y, a: 1 });
+    S.trails.push({ x: p.x, y: p.y, a: 1 }); if (Math.random() < 0.5) addPart(p.x, p.y, 2, (Math.random() - 0.5) * 40, (Math.random() - 0.5) * 40, 20, 0.45, '#6a6470', 3, false, true);   // 구를 때 흙먼지
     moveBody(p, Math.cos(p.dodgeDir) * CFG.dodge.speed * dt, Math.sin(p.dodgeDir) * CFG.dodge.speed * dt, p.size / 2);
   } else if (!p.lunge && !p.leap) {
     const m = moveInput();
     if (m.x || m.y) { p.face = Math.atan2(m.y, m.x); { const sl = p.drink > 0 ? 0.35 : 1; slideMove(p, m.x * CFG.player.speed * moveMul() * sl, m.y * CFG.player.speed * moveMul() * sl, dt); } } else slideIdle(p, dt);
   }
-  updateSkills(dt);
+  updateSkills(dt); updateParts(rdt * (S.timeScale < 1 ? 0.5 : 1));
+  if (S.fadeIn > 0) S.fadeIn -= rdt;
+  // 화톳불·횃불 불티
+  for (const s of spots) if (s.id === 'fire' && Math.random() < rdt * 14) addPart(s.x + (Math.random() - 0.5) * 16, s.y + 6, 18, (Math.random() - 0.5) * 20, -6, 50 + Math.random() * 40, 1.2 + Math.random(), Math.random() < 0.5 ? '#ffb060' : '#ffd890', 2, true, true);
   // 적
   const dt0 = dt;
   for (const e of S.enemies) {
@@ -464,7 +501,7 @@ function update(rdt) {
     S.held += st.xp; PROG.stain = null; saveProg(); S.fx.push({ type: 'ring', x: p.x, y: p.y, t: 0.6, max: 0.6 }); SND.play('pickup'); }
   // 숨은 상자: 닿으면 열린다
   if (S.chest && !S.dead && Math.hypot(S.chest.x - p.x, S.chest.y - p.y) < 34) { PROG.chests.push(S.stage);
-    if (S.stage % 2) { PROG.flask++; S.potions++; S.runNew.push('약병 조각(회복약 +1)'); } else { S.held += 20 * S.stage; S.runNew.push('숙련 덩어리'); }
+    if (S.stage % 2) { PROG.flask++; S.potions++; S.runNew.push('약병 조각(회복약 +1)'); } else { S.held += 20 * S.stage; S.runNew.push('경험치 덩어리'); }
     saveProg(); S.fx.push({ type: 'nova', x: S.chest.x, y: S.chest.y, R: 70, color: '#ffd88a', t: 0.5, max: 0.5 }); S.chestOpen = { ...S.chest, t: 2 }; S.chest = null; SND.play('pickup'); }
   S.msg = (S.msgs || []).find(m => Math.hypot(m.x - p.x, m.y - p.y) < 40) || null;
   for (const f of S.fx) {
@@ -638,6 +675,7 @@ function draw() {
   floorT(); ART.floor(g, MAP);
   for (const t of S.trails) ART.dodgeTrail(g, t);
   for (const m of S.msgs || []) ART.floorMsg(g, m, S.t, m === S.msg);
+  { const gt = spots.find(q => q.id === 'gate'); if (gt && (gt.fog || S.mode === 'town')) ART.fogSpill(g, gt.x, TILE, S.t, gt.fog ? 1 : 0.4); }
   const st = PROG.stain; if (S.mode === 'dungeon' && st && st.stage === S.stage && st.room === S.room) ART.stain(g, st, S.t);
   for (const q of S.pools) { g.globalAlpha = Math.min(1, q.t) * 0.55; g.fillStyle = '#4e7a2c'; g.beginPath(); g.arc(q.x, q.y, q.r, 0, 7); g.fill(); g.globalAlpha = 1; }   // 독 웅덩이
   drawStageFloor(g);
@@ -677,15 +715,16 @@ function draw() {
   screenT(); ART.walls(g, MAP, V, 'front', S.t);
   // 6) 어둠: 횃불·주인공·화톳불 주변만 밝다
   const LK = S.mode === 'dungeon' ? S.lightK ?? 1 : 1;   // 9단계: 빛을 먹혀 시야가 준다
-  const lights = torches.map(t => ({ x: t.x, y: TILE * 0.7, r: 240 * LK, warm: true }));
-  lights.push({ x: S.p.x, y: S.p.y - 10, r: 180 * LK });
+  const lights = torches.map(t => ({ x: t.x, y: TILE * 0.7, r: 300 * LK, warm: true }));
+  lights.push({ x: S.p.x, y: S.p.y - 10, r: 240 * LK });
   if (S.lights7) for (const l of S.lights7) lights.push({ x: l.x, y: l.y, r: l.r * 1.4, warm: true });
   for (const s of spots) lights.push({ x: s.x, y: s.y + (s.id === 'gate' ? 40 : 0), r: s.locked ? 70 : s.id === 'fire' ? 230 : 150, warm: s.id === 'forge' || s.id === 'fire' });
   for (const e of S.enemies) if (!e.hidden) lights.push({ x: e.x, y: e.y - e.r, r: e.kind === 'boss' ? 120 : 64 });
   for (const f of S.fx) if (f.type === 'wave' && f.delay <= 0) lights.push({ x: f.x, y: f.y, r: f.r + 80 });
   if (S.p.casting > 0) lights.push({ x: S.p.x, y: S.p.y, r: 170 + 120 * (1 - S.p.casting / S.p.castMax) });
   if (st && S.mode === 'dungeon' && st.stage === S.stage && st.room === S.room) lights.push({ x: st.x, y: st.y, r: 70 });
-  floorT(); ART.darkness(g, lights, S.t, S.mode === 'town' ? 0.35 : (STAGE_INFO[S.stage].dark || (S.stage === 2 ? 0.86 : 0.82)), PREF.low);
+  floorT(); ART.darkness(g, lights, S.t, S.mode === 'town' ? 0.2 : (STAGE_INFO[S.stage].dark || (S.stage === 2 ? 0.86 : 0.82)) * 0.72, PREF.low);   // 전보다 밝게(사용자 요청)
+  drawParts(false); drawParts(true);
   screenT(); for (const t of torches) ART.torch(g, V, t.x, S.t);
   // 7) 어둠 위: 적 윤곽(어둠에 묻히지 않게), 공격 예고, 적 탄
   for (const e of S.enemies) if (!e.hidden && e.state !== 'spawn') { const P = pose(e); standT(e.x + P.dx, e.y + P.dy, e.r * P.sy + P.lift); ART.rim(g, e, P); }
@@ -701,6 +740,7 @@ function draw() {
   g.globalAlpha = 1;
   for (const b of S.shots) { standT(b.x, b.y, 14); ART.shot(g, b); }
   if (S.timeScale < 1) { screenT(); g.fillStyle = 'rgba(120,160,255,0.10)'; g.fillRect(0, 0, vw, vh); }
+  if (S.fadeIn > 0) { screenT(); g.fillStyle = `rgba(0,0,0,${Math.min(1, S.fadeIn / 0.6)})`; g.fillRect(0, 0, vw, vh); }   // 방에 들어설 때 어둠에서 서서히
   screenT();
   if (S.mode === 'town' || S.cleared) { const n = nearSpot(); if (n) ART.spotLabel(g, V, n); }
   drawHud();
@@ -749,6 +789,8 @@ function drawHud() {
   // 체력·스태미너 (왼쪽 위, 다크소울처럼 막대 + 초록 칸)
   const hw = Math.min(200, 110 + p.maxHp * 0.6);
   g.fillStyle = 'rgba(0,0,0,0.6)'; g.fillRect(12, 12, hw + 4, 12);
+  if (p.lag == null || p.lag < p.hp) p.lag = p.hp; else if (!S.paused && !(p.hurt > 0.2)) p.lag = Math.max(p.hp, p.lag - p.maxHp * 0.008);   // 깎인 만큼 잠깐 노랗게 남았다 줄어든다
+  g.fillStyle = '#c8a050'; g.fillRect(14, 14, hw * Math.max(0, p.lag) / p.maxHp, 8);
   g.fillStyle = '#9a1e22'; g.fillRect(14, 14, hw * Math.max(0, p.hp) / p.maxHp, 8);
   g.fillStyle = 'rgba(255,255,255,0.12)'; g.fillRect(14, 14, hw * Math.max(0, p.hp) / p.maxHp, 2);
   for (let i = 0; i < stamMax(); i++) {
@@ -776,7 +818,7 @@ function drawHud() {
     g.fillStyle = 'rgba(255,255,255,0.22)'; g.beginPath(); g.arc(stick.sx + stick.dx * 50, stick.sy + stick.dy * 50, 20, 0, 7); g.fill();
   }
   // 버튼: 반투명(방을 가리지 않게)
-  for (const b of buttons()) {
+  for (const b of S.paused ? [] : buttons()) {   // 창이 열려 있으면 버튼을 그리지 않는다(창 글자와 겹치지 않게)
     let ready = true, frac = 0, txt = b.label;
     if (b.id === 'ult') { ready = S.ultCd <= 0; frac = S.ultCd / CFG.ult.cooldown; }
     let icon = null, left = 0;

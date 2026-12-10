@@ -135,7 +135,7 @@ const DUNGEONS = {
        { map: CRYPT_REST, rest: true },
        { map: CRYPT_BOSS, boss: true } ] };
 const DUNGEON = DUNGEONS[1];
-const SPOTS = { F: { id: 'forge', name: '공방', act: '공방' }, G: { id: 'gate', name: '던전 입구', act: '내려가기' }, H: { id: 'shrine', name: '직업 사원', act: '사원' },
+const SPOTS = { F: { id: 'forge', name: '공방', act: '공방' }, G: { id: 'gate', name: '던전 입구', act: '내려가기' }, H: { id: 'shrine', name: '사원', act: '사원' },
   C: { id: 'fire', name: '화톳불', act: '화톳불' } };
 // 시점: 살짝 비스듬히 내려다보는 3/4 시점(2D). K = 바닥 세로 압축, zoom = 방 전체 맞춤 대비 확대, wallH = 벽 높이(px)
 const VIEW = { K: 0.7, zoom: 1.35, wallH: 46, lipH: 14, pillarH: 70 };
