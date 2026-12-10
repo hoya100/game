@@ -120,7 +120,7 @@ function openLoadout() { S.paused = true; loMode = null; sanitizeLoadout(); rend
 // 사원: 직업 트리. 맨 위 세 칸 = 기본 직업 / 전직(지금 단계) / 섞은 직업. 아래 룬을 누르면 오른쪽에 설명이 뜬다.
 // 가진 전직서·이름 조각 목록은 여기 두지 않는다(가방에서 본다). 막힌 칸은 "무엇을 하려면 무엇이 필요하다"만.
 const SH = document.getElementById('shrine');
-let shSel = 'job', shPend = null;
+let shSel = null, shPend = null;
 const ga = n => [2, 4, 5, 9].includes(n % 10) && n % 10 !== 0 ? '가' : '이';   // Lv5가 / Lv10이
 const needLv = l => `Lv${l}${ga(l)} 되어야 한다`;
 function shrineNodes() {
@@ -164,25 +164,26 @@ function shrineNodes() {
     ['sub', [['sp', 'mx'], ['aw', 'tn']]], ['mate', [['mp'], ['mk1', 'mk5', 'mk10']]]] };
 }
 function renderShrine() {
-  const j = PROG.job, lv = jobLv(j), { N, cols } = shrineNodes(), n = N[shSel] || N.job;
+  const j = PROG.job, lv = jobLv(j), { N, cols } = shrineNodes(), n = N[shSel];
   const st = o => o.got ? 'got' : o.open ? 'open' : 'lock';
   const node = id => { const o = N[id]; return `<button class="sh-n ${st(o)}${id === shSel ? ' sel' : ''}" data-n="${id}"><span class="sh-ic" data-ic="${o.icon}|${o.els.join()}"></span>${o.lv ? `<small>Lv${o.lv}</small>` : ''}</button>`; };
   const hex = id => { const o = N[id]; return `<button class="sh-hex ${st(o)}${id === shSel ? ' sel' : ''}" data-n="${id}" style="--c:${o.color}"><b>${esc(o.title)}</b><small>${o.cap}</small></button>`; };
   let act = '';
-  if (n.pick) act = n.pick.map(p => `<button class="sh-opt${shPend === p.key ? ' on' : ''}" data-p="${p.key}"><b>${p.name}</b> <i>${p.sub}</i><small>${p.desc}</small></button>`).join('')
+  if (n && n.pick) act = n.pick.map(p => `<button class="sh-opt${shPend === p.key ? ' on' : ''}" data-p="${p.key}"><b>${p.name}</b> <i>${p.sub}</i><small>${p.desc}</small></button>`).join('')
     + (shPend && n.pick.some(p => p.key === shPend) ? `<button class="sh-go" data-go>${n.id === 'sub' ? '이 길로 전직한다' : '섞는다'} · 되돌릴 수 없다</button>` : '');
-  if (n.train && lv >= n.train) act = n.opts.map(o => `<button class="sh-opt${(PROG.train[j] || {})[n.train] === o.id ? ' on' : ''}" data-tr="${n.train},${o.id}"><b>${o.name}</b><small>${o.desc}</small></button>`).join('');
-  if (n.alias) act = `<button class="sh-go" data-alias>별칭을 얻는다</button>`;
-  if (n.name) act = `<div class="sh-sug">${trueSuggest().map(w => `<button class="sh-opt" data-sug="${esc(w)}"><b>${esc(w)}</b></button>`).join('')}</div>
+  if (n && n.train && lv >= n.train) act = n.opts.map(o => `<button class="sh-opt${(PROG.train[j] || {})[n.train] === o.id ? ' on' : ''}" data-tr="${n.train},${o.id}"><b>${o.name}</b><small>${o.desc}</small></button>`).join('');
+  if (n && n.alias) act = `<button class="sh-go" data-alias>별칭을 얻는다</button>`;
+  if (n && n.name) act = `<div class="sh-sug">${trueSuggest().map(w => `<button class="sh-opt" data-sug="${esc(w)}"><b>${esc(w)}</b></button>`).join('')}</div>
     <div class="sh-in"><input class="sh-name-in" maxlength="${NAME_CFG.maxLen}" placeholder="직접 짓는다"><button class="sh-go" data-true>${mix()[2]} 앞에 새긴다</button></div>`;
   SH.innerHTML = `<div class="sh-head"><b class="sh-t">사원</b><span class="sh-lv">${esc(PROG.name || '이름 없는 자')} · ${jobTitle()} · Lv ${lv}</span>
       <span class="sh-xp"><i style="width:${Math.round(jobXpFrac(j) * 100)}%"></i></span><button class="sh-x">나간다</button></div>
     <div class="sh-main"><div class="sh-tree">${cols.map(([h, rows], ci) => `<div class="sh-col">${hex(h)}<div class="sh-stem"></div>${rows.map(r => `<div class="sh-row2">${r.map(node).join('')}</div>`).join('')}</div>${ci < 2 ? '<div class="sh-link"></div>' : ''}`).join('')}</div>
-    <div class="sh-info"><div class="sh-it"><span class="sh-ic big" data-ic="${n.hex ? '' : n.icon + '|' + n.els.join()}"></span><div><b>${esc(n.title)}</b><small>${n.cap}</small></div></div>
-      <div class="sh-rule"></div><p>${n.desc}</p>${n.got || n.open ? '' : `<p class="sh-need">${n.need}</p>`}<div class="sh-act">${act}</div></div></div>`;
-  SH.querySelectorAll('[data-ic]').forEach(e => { const [ic, els] = e.dataset.ic.split('|'); if (ic) e.appendChild(iconCanvas(ic, els.split(','), e.classList.contains('big') ? 44 : 34)); });
+    ${n ? `<div class="sh-info${/^(mate|mp|mk)/.test(shSel) ? ' left' : ''}"><button class="sh-close">닫는다</button><div class="sh-it"><span class="sh-ic big" data-ic="${n.hex ? '' : n.icon + '|' + n.els.join()}"></span><div><b>${esc(n.title)}</b><small>${n.cap}</small></div></div>
+      <div class="sh-rule"></div><p>${n.desc}</p>${n.got || n.open ? '' : `<p class="sh-need">${n.need}</p>`}<div class="sh-act">${act}</div></div>` : '<div class="sh-hint">룬을 누르면 설명이 나온다</div>'}</div>`;
+  SH.querySelectorAll('[data-ic]').forEach(e => { const [ic, els] = e.dataset.ic.split('|'); if (ic) e.appendChild(iconCanvas(ic, els.split(","), e.classList.contains("big") ? 44 : 36)); });
   SH.querySelector('.sh-x').onclick = () => { SH.style.display = 'none'; S.paused = false; };
-  SH.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { SND.play('ui'); shSel = b.dataset.n; shPend = null; renderShrine(); });
+  const cl = SH.querySelector('.sh-close'); if (cl) cl.onclick = () => { shSel = null; shPend = null; renderShrine(); };
+  SH.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { SND.play('ui'); shSel = shSel === b.dataset.n ? null : b.dataset.n; shPend = null; renderShrine(); });
   SH.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { SND.play('ui'); shPend = b.dataset.p; renderShrine(); });
   const go = SH.querySelector('[data-go]'); if (go) go.onclick = () => { const [k, id] = shPend.split(':');
     if (k === 'sub') { if (subOf(j)) return; (PROG.train[j] = PROG.train[j] || {})[5] = id; }
@@ -196,7 +197,7 @@ function renderShrine() {
 }
 const tierDesc = t => `체력 +${Math.round((t.hp - 1) * 100)}%, 공격 +${Math.round((t.atk - 1) * 100)}%, 기술 +${Math.round((t.skill - 1) * 100)}%, 궁극기 +${Math.round((t.ult - 1) * 100)}%, 쿨 -${Math.round((1 - t.cd) * 100)}%, 이동 +${Math.round((t.move - 1) * 100)}%`;
 const esc = t => String(t).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
-function openShrine() { if (!PROG.job) return openCreate(); S.paused = true; shSel = 'job'; shPend = null; renderShrine(); SH.style.display = 'flex'; }
+function openShrine() { if (!PROG.job) return openCreate(); S.paused = true; shSel = null; shPend = null; renderShrine(); SH.style.display = 'flex'; }
 
 // 가방: 지닌 물건. 왼쪽 칸 / 오른쪽 설명
 let bagSel = 0;
