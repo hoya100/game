@@ -140,7 +140,7 @@ const SPOTS = { F: { id: 'forge', name: '공방', act: '공방' }, G: { id: 'gat
 // 시점: 살짝 비스듬히 내려다보는 3/4 시점(2D). K = 바닥 세로 압축, zoom = 방 전체 맞춤 대비 확대, wallH = 벽 높이(px)
 const VIEW = { K: 0.7, zoom: 1.35, wallH: 46, lipH: 14, pillarH: 70 };
 const CFG = {
-  player: { hp: 100, speed: 210, size: 26 },
+  player: { hp: 100, speed: 175, size: 26 },
   dodge: { speed: 620, time: 0.18, iframe: 0.28, cooldown: 0.6, staminaMax: 3, regen: 1.4 },
   // 공격도 스태미너를 쓴다(다크소울식). atk = 기본 공격 한 번(공격 간격 0.32초 기준, 빠른 직업은 덜), skill = 스킬 한 번, delay = 쓰고 나서 회복이 멈추는 시간
   stamina: { atk: 0.25, skill: 0.3, delay: 0.35 },
@@ -308,8 +308,8 @@ const MIX_CFG = { lv: 10, skillMul: 1.15 };
 // 4단 별칭: 섞인 직업 + Lv15 + 그 보스의 이름 조각 → 궁극기 위력 +30%. 5단 진명: 별칭 앞부분을 유저가 짓는다(한 번) → 스킬 위력 +10%
 // 진화급: 단계마다 능력치가 통째로 오른다(곱). 4단은 섞인 직업마다 각성 패시브 하나, 5단은 '이름을 지킨다'(죽음을 한 번 버팀)
 const NAME_CFG = { aliasLv: 15, maxLen: 14,
-  tier4: { hp: 1.3, atk: 1.3, skill: 1.25, ult: 1.4, cd: 0.9, move: 1.1 },
-  tier5: { hp: 1.2, atk: 1.2, skill: 1.2, ult: 1.3, cd: 0.9, move: 1.05 },
+  tier4: { hp: 1.3, atk: 1.3, skill: 1.25, ult: 1.4, cd: 0.9, move: 1.05 },
+  tier5: { hp: 1.2, atk: 1.2, skill: 1.2, ult: 1.3, cd: 0.9, move: 1.03 },
   rebornHp: 0.3 };
 // 4단 각성 패시브(섞인 직업 이름으로)
 const AWAKEN = {
