@@ -15,15 +15,25 @@ const BOSS_IMG = {
     const q = c.getContext('2d'); q.drawImage(i, 0, 0); q.globalCompositeOperation = 'source-in'; q.fillStyle = '#fff'; q.fillRect(0, 0, c.width, c.height); white.set(k, c); return c; };
   const poseOf = e => e.opening > 0 || e.groggy > 0 ? 'broken' : e.state === 'shield' ? 'block' : (e.state === 'windup' || e.state === 'slam' || e.state === 'ringPrep') ? 'raise' : e.state === 'dash' ? 'guard' : 'idle';
   const has = e => e.kind === 'boss' && !e.gen && (e.stage || 1) === 1 && IM.idle.complete && IM.idle.width;
+  // 걷기: 움직이면 발걸음마다 몸이 들썩이고(위아래) 좌우로 기우뚱한다. 발이 닿을 때 먼지
+  function walk(e) {
+    const dx = e.x - (e._lx ?? e.x), dy = e.y - (e._ly ?? e.y), sp = Math.hypot(dx, dy); e._lx = e.x; e._ly = e.y;
+    const moving = sp > 0.25 && sp < 30 && poseOf(e) !== 'broken';
+    e._wk = (e._wk || 0) * 0.85 + (moving ? 1 : 0) * 0.15;
+    if (moving) { const ph0 = e._wp || 0; e._wp = ph0 + Math.min(0.35, 0.09 + sp * 0.05);
+      if (Math.floor(ph0 / Math.PI) !== Math.floor(e._wp / Math.PI)) { const side = Math.floor(e._wp / Math.PI) % 2 ? 1 : -1;
+        for (let i = 0; i < 4; i++) { try { addPart(e.x + side * e.r * 0.45, e.y + e.r * 0.3, 2, (Math.random() - 0.5) * 50, -10 - Math.random() * 20, 20 + Math.random() * 30, 0.6, '#3a3630', 4, false, true); } catch (x) {} } } }
+  }
   function drawImg(g, e, img, k) {
-    const h = e.r * 3.6 * SCALE[k], w = img.width * h / img.height, flip = S.p.x < e.x;
-    const o = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false; g.save(); g.translate(e.x, e.y + e.r); if (flip) g.scale(-1, 1);
+    const h = e.r * 3.6 * SCALE[k], w = img.width * h / img.height, flip = S.p.x < e.x, ph = e._wp || 0, wk = e._wk || 0;
+    const bob = Math.abs(Math.sin(ph)) * 4 * wk, tilt = Math.sin(ph) * 0.045 * wk;
+    const o = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false; g.save(); g.translate(e.x, e.y + e.r * 1.55 - bob); g.rotate(tilt); if (flip) g.scale(-1, 1);   // 발 아래 원이 몸 가운데 오게 조금 내려 그림
     g.drawImage(img, -w / 2, -h, w, h); g.restore(); g.imageSmoothingEnabled = o;
   }
   const _enemy = ART.enemy, _rim = ART.rim;
   ART.enemy = function (g, e, P) {
     if (!has(e)) return _enemy(g, e, P);
-    const k = poseOf(e);
+    const k = poseOf(e); walk(e);
     if (e.phase === 2) { g.save(); g.globalCompositeOperation = 'lighter'; g.fillStyle = 'rgba(255,60,40,0.12)'; g.beginPath(); g.ellipse(e.x, e.y + e.r * 0.2, e.r * 1.5, e.r * 1.9, 0, 0, 7); g.fill(); g.restore(); }
     drawImg(g, e, IM[k], k);
     if (e.flash > 0) { const f = flashOf(k); if (f) { g.globalAlpha = Math.min(1, e.flash * 8) * 0.8; drawImg(g, e, f, k); g.globalAlpha = 1; } }
