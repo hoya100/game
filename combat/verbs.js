@@ -99,7 +99,7 @@ applyHit = function (e, dmg, dir, els, chained) {
   _applyHit(e, dmg, dir, els, chained);
   if (chained || !els) return;
   for (const el of new Set(els)) { if (el === 'none' || !ELEMENTS[el]) continue;
-    if (e.tag && e.tag !== el && e.tagT > 0 && !(e.rxCd > 0)) { const R = reactOf(e.tag, el), c = mixCol(e.tag, el); e.tag = null; e.tagT = 0; e.rxCd = 0.5; R.f(e, c); S.lastRx = { name: R.name, t: 1 }; break; }
+    if (e.tag && e.tag !== el && e.tagT > 0 && !(e.rxCd > 0)) { const R = reactOf(e.tag, el), c = mixCol(e.tag, el); if (typeof FX2 !== 'undefined') { FX2.V().push({ kind: 'react', x: e.x, y: e.y, R: 130, el: e.tag, el2: el, t: 0, max: 0.5 }); FX2.motes(e.x, e.y, FX2.es(el), 12, 1.3); } e.tag = null; e.tagT = 0; e.rxCd = 0.5; R.f(e, c); S.lastRx = { name: R.name, t: 1 }; break; }
     e.tag = el; e.tagT = 3; }
 };
 
