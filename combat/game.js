@@ -681,7 +681,7 @@ function draw() {
   const st = PROG.stain; if (S.mode === 'dungeon' && st && st.stage === S.stage && st.room === S.room) ART.stain(g, st, S.t);
   for (const q of S.pools) { g.globalAlpha = Math.min(1, q.t) * 0.55; g.fillStyle = '#4e7a2c'; g.beginPath(); g.arc(q.x, q.y, q.r, 0, 7); g.fill(); g.globalAlpha = 1; }   // 독 웅덩이
   drawStageFloor(g);
-  for (const r of S.runes) if (!r.fist) ART.rune(g, r);
+  // 마법진은 FX2 도트 층에서 그린다(v5.9)
   for (const e of S.enemies) if (!e.hidden && castsShadow(e)) ART.shadow(g, e.x, e.y, e.r * (e.kind === 'tomb' ? 0.9 : 1));
   if (!(S.over === 'dead')) ART.shadow(g, S.p.x, S.p.y, S.p.size * 0.55);
   if (S.golem) ART.shadow(g, S.golem.x, S.golem.y, 18);

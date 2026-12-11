@@ -45,7 +45,7 @@ const FX2 = (() => {
     for (let i = f0; i < S.fx.length; i++) if (!S.fx[i].look) { S.fx[i].look = shape; S.fx[i].el = el; }
     for (let i = r0; i < S.runes.length; i++) if (!S.runes[i].look) S.runes[i].look = shape;
     const dir = mods.dir ?? S.p.face, st = es(el), k = big ? 1.6 : 1;
-    if (shape === 'nova') { V().push({ kind: 'crater', x: P.x, y: P.y, R: (SHAPES.nova.r || 110) * (mods.r || 1) * k, el, t: 0, max: 0.9 }); smoke(P.x, P.y, 70 * k, st.smoke, 8, 1.6); }
+    if (shape === 'nova') { V().push({ kind: 'crater', seed: Math.random() * 6, x: P.x, y: P.y, R: (SHAPES.nova.r || 110) * (mods.r || 1) * k, el, t: 0, max: 0.9 }); smoke(P.x, P.y, 70 * k, st.smoke, 8, 1.6); }
     if (shape === 'cleave' || shape === 'spin') { smoke(P.x + Math.cos(dir) * 50, P.y + Math.sin(dir) * 50, 40, st.smoke, 4); if (shape === 'spin') V().push({ kind: 'whirl', x: P.x, y: P.y, R: (SHAPES.spin.r || 90) * k, el, t: 0, max: 0.45 }); }
     if (shape === 'lance' && !mods.at) V().push({ kind: 'thrust', x: P.x, y: P.y, dir, L: (SHAPES.lance.dist || 180) * (mods.dist || 1) * k, el, t: 0, max: 0.35 });
     if (shape === 'bolt' || shape === 'fan' || shape === 'dagger') V().push({ kind: 'muzzle', x: P.x, y: P.y, dir, el, look: shape, t: 0, max: 0.18 });
@@ -121,13 +121,15 @@ const FX2 = (() => {
   function vfx(g, v) {
     const k = v.t / v.max, st = es(v.el), c = rgb(st.c);
     add(g, () => {
-      if (v.kind === 'crater') {   // 파동: 갈라진 땅 + 빛 기둥 + 바깥 그을음
-        const R = v.R * Math.min(1, k * 3);
-        g.strokeStyle = `rgba(${c},${0.9 * (1 - k)})`; g.lineWidth = 2;
-        for (let i = 0; i < 9; i++) { const an = i / 9 * 6.283 + v.x * 0.01; let x = v.x, y = v.y; g.beginPath(); g.moveTo(x, y);
-          for (let j = 1; j <= 4; j++) { const rr = R * j / 4, w = Math.sin(i * 7 + j * 3) * 0.25; g.lineTo(v.x + Math.cos(an + w) * rr, v.y + Math.sin(an + w) * rr); } g.stroke(); }
-        if (k < 0.5) { const h = 120 * (1 - k * 2); const lg = g.createLinearGradient(0, v.y, 0, v.y - h * 1.4); lg.addColorStop(0, `rgba(${c},${0.6 * (1 - k * 2)})`); lg.addColorStop(1, 'rgba(0,0,0,0)');
-          g.fillStyle = lg; g.fillRect(v.x - v.R * 0.25, v.y - h * 1.4, v.R * 0.5, h * 1.4); }
+      if (v.kind === 'crater') {   // 파동: 짧고 굵은 균열(가운데 굵고 끝이 가늘게) 속에서 빛이 새고, 흙먼지 고리가 퍼진다
+        const grow = Math.min(1, k * 4), fade = 1 - Math.max(0, (k - 0.35) / 0.65), R = v.R * 0.55 * grow;
+        for (let i = 0; i < 6; i++) { const an = i / 6 * 6.283 + (v.seed || 0), L = R * (0.7 + ((i * 37) % 10) / 20), bend = (((i * 53) % 10) - 5) / 30;
+          const pt = (u, off) => { const aa = an + bend * u * 3; return [v.x + Math.cos(aa) * L * u + Math.cos(aa + 1.57) * off, v.y + Math.sin(aa) * L * u + Math.sin(aa + 1.57) * off]; };
+          const poly = (w, col, al) => { g.globalAlpha = al * fade; g.fillStyle = col; g.beginPath(); for (let j = 0; j <= 6; j++) { const u = j / 6, [x, y] = pt(u, w * (1 - u)); j ? g.lineTo(x, y) : g.moveTo(x, y); }
+            for (let j = 6; j >= 0; j--) { const u = j / 6, [x, y] = pt(u, -w * (1 - u)); g.lineTo(x, y); } g.closePath(); g.fill(); };
+          poly(9, st.c, 0.35); poly(4, st.c, 0.9); poly(1.5, st.core, 1); }
+        bloom(g, v.x, v.y, v.R * 0.5, st.c, 0.7 * fade);
+        const dr = v.R * (0.3 + k * 1.1); g.globalAlpha = 0.5 * (1 - k); g.strokeStyle = st.mote; g.lineWidth = 3 * (1 - k) + 1; g.setLineDash([4, 6]); g.beginPath(); g.arc(v.x, v.y, dr, 0, 7); g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
       }
       if (v.kind === 'whirl') {   // 회전 베기: 두 겹 도는 칼바람
         for (let j = 0; j < 2; j++) { const a0 = k * 9 + j * Math.PI, R = v.R * (0.75 + j * 0.25); g.lineWidth = 6 * (1 - k) + 1; g.strokeStyle = j ? st.c : st.core; g.globalAlpha = 1 - k;
@@ -144,6 +146,22 @@ const FX2 = (() => {
         for (let j = 0; j < 6; j++) { g.strokeStyle = j % 2 ? st.c : s2.c; g.globalAlpha = 1 - k; const a0 = j * 1.047 + k * 5; g.beginPath(); g.arc(v.x, v.y, R, a0, a0 + 0.8); g.stroke(); }
         g.globalAlpha = 1; if (k < 0.3) bloom(g, v.x, v.y, v.R * 0.8, '#ffffff', (0.3 - k) * 2.5);
       }
+    });
+  }
+  // 마법진: 가는 두 겹 고리 사이에 룬 글자가 돌고, 가운데는 차오르는 빛. 다 차면 솟는다
+  const RK = ['bolt', 'nova', 'fan', 'cleave', 'spin', 'dagger', 'fist', 'charge'];
+  function circle(g, r) {
+    const k = 1 - r.t / r.max, el = (r.els || [])[0] || 'none', st = es(el), t = performance.now() / 1000, R = r.r;
+    add(g, () => {
+      const gr = g.createRadialGradient(r.x, r.y, 0, r.x, r.y, R); gr.addColorStop(0, `rgba(${rgb(st.c)},${0.05 + 0.35 * k})`); gr.addColorStop(1, `rgba(${rgb(st.c)},0.04)`);
+      g.fillStyle = gr; g.beginPath(); g.arc(r.x, r.y, R * k, 0, 7); g.fill();
+      g.strokeStyle = st.c; g.globalAlpha = 0.85; g.lineWidth = 1.2; g.beginPath(); g.arc(r.x, r.y, R, 0, 7); g.stroke(); g.globalAlpha = 0.55; g.beginPath(); g.arc(r.x, r.y, R * 0.74, 0, 7); g.stroke();
+      const n = 8, sz = R * 0.09;   // 고리 사이 룬 글자(ART.RUNES 획)
+      g.globalAlpha = 0.9; g.lineWidth = 1; g.strokeStyle = st.core;
+      for (let i = 0; i < n; i++) { const an = i / n * 6.283 + t * 0.7, cx = r.x + Math.cos(an) * R * 0.87, cy = r.y + Math.sin(an) * R * 0.87, sk = ART.RUNES[RK[i]] || [];
+        g.beginPath(); for (const s2 of sk) s2.forEach(([x, y], j) => { const X = cx + x * sz, Y = cy + y * sz; j ? g.lineTo(X, Y) : g.moveTo(X, Y); }); g.stroke(); }
+      g.globalAlpha = 1; bloom(g, r.x, r.y, R * 0.9, st.c, 0.15 + k * 0.45);
+      if (k > 0.8) { const q = (k - 0.8) * 5, lg = g.createLinearGradient(0, r.y, 0, r.y - 140); lg.addColorStop(0, st.core); lg.addColorStop(0.3, st.c); lg.addColorStop(1, 'rgba(0,0,0,0)'); g.globalAlpha = q; g.fillStyle = lg; g.fillRect(r.x - R * 0.35 * q, r.y - 140, R * 0.7 * q, 140); g.globalAlpha = 1; }
     });
   }
   // 그을음·연기(보통 합성): 검고 둥근 덩어리가 퍼지며 옅어진다
@@ -163,9 +181,12 @@ const FX2 = (() => {
     const W = Math.ceil(vw / PX), H = Math.ceil(vh / PX);
     if (A.width !== W || A.height !== H) { A.width = N.width = W; A.height = N.height = H; }
     a.setTransform(1, 0, 0, 1, 0, 0); a.clearRect(0, 0, W, H); n.setTransform(1, 0, 0, 1, 0, 0); n.clearRect(0, 0, W, H);
-    fT(n); smokeDraw(n);
+    fT(n);
+    for (const v of S.vfx || []) if (v.kind === 'crater') { const k = v.t / v.max, gr = n.createRadialGradient(v.x, v.y, 0, v.x, v.y, v.R * 0.7); gr.addColorStop(0, `rgba(0,0,0,${0.55 * (1 - k)})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); n.fillStyle = gr; n.beginPath(); n.arc(v.x, v.y, v.R * 0.7, 0, 7); n.fill(); }
+    smokeDraw(n);
     for (const f of S.fx) if (f.type !== 'spark' && f.el && es(f.el).dark && f.type === 'nova') { const k = 1 - f.t / f.max; n.globalAlpha = 0.7 * (1 - k); n.fillStyle = es(f.el).core; n.beginPath(); n.arc(f.x, f.y, f.R * 0.35 * Math.min(1, k * 3), 0, 7); n.fill(); n.globalAlpha = 1; }
     fT(a);
+    for (const r of S.runes) if (!r.fist) circle(a, r);
     for (const v of S.vfx || []) vfx(a, v);
     for (const f of S.fx) if (f.type !== 'spark') { ART[f.type](a, f); overlay(a, f); }
     if (typeof drawVerbs === 'function') drawVerbs(a);
