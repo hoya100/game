@@ -224,7 +224,7 @@ function fireShape(shape, els, mul, big, mods = {}) {
   if (shape === 'spirit' && false) { const c = big ? 4 : (n || 1), life = (big ? 8 : sh.life) * (T('summoner', 10, 'a') ? 2 : 1); for (let i = 0; i < c; i++) addSpirit(els, mul * sh.dmg / 6 * (T('summoner', 5, 'b') ? 1.5 : 1), life); }
   if (shape === 'cleave' || shape === 'spin') {   // 기사: 넓게 베기 / 제자리 회전
     const R = shape === 'spin' ? (big ? 300 : sh.r) : (big ? 220 : sh.range), arc = shape === 'spin' || big || mods.at ? 6.3 : 2.2;   // 다른 자리에서 터지는 베기는 한 바퀴
-    S.fx.push({ type: 'slash', x: p.x, y: p.y, dir, t: 0.2, max: 0.2, power: true, range: R, arc });
+    S.fx.push({ type: 'slash', x: p.x, y: p.y, dir, t: 0.26, max: 0.26, power: true, range: R, arc, skill: true, color: els[0] && els[0] !== 'none' ? ELEMENTS[els[0]].color : null });
     for (const e of S.enemies) if (e.state !== 'spawn' && Math.hypot(e.x - p.x, e.y - p.y) < R + e.r && (arc > 6 || Math.abs(angDiff(Math.atan2(e.y - p.y, e.x - p.x), dir)) < arc / 2)) { applyHit(e, dmg, Math.atan2(e.y - p.y, e.x - p.x), els); onHit(e); }
   }
   if (shape === 'dagger') { if (big) for (let i = 0; i < 16; i++) shot(dir + i * Math.PI / 8, 7, 800, 0.9, true); else for (let i = 0; i < 2; i++) shot(dir + (i - 0.5) * 0.08, 6, 800, 0.7, false); }

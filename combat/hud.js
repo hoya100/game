@@ -86,12 +86,33 @@ const HUD = (() => {
     if (id === 'potion') { const s = String(extra); g.font = `${Math.round(r * 0.42)}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle';
       g.fillStyle = '#050404'; g.fillText(s, x + r * 0.5 + 1, y + r * 0.5 + 1); g.fillStyle = ready ? '#f0c878' : 'rgba(150,120,80,0.7)'; g.fillText(s, x + r * 0.5, y + r * 0.5); g.textBaseline = 'alphabetic'; }
   }
-  // 기술 룬: 기존 룬 그림을 도트 크기로 줄여 다시 키운다(배경 도트와 같은 굵기)
-  function skill(g, x, y, r, shape, els, ready) {
-    const N = Math.max(11, Math.round(r * 1.45 / U)), key = 'sk' + shape + els.join() + N;
-    const c = memo(key, () => pixelize(N, N, (q) => { q.imageSmoothingEnabled = true; const big = mk(N * 4, N * 4); ART.skillIcon(big.getContext('2d'), N * 2, N * 2, N * 4, shape, els); q.drawImage(big, 0, 0, N, N); }, { bevel: false, outline: false, cut: 90 }));
-    g.globalAlpha = ready ? 0.82 : 0.3; sblit(g, c, x, y); g.globalAlpha = 1;
+  // 기술 룬: 획을 한 도트 굵기로 직접 찍는다(줄였다 키우지 않아 흐려지지 않음). 새김 그늘 + 성질 색 번짐
+  function runeSprite(shape, els, N) {
+    return memo('rn' + shape + els.join() + N, () => {
+      const k = shape.startsWith('J:') ? shape.slice(2) : shape, strokes = ART.RUNES[k] || ART.RUNES.rune;
+      const magic = els[0] && els[0] !== 'none' && ELEMENTS[els[0]], col = magic ? ELEMENTS[els[0]].color : '#d6cfbe';
+      const c = mk(N, N), q = c.getContext('2d'), on = new Set(), C = (N - 1) / 2, R = (N - 1) * 0.36;
+      const put = (x, y) => on.add(x + ',' + y);
+      for (const st of strokes) for (let i = 1; i < st.length; i++) {   // 브레젠험 선
+        let x0 = Math.round(C + st[i - 1][0] * R), y0 = Math.round(C + st[i - 1][1] * R); const x1 = Math.round(C + st[i][0] * R), y1 = Math.round(C + st[i][1] * R);
+        const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1; let e = dx + dy;
+        for (;;) { put(x0, y0); if (x0 === x1 && y0 === y1) break; const e2 = 2 * e; if (e2 >= dy) { e += dy; x0 += sx; } if (e2 <= dx) { e += dx; y0 += sy; } } }
+      const has = (i, j) => on.has(i + ',' + j);
+      if (magic) { q.fillStyle = col; q.globalAlpha = 0.4;   // 성질 빛 번짐(둘레 한 칸)
+        for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) if (!has(i, j) && (has(i - 1, j) || has(i + 1, j) || has(i, j - 1) || has(i, j + 1))) q.fillRect(i, j, 1, 1);
+        q.globalAlpha = 1; }
+      q.fillStyle = '#000';   // 새김 그늘(오른쪽 아래)
+      for (const p of on) { const [i, j] = p.split(',').map(Number); if (!has(i + 1, j + 1)) q.fillRect(i + 1, j + 1, 1, 1); }
+      const hi = magic ? '#ffffff' : '#f0eadc';
+      for (const p of on) { const [i, j] = p.split(',').map(Number); q.fillStyle = (!has(i, j - 1) && magic) ? hi : col; q.fillRect(i, j, 1, 1); }
+      return c; });
   }
+  function skill(g, x, y, r, shape, els, ready) {
+    const N = Math.max(11, Math.round(r * 1.2 / U)) | 1;
+    g.globalAlpha = ready ? 1 : 0.35; blit(g, runeSprite(shape, els, N), x, y); g.globalAlpha = 1;
+    if (els.length > 1) els.forEach((k, i) => { const a = -Math.PI / 2 + i * 2 * Math.PI / els.length; g.fillStyle = ELEMENTS[k].color; g.fillRect(snap(x + Math.cos(a) * r * 0.62) - 1, snap(y + Math.sin(a) * r * 0.62) - 1, U, U); });
+  }
+
 
 
   // 쿨타임 숫자: 5×7 도트 글자(버튼보다 촘촘한 2~3px 도트) + 검은 외곽선 + 아래 그림자
