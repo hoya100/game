@@ -93,6 +93,23 @@ const HUD = (() => {
     g.globalAlpha = ready ? 0.82 : 0.3; sblit(g, c, x, y); g.globalAlpha = 1;
   }
 
+
+  // 쿨타임 숫자: 5×7 도트 글자(버튼보다 촘촘한 2~3px 도트) + 검은 외곽선 + 아래 그림자
+  const DIG = { '0': ['01110', '10001', '10011', '10101', '11001', '10001', '01110'], '1': ['00100', '01100', '00100', '00100', '00100', '00100', '01110'],
+    '2': ['01110', '10001', '00001', '00110', '01000', '10000', '11111'], '3': ['11110', '00001', '00001', '01110', '00001', '00001', '11110'],
+    '4': ['00010', '00110', '01010', '10010', '11111', '00010', '00010'], '5': ['11111', '10000', '11110', '00001', '00001', '10001', '01110'],
+    '6': ['00110', '01000', '10000', '11110', '10001', '10001', '01110'], '7': ['11111', '00001', '00010', '00100', '01000', '01000', '01000'],
+    '8': ['01110', '10001', '10001', '01110', '10001', '10001', '01110'], '9': ['01110', '10001', '10001', '01111', '00001', '00010', '01100'], '.': ['0', '0', '0', '0', '0', '0', '1'] };
+  const digitSprite = str => memo('dg' + str, () => {
+    const gl = [...str].map(ch => DIG[ch] || DIG['0']), W = gl.reduce((a, d) => a + d[0].length + 1, -1), c = mk(W + 2, 7 + 3), q = c.getContext('2d');
+    const on = new Set(); let ox = 0; for (const d of gl) { d.forEach((row, j) => [...row].forEach((v, i) => { if (v === '1') on.add((ox + i + 1) + ',' + (j + 1)); })); ox += d[0].length + 1; }
+    const has = (i, j) => on.has(i + ',' + j);
+    for (let j = 0; j < 10; j++) for (let i = 0; i < W + 2; i++) { if (has(i, j)) continue;
+      if (has(i - 1, j) || has(i + 1, j) || has(i, j - 1) || has(i, j + 1) || has(i - 1, j - 1)) { q.fillStyle = '#050405'; q.fillRect(i, j, 1, 1); } }
+    for (const k of on) { const [i, j] = k.split(',').map(Number); q.fillStyle = j <= 2 ? '#f2ece0' : j >= 6 ? '#a8a092' : '#d6cfc0'; q.fillRect(i, j, 1, 1); }
+    return c; });
+  function digits(g, str, x, y, s) { blit(g, digitSprite(str), x, y + s * 0.5, s); }
+
   // ---------- 쿨타임: 도트로 덮는 부채꼴 + 금빛 경계 + 남은 초 ----------
   const coolC = mk(64, 64), coolX = coolC.getContext('2d');
   function cool(g, x, y, r, frac, left) {
@@ -103,8 +120,7 @@ const HUD = (() => {
       const p = (j * D + i) * 4, edge = a - a1 < 0.16 && Math.hypot(dx, dy) > 1;
       if (edge) { d[p] = 230; d[p + 1] = 196; d[p + 2] = 120; d[p + 3] = 230; } else { d[p + 3] = 165; } }
     coolX.putImageData(im, 0, 0); blit(g, coolC, x, y);
-    g.font = `${Math.round(r * 0.5)}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; const s = left < 1 ? left.toFixed(1) : String(Math.ceil(left));
-    g.fillStyle = '#050404'; g.fillText(s, x + 1.5, y + 2.5); g.fillStyle = 'rgba(240,232,214,0.95)'; g.fillText(s, x, y + 1); g.textBaseline = 'alphabetic';
+    digits(g, left < 1 ? left.toFixed(1) : String(Math.ceil(left)), x, y, 3);
   }
   function readyGlow(g, x, y, r, t) {   // 궁극기가 찼을 때: 테두리 바깥에 도는 금빛 도트
     const R = dOf(r) * U / 2 + U * 1.5, n = Math.round(R * 2 * Math.PI / (U * 3)), k = 0.5 + 0.5 * Math.sin(t * 2.4);
