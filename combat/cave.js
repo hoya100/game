@@ -138,6 +138,7 @@ updateStage = function (dt) {
   if (S.area) { S.area.t -= dt; if (S.area.t <= 0) S.area = null; }
   if (S.mode !== 'dungeon' || S.dead) return;
   const p = S.p;
+  if (MAP.cave) { if (hitsWall(p.x, p.y, 6)) { if (p.safe) { p.x = p.safe.x; p.y = p.safe.y; } } else p.safe = { x: p.x, y: p.y }; }   // 어떤 일이 있어도 벽 속으로는 못 들어간다
   for (const k of S.packs || []) if (!k.on && Math.hypot((k.at[0] + 0.5) * TILE - p.x, (k.at[1] + 0.5) * TILE - p.y) < PACK_R) wakePack(k);
   if (S.packs && S.packs.length && !S.bossSpawned) S.cleared = !S.enemies.length;   // 살아 있는 적이 있으면 출구가 닫힌다
   for (const l of S.loot || []) { l.t += dt;

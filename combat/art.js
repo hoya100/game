@@ -45,6 +45,10 @@ const ART = (() => {
           }
         }
         // 윗면(벽 꼭대기)
+        if (map.cave) {   // v6.2b 동굴: 벽 윗면은 제자리(바닥 높이)에 칠흑으로. 걸을 수 있는 바닥을 덮어 빈 곳처럼 보이지 않게
+          if (face) { g.fillStyle = '#060508'; g.fillRect(x0, yt1 - 3 * z, x1 - x0, 3 * z + 0.5); PIX.drawCap(g, x0, yt1 - 3 * z, x1, yt1 + 0.5, tx, ty, map); }
+          else PIX.drawCap(g, x0, V.sy(ty * T), x1, yb + 0.5, tx, ty, map);
+        } else
         PIX.drawCap(g, x0, yt0, x1, yt1 + 0.5, tx, ty, map);
       }
     }
