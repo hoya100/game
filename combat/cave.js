@@ -96,6 +96,46 @@ DUNGEONS[1] = [
     packs: [{ at: [14, 4], kinds: ['shield', 'charger'] }, { at: [27, 4], kinds: ['shooter', 'charger', 'shooter'] },
             { at: [40, 5], kinds: ['shield', 'shield', 'brute'] }] },
   { name: '성문 앞', map: CAVE1_BOSS, start: [13, 9], boss: true } ];
+// ---------------- v6.4 2~10단계도 같은 긴 동굴 짜임으로 ----------------
+// 1단계 동굴 네 구역을 바탕으로(짝수 단계는 좌우를 뒤집어) 단계 기믹 칸을 흩뿌린다. 보스방은 단계마다 원래 방 그대로.
+function caveRng(seed) { let x = seed * 2654435761 >>> 0; return () => ((x = (x * 1664525 + 1013904223) >>> 0) / 4294967296); }
+function caveVariant(n, R, idx) {
+  const flip = n % 2 === 0, w = R.map[0].length, fx = x => flip ? w - 1 - x : x, r = caveRng(n * 31 + idx * 7 + 3);
+  const m = R.map.map(row => (flip ? [...row].reverse() : [...row]));
+  const at = c => [fx(c[0]), c[1]], keep = [R.start, R.chest, ...(R.packs || []).map(k => k.at)].filter(Boolean).map(at);
+  const far = (x, y, d) => keep.every(([a, b]) => Math.abs(a - x) + Math.abs(b - y) >= d) && !m.slice(Math.max(0, y - 2), y + 1).some(row => /[GTQ]/.test(row.slice(Math.max(0, x - 1), x + 2).join('')));
+  const open8 = (x, y) => [-1, 0, 1].every(dy => [-1, 0, 1].every(dx => (m[y + dy] || [])[x + dx] === '.'));
+  const floors = []; m.forEach((row, y) => row.forEach((c, x) => { if (c === '.') floors.push([x, y]); }));
+  const pick = () => floors[Math.floor(r() * floors.length)];
+  const blob = (ch, count, rad) => { for (let i = 0; i < count; i++) { let t = 0, c; do { c = pick(); t++; } while (!far(c[0], c[1], 4) && t < 60);
+      for (let dy = -rad; dy <= rad; dy++) for (let dx = -rad - 1; dx <= rad + 1; dx++) { const x = c[0] + dx, y = c[1] + dy;
+        if ((m[y] || [])[x] === '.' && dx * dx / ((rad + 1.2) ** 2) + dy * dy / ((rad + 0.6) ** 2) <= 1 && far(x, y, 2)) m[y][x] = ch; } } };
+  const solo = (ch, count) => { for (let i = 0, t = 0; i < count && t < 400; t++) { const c = pick(); if (open8(c[0], c[1]) && far(c[0], c[1], 3)) { m[c[1]][c[0]] = ch; i++; } } };
+  const pads = () => { const L = floors.filter(([x, y]) => open8(x, y) && far(x, y, 4)); if (L.length < 2) return; L.sort((a, b) => a[0] - b[0]);
+    const a = L[Math.floor(L.length * 0.15)], b = L[Math.floor(L.length * 0.85)]; m[a[1]][a[0]] = 'O'; m[b[1]][b[0]] = 'O'; };
+  if (!R.rest) {
+    if (n === 2) { blob('S', 4, 1); solo('R', 5); }
+    if (n === 3) blob('W', 5, 2);
+    if (n === 5) solo('P', 6);
+    if (n === 8) pads();
+    if (n === 10) { blob('S', 2, 1); blob('W', 2, 1); pads(); }
+  } else if (n === 2) solo('R', 2);
+  const map = m.map(row => row.join('')); map.cave = true;
+  const out = { ...R, map, start: at(R.start) }; if (R.chest) out.chest = at(R.chest);
+  if (R.packs) out.packs = R.packs.map(k => ({ ...k, at: at(k.at) }));
+  return out;
+}
+const CAVE_NAMES = { 0: n => STAGE_INFO[n].name, 1: () => '갈림길', 2: () => '화톳불', 3: () => '안쪽 길' };
+for (let n = 2; n <= 10; n++) {
+  const old = DUNGEONS[n], fights = old.filter(R => R.waves).flatMap(R => R.waves), boss = old.find(R => R.boss), flags = old.find(R => R.waves) || {};
+  const heavy = fights.find(l => l.includes('brute')) || fights[fights.length - 1];
+  const rooms = DUNGEONS[1].slice(0, 4).map((R, i) => {
+    const V = caveVariant(n, R, i); V.name = CAVE_NAMES[i](n);
+    if (V.packs) V.packs = V.packs.map((k, j, all) => ({ at: k.at, kinds: (i === 3 && j === all.length - 1) ? heavy : fights[(i * 5 + j) % fights.length] }));
+    if (!R.rest) { V.fire = !!flags.fire; V.blind = !!flags.blind; }
+    return V; });
+  DUNGEONS[n] = [...rooms, boss];
+}
 const PACK_R = 300;   // 이만큼 다가가면 무리가 일어난다
 // 첫 방 바닥 새김 글 자리(동굴 입구)
 FLOOR_MSGS[0].x = TILE * 5.5; FLOOR_MSGS[0].y = TILE * 9.4;
@@ -123,12 +163,13 @@ function wakePack(k) {
 // ---------------- 떨군 것 ----------------
 const DROP = { iron: { charger: 0.35, shooter: 0.35, shield: 0.6, brute: 1, corpse: 0.3 }, relic: { charger: 0.02, shooter: 0.02, shield: 0.04, brute: 0.2 } };
 function dropLoot(e) {
-  if (S.mode !== 'dungeon' || S.stage !== 1 || e.kind === 'boss' || e.kind === 'illusion') return;
+  if (S.mode !== 'dungeon' || S.bossSpawned || e.noLoot || (e.kind === 'corpse' && onSwamp(e.x, e.y) && !(e.onFire > 0)) || e.kind === 'boss' || e.kind === 'illusion' || e.kind === 'tomb' || e.kind === 'furnace') return;
   const own = new Set([...(PROG.relics || []), ...S.loot.filter(l => l.relic).map(l => l.relic)]), left = Object.keys(RELICS).filter(id => !own.has(id) && !RELICS[id].boss && (!RELICS[id].job || RELICS[id].job === PROG.job));
-  if (left.length && Math.random() < (DROP.relic[e.kind] || 0)) { S.loot.push({ x: e.x, y: e.y, relic: left[Math.floor(Math.random() * left.length)], t: 0 }); return; }
+  if (left.length && Math.random() < (DROP.relic[e.kind] || 0)) { S.loot.push(lootSpot({ x: e.x, y: e.y, relic: left[Math.floor(Math.random() * left.length)], t: 0 })); return; }
   const n = e.kind === 'brute' ? 2 : Math.random() < (DROP.iron[e.kind] || 0) ? 1 : 0;
-  for (let i = 0; i < n; i++) S.loot.push({ x: e.x + (i ? 14 : 0), y: e.y + (i ? 6 : 0), iron: 1, t: 0 });
+  for (let i = 0; i < n; i++) S.loot.push(lootSpot({ x: e.x + (i ? 14 : 0), y: e.y + (i ? 6 : 0), iron: 1, t: 0 }));
 }
+function lootSpot(o) { for (let i = 0; i < 6 && hitsWall(o.x, o.y, 10); i++) { o.x += (S.p.x - o.x) / 2; o.y += (S.p.y - o.y) / 2; } return o; }   // 벽·기둥 속에 떨어지면 내 쪽으로 끌어온다
 const _cavePropDeath = propDeath;
 propDeath = function (e) { _cavePropDeath(e); dropLoot(e); };
 // ---------------- 매 프레임 ----------------

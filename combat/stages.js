@@ -123,7 +123,7 @@ function updateStage(dt) {
     S.eruptT -= dt;
     if (S.eruptT <= 0) { S.eruptT = C.erupt.every;
       for (let i = 0; i < C.erupt.n; i++) { let x = p.x, y = p.y, k = 0;
-        if (i) do { x = TILE * (1.5 + Math.random() * (ROOM_W - 3)); y = TILE * (1.5 + Math.random() * (ROOM_H - 3)); k++; } while (hitsWall(x, y, 10) && k < 30);
+        if (i) do { x = MAP.cave ? p.x + (Math.random() - 0.5) * TILE * 12 : TILE * (1.5 + Math.random() * (ROOM_W - 3)); y = MAP.cave ? p.y + (Math.random() - 0.5) * TILE * 8 : TILE * (1.5 + Math.random() * (ROOM_H - 3)); k++; } while (hitsWall(x, y, 10) && k < 30);   // 긴 동굴에선 내 주변에만
         S.slams.push({ x, y, r: C.erupt.r, t: C.erupt.windup, max: C.erupt.windup, dmg: C.erupt.dmg, fire: true }); } }
   }
   if (S.pads.length > 1) {   // 순간이동 판: 밟으면 다른 판으로
@@ -143,7 +143,7 @@ const PROP_AI = {
     e.look = (e.look ?? Math.random() * 6.28) + c.turn * dt; e.cd = (e.cd || 0) - dt;
     const d = Math.hypot(p.x - e.x, p.y - e.y), a = Math.abs(angDiff(Math.atan2(p.y - e.y, p.x - e.x), e.look));
     if (d < c.range && a < c.half && e.cd <= 0 && S.stealth <= 0) { e.cd = c.cd; e.seen = 0.6;
-      for (let i = 0; i < 2; i++) { const b = Math.random() * 6.28; spawnEnemy('charger', e.x + Math.cos(b) * 60, e.y + Math.sin(b) * 60, 0.7); } }
+      for (let i = 0; i < 2; i++) { let b = Math.random() * 6.28, k = 0; while (hitsWall(e.x + Math.cos(b) * 60, e.y + Math.sin(b) * 60, 20) && k++ < 12) b += 0.52; const ok = k < 12; spawnEnemy('charger', ok ? e.x + Math.cos(b) * 60 : e.x, ok ? e.y + Math.sin(b) * 60 : e.y, 0.7).noLoot = true; } }
     e.seen = (e.seen || 0) - dt; },
   illusion(e, dt) { const c = CFG.enemies.illusion, p = S.p; e.life = (e.life ?? c.life) - dt; e.fcd = (e.fcd ?? 1 + Math.random()) - dt;
     if (e.life <= 0) { e.hp = 0; e.quiet = true; return; }
