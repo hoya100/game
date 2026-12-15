@@ -174,11 +174,11 @@ const ART = (() => {
   }
 
   // 어둠: 횃불과 주인공 주변만 밝게. 빛 그림(스탬프)은 한 번 만들어 재사용하고, 어둠은 절반 해상도로 그린다(폰 배터리)
-  let stamp = null, warmStamp = null;
-  function mkStamp(warm) { const c = document.createElement('canvas'); c.width = c.height = 128; const d = c.getContext('2d'), gr = d.createRadialGradient(64, 64, 0, 64, 64, 64);
-    if (warm) { gr.addColorStop(0, 'rgba(255,140,50,0.16)'); gr.addColorStop(1, 'rgba(255,140,50,0)'); } else { gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(0.55, 'rgba(0,0,0,0.6)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); }
+  let stamp = null, warmStamp = null; const tintStamps = new Map();
+  function mkStamp(warm, col = '255,140,50', a = 0.16) { const c = document.createElement('canvas'); c.width = c.height = 128; const d = c.getContext('2d'), gr = d.createRadialGradient(64, 64, 0, 64, 64, 64);
+    if (warm) { gr.addColorStop(0, `rgba(${col},${a})`); gr.addColorStop(1, `rgba(${col},0)`); } else { gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(0.55, 'rgba(0,0,0,0.6)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); }
     d.fillStyle = gr; d.fillRect(0, 0, 128, 128); return c; }
-  function darkness(g, lights, t, amount = 0.82, low = false, R = null) {   // R = 보이는 세계 범위(없으면 방 전체)
+  function darkness(g, lights, t, amount = 0.82, low = false, R = null, tint = null) {   // tint = 단계 빛 색 { c: 'r,g,b', a }   // R = 보이는 세계 범위(없으면 방 전체)
     const Q = low ? 0.35 : 0.5, X0 = R ? R.x0 : -160, Y0 = R ? R.y0 : -160, X1 = R ? R.x1 : ROOM_W * TILE + 160, Y1 = R ? R.y1 : ROOM_H * TILE + 120;
     if (!stamp) { stamp = mkStamp(false); warmStamp = mkStamp(true); }
     const cw = Math.ceil((X1 - X0) * Q), ch = Math.ceil((Y1 - Y0) * Q);
@@ -191,13 +191,14 @@ const ART = (() => {
     for (const l of lights) { if (off(l)) continue; const rr = l.r * (1 + Math.sin(t * 9 + l.x) * 0.04) * Q; d.drawImage(stamp, (l.x - X0) * Q - rr, (l.y - Y0) * Q - rr, rr * 2, rr * 2); }
     g.drawImage(darkCv, X0, Y0, X1 - X0, Y1 - Y0);
     g.globalCompositeOperation = 'lighter';   // 횃불 따뜻한 빛
-    for (const l of lights) if (l.warm && !off(l)) { const r = l.r * 0.7; g.drawImage(warmStamp, l.x - r, l.y - r, r * 2, r * 2); }
+    const ws = tint ? (tintStamps.get(tint.c + tint.a) || tintStamps.set(tint.c + tint.a, mkStamp(true, tint.c, tint.a)).get(tint.c + tint.a)) : warmStamp;
+    for (const l of lights) if (l.warm && !off(l)) { const r = l.r * 0.7; g.drawImage(ws, l.x - r, l.y - r, r * 2, r * 2); }
     g.globalCompositeOperation = 'source-over';
   }
 
   let vig = null, vigW = 0;
-  function grade(g, w, h) {   // 화면 색 보정: 살짝 차갑게 가라앉히고(곱하기), 가장자리를 어둡게(비네트)
-    g.globalCompositeOperation = 'multiply'; g.fillStyle = '#b4b8c6'; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'source-over';
+  function grade(g, w, h, col = '#b4b8c6') {   // 화면 색 보정: 살짝 차갑게 가라앉히고(곱하기), 가장자리를 어둡게(비네트)
+    g.globalCompositeOperation = 'multiply'; g.fillStyle = col; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'source-over';
     if (!vig || vigW !== w * 10000 + h) { vigW = w * 10000 + h; vig = g.createRadialGradient(w / 2, h * 0.55, Math.min(w, h) * 0.35, w / 2, h * 0.55, Math.max(w, h) * 0.68);
       vig.addColorStop(0, 'rgba(0,0,4,0)'); vig.addColorStop(1, 'rgba(0,0,4,0.62)'); }
     g.fillStyle = vig; g.fillRect(0, 0, w, h);
