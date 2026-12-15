@@ -1,14 +1,15 @@
 // 전투 시제품 1단계: 동굴 방 1개, 이동, 회피(무적·스태미너), 저스트 회피(시간 느려짐), 적 2종, 궁극기 쿨다운.
 'use strict';
 const cv = document.getElementById('c'), g = cv.getContext('2d');
-const W = ROOM_W * TILE, H = ROOM_H * TILE;
+let W = ROOM_W * TILE, H = ROOM_H * TILE;
+const BASE_W = 20 * TILE, BASE_H = 11 * TILE;   // 화면 배율은 기본 방 크기 기준(긴 동굴에서도 확대 그대로, 카메라가 따라간다)
 let scale = 1, vw = 0, vh = 0, dpr = 1;
 // 카메라: 살짝 비스듬히 내려다보는 3/4 시점. 바닥은 세로로 눌러(K) 그리고, 서 있는 것(사람·기둥·벽)은 눌리지 않게 세워 그린다.
 const cam = { x: W / 2, y: H / 2, z: 1, shx: 0, shy: 0 };
 function resize() {
   dpr = Math.min(2, devicePixelRatio || 1); vw = innerWidth; vh = innerHeight;
   cv.width = vw * dpr; cv.height = vh * dpr;
-  scale = Math.min(vw / W, vh / (H * VIEW.K + VIEW.wallH)) * VIEW.zoom; cam.z = scale;
+  scale = Math.min(vw / BASE_W, vh / (BASE_H * VIEW.K + VIEW.wallH)) * VIEW.zoom; cam.z = scale;
 }
 const scrX = x => vw / 2 + (x - cam.x) * cam.z + cam.shx, scrY = y => vh / 2 + (y - cam.y) * cam.z * VIEW.K + cam.shy;
 const V = { sx: scrX, sy: scrY, get z() { return cam.z; }, K: VIEW.K };
@@ -19,7 +20,7 @@ function screenT() { g.setTransform(dpr, 0, 0, dpr, 0, 0); }
 function updateCam(dt) {
   const boss = S.enemies.find(e => e.kind === 'boss' && !e.hidden), k0 = dt > 0 ? Math.min(1, dt * 3) : 1;
   cam.zm = (cam.zm || 1) + ((boss ? 0.86 : 1) - (cam.zm || 1)) * k0; cam.z = scale * cam.zm;   // 보스방은 조금 물러나 둘 다 보이게
-  const z = cam.z, visW = vw / z, visH = vh / (z * VIEW.K), top = -VIEW.wallH / VIEW.K - 10, bot = H + 6;
+  const z = cam.z, visW = vw / z, visH = vh / (z * VIEW.K), top = -VIEW.wallH * (MAP.cave ? 2.4 : 1) / VIEW.K - 10, bot = H + 6;   // 동굴 보스방 성문은 벽보다 높다
   let tx = S.p.x, ty = S.p.y;
   if (boss) { tx += (boss.x - tx) * 0.45; ty += (boss.y - boss.r * 1.5 - ty) * 0.45; }   // 다크소울 락온 카메라처럼 나와 보스 사이
   tx = visW >= W ? W / 2 : Math.max(visW / 2, Math.min(W - visW / 2, tx));
@@ -30,7 +31,7 @@ addEventListener('resize', resize); resize();
 
 let MAP = TOWN_MAP, torches = [], spots = [];
 function setMap(m) {
-  MAP = m; torches = []; spots = [];
+  MAP = m; torches = []; spots = []; ROOM_W = m[0].length; ROOM_H = m.length; W = ROOM_W * TILE; H = ROOM_H * TILE;
   m.forEach((row, y) => [...row].forEach((c, x) => {
     if (c === 'T') torches.push({ x: x * TILE + TILE / 2, y: y * TILE + TILE / 2 + 6 });
     if (SPOTS[c]) spots.push({ ...SPOTS[c], x: x * TILE + TILE / 2, y: y * TILE + TILE / 2 });
@@ -411,12 +412,12 @@ function update(rdt) {
   if (S.slowLeft > 0) { S.slowLeft -= rdt; S.timeScale = CFG.just.slow; } else S.timeScale = 1;
   const dt = rdt * S.timeScale, p = S.p;
   // 주인공: 스태미너는 쓰고 나서 잠깐 쉬었다가 찬다
-  p.stamDelay = (p.stamDelay || 0) - dt; if (p.stamDelay <= 0) p.stamina = Math.min(stamMax(), p.stamina + CFG.dodge.regen * dt);
+  p.stamDelay = (p.stamDelay || 0) - dt; if (p.stamDelay <= 0) p.stamina = Math.min(stamMax(), p.stamina + CFG.dodge.regen * relicRegen() * dt);
   p.winded = (p.winded || 0) - dt; p.recover = (p.recover || 0) - dt; S.ultT -= dt;
   p.dodgeCd -= dt; p.atkCd -= dt; p.invuln -= dt; p.hurt -= dt; p.dodgeAge += dt;
   if (S.buf) { S.buf.t -= rdt; if (S.buf.t <= 0) S.buf = null; else if (tryAct(S.buf.id)) S.buf = null; }   // 저장해 둔 입력
   S.ultCd = Math.max(0, S.ultCd - dt);
-  if (p.drink > 0) { const k = Math.min(p.drink, dt); p.drink -= dt; p.hp = Math.min(p.maxHp, p.hp + CFG.potion.heal * k / CFG.potion.time); }
+  if (p.drink > 0) { const k = Math.min(p.drink, dt); p.drink -= dt; p.hp = Math.min(p.maxHp, p.hp + potHeal() * k / CFG.potion.time); }
   if (p.casting > 0) {
     p.casting -= dt;
     if (p.casting <= 0) {
@@ -668,6 +669,8 @@ function drawBossTells(b) {
 }
 
 // ---------------- 그리기 ----------------
+// 지금 화면에 보이는 세계 범위(어둠은 이만큼만 그린다: 긴 동굴에서도 폰 부담 그대로)
+function viewRect() { const z = cam.z, hw = vw / 2 / z + 90, hh = vh / 2 / (z * VIEW.K) + 90; return { x0: cam.x - hw, x1: cam.x + hw, y0: cam.y - hh - VIEW.wallH / VIEW.K, y1: cam.y + hh + 40 }; }
 function draw() {
   screenT();
   g.fillStyle = '#050508'; g.fillRect(0, 0, vw, vh);
@@ -677,7 +680,7 @@ function draw() {
   floorT(); ART.floor(g, MAP);
   for (const t of S.trails) ART.dodgeTrail(g, t);
   for (const m of S.msgs || []) ART.floorMsg(g, m, S.t, m === S.msg);
-  { const gt = spots.find(q => q.id === 'gate'); if (gt && (gt.fog || S.mode === 'town')) ART.fogSpill(g, gt.x, TILE, S.t, gt.fog ? 1 : 0.4); }
+  { const gt = spots.find(q => q.id === 'gate'); if (gt && (gt.fog || S.mode === 'town')) ART.fogSpill(g, gt.x, gt.y + TILE / 2, S.t, gt.fog ? 1 : 0.4); }
   const st = PROG.stain; if (S.mode === 'dungeon' && st && st.stage === S.stage && st.room === S.room) ART.stain(g, st, S.t);
   for (const q of S.pools) { g.globalAlpha = Math.min(1, q.t) * 0.55; g.fillStyle = '#4e7a2c'; g.beginPath(); g.arc(q.x, q.y, q.r, 0, 7); g.fill(); g.globalAlpha = 1; }   // 독 웅덩이
   drawStageFloor(g);
@@ -693,9 +696,9 @@ function draw() {
   if (S.lock && S.enemies.includes(S.lock)) ART.lockRing(g, S.lock, S.t);
   if (S.p.casting > 0) ART.charge(g, S.p, 1 - S.p.casting / S.p.castMax);
   // 2) 뒤쪽 벽(위 벽의 앞면 + 윗면)
-  screenT(); ART.walls(g, MAP, V, 'back', S.t);
-  // 3) 서 있는 것: 발 위치(y) 순서로 겹치게 (뒤에 있는 것이 먼저)
+  // 3) 서 있는 것: 발 위치(y) 순서로 겹치게 (뒤에 있는 것이 먼저). v6.2: 벽도 줄마다 끼워 넣는다(동굴 안쪽 벽 앞뒤로 지나가게)
   const list = [];
+  for (let ty = 0; ty < MAP.length - 1; ty++) list.push({ y: (ty + 1) * TILE - 0.5, f: () => { screenT(); ART.walls(g, MAP, V, ty, S.t); } });
   ART.propList(MAP).forEach(o => list.push({ y: o.y, f: () => { screenT(); ART.prop(g, o, V, S.t, S.p); } }));
   for (const e of S.enemies) if (!e.hidden) list.push({ y: e.y, f: () => drawEnemyUp(e) });
   if (S.chest) list.push({ y: S.chest.y, f: () => { screenT(); ART.chest(g, V, S.chest, S.t, Math.hypot(S.chest.x - S.p.x, S.chest.y - S.p.y)); } });
@@ -712,9 +715,10 @@ function draw() {
   if (S.king) { standT(S.king.x, S.king.y, 40); ART.king(g, S.king); }
   // 5) 앞쪽 벽(아래 낮은 턱)
   screenT(); ART.walls(g, MAP, V, 'front', S.t);
+  if (!S.dead && MAP.cave) { const p = S.p; standT(p.x, p.y, p.size / 2); g.globalAlpha = 0.3; ART.player(g, p, VIEW.K); g.globalAlpha = 1; }   // 벽 뒤에 가려져도 내 몸은 흐릿하게 보인다
   // 6) 어둠: 횃불·주인공·화톳불 주변만 밝다
   const LK = S.mode === 'dungeon' ? S.lightK ?? 1 : 1;   // 9단계: 빛을 먹혀 시야가 준다
-  const lights = torches.map(t => ({ x: t.x, y: TILE * 0.7, r: 300 * LK, warm: true }));
+  const lights = torches.map(t => ({ x: t.x, y: t.y + 4, r: 300 * LK, warm: true }));
   lights.push({ x: S.p.x, y: S.p.y - 10, r: 240 * LK });
   if (S.lights7) for (const l of S.lights7) lights.push({ x: l.x, y: l.y, r: l.r * 1.4, warm: true });
   for (const s of spots) lights.push({ x: s.x, y: s.y + (s.id === 'gate' ? 40 : 0), r: s.locked ? 70 : s.id === 'fire' ? 230 : 150, warm: s.id === 'forge' || s.id === 'fire' });
@@ -723,11 +727,11 @@ function draw() {
   if (S.p.casting > 0) lights.push({ x: S.p.x, y: S.p.y, r: 170 + 120 * (1 - S.p.casting / S.p.castMax) });
   if (st && S.mode === 'dungeon' && st.stage === S.stage && st.room === S.room) lights.push({ x: st.x, y: st.y, r: 70 });
   screenT(); ART.grade(g, vw, vh);   // 화면 전체: 차갑게 가라앉힌 색 + 가장자리 어둠(횃불 빛은 그 위에 따뜻하게)
-  floorT(); ART.darkness(g, lights, S.t, S.mode === 'town' ? 0.42 : (STAGE_INFO[S.stage].dark || (S.stage === 2 ? 0.86 : 0.82)) * 0.8, PREF.low);   // v4.5: 더 다크하게(사용자 요청)
+  floorT(); ART.darkness(g, lights, S.t, S.mode === 'town' ? 0.42 : (STAGE_INFO[S.stage].dark || (S.stage === 2 ? 0.86 : 0.82)) * 0.8, PREF.low, viewRect());   // v4.5: 더 다크하게(사용자 요청)
   drawParts(false); drawParts(true);
   // 빛나는 이펙트는 어둠 위에 그린다(어둠에 묻히지 않게)
   FX2.draw(g);   // v5.8: 이펙트는 도트 층에서(고유 모양·성질 양식·합체 섞기)
-  screenT(); for (const t of torches) ART.torch(g, V, t.x, S.t);
+  screenT(); for (const t of torches) ART.torch(g, V, t.x, S.t, t.y + 18);
   // 7) 어둠 위: 적 윤곽(어둠에 묻히지 않게), 공격 예고, 적 탄
   for (const e of S.enemies) if (!e.hidden && e.state !== 'spawn') { const P = pose(e); standT(e.x + P.dx, e.y + P.dy, e.r * P.sy + P.lift); ART.rim(g, e, P); }
   floorT(); g.globalAlpha = TA;

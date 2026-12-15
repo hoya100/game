@@ -2,7 +2,7 @@
 const FONT = '"Nanum Myeongjo", "Noto Serif KR", "Gowun Batang", serif';
 // 전투 시제품 수치 (여기만 고치면 손맛 조정)
 'use strict';
-const TILE = 48, ROOM_W = 20, ROOM_H = 11;   // 방 크기(칸)
+const TILE = 48; let ROOM_W = 20, ROOM_H = 11;   // 방 크기(칸). v6.2: 방마다 다르다(setMap이 지도 크기로 맞춤)
 // 방 지도: # 벽, P 기둥, T 횃불(벽 위), . 바닥
 const ROOM_MAP = [
   '####T####GT#####T###',
@@ -335,10 +335,21 @@ const JOB_CFG = { maxLv: 15, xpPer: lv => 25 * lv, killXp: { charger: 8, shooter
 let PROG = (() => { try { const v = JSON.parse(localStorage.getItem('combat_prog_v2')); if (v && v.xp) { v.train = v.train || {};
   for (const j in v.train) { const t = v.train[j]; if (!(SUBS[j] || []).some(o => o.id === t[5])) delete t[5]; for (const l of [10, 15]) if (t[l] === 'c') delete t[l]; }   // 옛 저장(단련 a/b·옛 전직 c) 정리
   return v; } } catch (e) {} return { job: null, xp: {}, train: {} }; })();
-PROG.scrolls = PROG.scrolls || []; PROG.chests = PROG.chests || []; PROG.lit = PROG.lit || []; PROG.flask = PROG.flask || 0; PROG.mix = PROG.mix || {}; PROG.frags = PROG.frags || []; PROG.alias = PROG.alias || {}; PROG.trueName = PROG.trueName || {};   // 가진 전직서(2단 직업 id), 직업별 섞은 상대   // 처음엔 직업 없음 → 시작할 때 고름
+PROG.mats = PROG.mats || {}; PROG.relics = PROG.relics || []; PROG.flaskLv = PROG.flaskLv || 0; PROG.scrolls = PROG.scrolls || []; PROG.chests = PROG.chests || []; PROG.lit = PROG.lit || []; PROG.flask = PROG.flask || 0; PROG.mix = PROG.mix || {}; PROG.frags = PROG.frags || []; PROG.alias = PROG.alias || {}; PROG.trueName = PROG.trueName || {};   // 가진 전직서(2단 직업 id), 직업별 섞은 상대   // 처음엔 직업 없음 → 시작할 때 고름
 function saveProg() { try { localStorage.setItem('combat_prog_v2', JSON.stringify(PROG)); } catch (e) {} }
 
 // 설정(소리·절전) — 일시정지 창에서 바꾼다
 let PREF = (() => { try { return Object.assign({ sound: true, low: false }, JSON.parse(localStorage.getItem('combat_pref_v1')) || {}); } catch (e) { return { sound: true, low: false }; } })();
 function savePref() { try { localStorage.setItem('combat_pref_v1', JSON.stringify(PREF)); } catch (e) {} }
 const potMax = () => CFG.potion.max + (PROG.flask || 0);   // 숨은 상자의 약병 조각으로 늘어난다
+
+// v6.2: 몹이 떨군 것 — 재료(쇳조각: 화톳불에서 약병을 데운다)와 유물(지니기만 해도 드는 작은 힘)
+const RELICS = {
+  ring:   { name: '녹슨 고리', desc: '파수꾼의 사슬에서 떨어져 나온 고리. 쥐고 있으면 몸이 조금 무거워지고, 조금 단단해진다.', eff: '최대 체력 +10' },
+  button: { name: '갑옷 단추', desc: '누군가의 갑옷에서 뜯겨 나온 청동 단추. 숨이 조금 덜 가쁘다.', eff: '스태미너 회복 +10%' },
+  cloth:  { name: '잿빛 천 조각', desc: '잿가루가 밴 낡은 천. 이름이 수놓여 있었지만 실이 다 풀렸다.', eff: '받는 피해 -6%' },
+};
+const hasRelic = id => (PROG.relics || []).includes(id);
+const relicHp = () => hasRelic('ring') ? 10 : 0, relicRegen = () => hasRelic('button') ? 1.1 : 1, relicTaken = () => hasRelic('cloth') ? 0.94 : 1;
+const FLASK_COST = [3, 5, 8, 12, 16], FLASK_STEP = 8;   // 약병 데우기: 쇳조각 비용(단계별), 단계마다 회복량 +8
+const potHeal = () => CFG.potion.heal + FLASK_STEP * (PROG.flaskLv || 0);

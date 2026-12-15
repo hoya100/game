@@ -217,6 +217,8 @@ function bagItems() {
   PROG.scrolls.forEach(s => { const x = u ? mixFor(u.id, s) : null;
     L.push({ ic: 'scroll', name: subName(s) + '의 전직서', desc: `다른 길을 걷던 자가 남긴 기록. 사원에서 Lv${MIX_CFG.lv}부터 쓸 수 있다.` + (x ? ` 지금 길과 섞으면 ${x[2]}${iga(x[2])} 된다.` : ' 지금 길과는 섞이지 않는다.') }); });
   PROG.frags.slice().sort((a, b) => a - b).forEach(k => L.push({ ic: 'frag', name: BOSSES[k].name + '의 이름 조각', desc: `${BOSSES[k].name}${iga(BOSSES[k].name)} 삼키고 있던 이름의 조각. 아직 따뜻하다. 별칭을 얻을 때 쓴다.` }));
+  if (PROG.mats.iron) L.push({ ic: 'iron', name: '쇳조각', n: PROG.mats.iron, desc: '쓰러진 자들의 갑옷에서 떨어진 녹슨 쇠. 화톳불에 녹여 약병을 데운다.' });
+  (PROG.relics || []).forEach(id => { const R = RELICS[id]; if (R) L.push({ ic: 'relic', name: R.name, desc: R.desc + ' (' + R.eff + ')' }); });
   if (PROG.frags.length) L.push({ ic: 'title', name: '칭호', desc: titles().join(' · ') });
   return L;
 }
@@ -277,13 +279,13 @@ function togglePause() {
 }
 // 화톳불: 앉으면 체력·회복약이 차고 지닌 숙련을 새긴다. 마을 화톳불에서는 던전으로 내려가고, 던전 화톳불에서는 기술을 바꿀 수 있다
 function openBonfire() {
-  const town = S.mode === 'town', items = town ? [['go', '심연으로'], ['status', '상태'], ['bag', '가방'], ['bye', '일어선다']]
-    : [['forge', '기술'], ['status', '상태'], ['bag', '가방'], ['home', '야영지로'], ['bye', '일어선다']];
+  const town = S.mode === 'town', items = town ? [['go', '심연으로'], ['flask', '약병'], ['status', '상태'], ['bag', '가방'], ['bye', '일어선다']]
+    : [['forge', '기술'], ['flask', '약병'], ['status', '상태'], ['bag', '가방'], ['home', '야영지로'], ['bye', '일어선다']];
   menuOpen('pause', `<div class="sm-list"><div class="sm-cap">화톳불</div>${items.map(([a, t]) => `<button class="sm-item" data-a="${a}">${t}</button>`).join('')}</div>
     <div class="sm-side"><div class="sm-sub">${esc(PROG.name || '이름 없는 자')} · ${lvLine()}</div>${S.banked ? `<div class="sm-dim">몸에 새겼다 · 경험치 ${S.banked}</div>` : ''}<div class="sm-dim">불이 몸을 데운다. 상처가 아물고 약병이 다시 찼다</div></div>`, M => {
     const on = (a, f) => { const b = M.querySelector(`[data-a=${a}]`); if (b) b.onclick = f; };
     on('bye', menuClose); on('status', () => openStatus(() => { mnKind = null; S.paused = false; openBonfire(); })); on('bag', () => openBag(() => { mnKind = null; S.paused = false; openBonfire(); }));
-    on('go', () => { menuClose(); openStageSelect(); });
+    on('go', () => { menuClose(); openStageSelect(); }); on('flask', () => openFlask(() => { mnKind = null; S.paused = false; openBonfire(); }));
     on('forge', () => { menuClose(); openLoadout(); });
     on('home', () => { SND.boss(false); menuClose(); reset('town'); });
   });

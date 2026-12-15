@@ -7,7 +7,7 @@ const ART = (() => {
 
   // ---------------- 3/4 시점 ----------------
   // 바닥은 세로로 눌린 면(floorT)에, 벽·기둥·사람은 세워서 그린다. 벽은 위쪽 벽의 앞면이 보이고, 아래쪽 벽은 낮은 턱만.
-  const isWall = c => c === '#' || c === 'T' || c === 'G';
+  const isWall = c => c === '#' || c === 'T' || c === 'G' || c === 'Q';
   const hash = (x, y) => ((x * 73856093) ^ (y * 19349663)) >>> 0;
   function floor(g, map) {   // 도트 바닥(pixel.js): 단계마다 판석 짜임·색·장식이 다르다
     g.imageSmoothingEnabled = false; g.drawImage(PIX.floor(map), 0, 0, ROOM_W * TILE, ROOM_H * TILE); g.imageSmoothingEnabled = true;
@@ -21,15 +21,20 @@ const ART = (() => {
   }
   function walls(g, map, V, which, t) {
     const T = TILE, z = V.z, last = map.length - 1, gate = typeof spots !== 'undefined' ? spots.find(s => s.id === 'gate') : null;
+    const CW = g.canvas.width, CH = g.canvas.height;
     for (let ty = 0; ty <= last; ty++) {
-      if ((which === 'back') === (ty === last)) continue;
+      if (typeof which === 'number') { if (ty !== which || ty === last) continue; }   // v6.2: 한 줄만(발 위치 순서에 끼워 그림)
+      else if ((which === 'back') === (ty === last)) continue;
+      if (V.sy((ty + 1) * T) < -4 || V.sy(ty * T) - VIEW.wallH * z * 2.2 > CH) continue;   // 화면 밖 줄은 건너뜀
       for (let tx = 0; tx < map[ty].length; tx++) {
         const ch = map[ty][tx]; if (!isWall(ch)) continue;
         const Hh = (ty === last ? VIEW.lipH : VIEW.wallH) * z, x0 = Math.floor(V.sx(tx * T)), x1 = Math.ceil(V.sx((tx + 1) * T));
+        if (x1 < -4 || x0 > CW) continue;
         const yb = V.sy((ty + 1) * T), yt0 = V.sy(ty * T) - Hh, yt1 = yb - Hh;
         const below = ty < last ? map[ty + 1][tx] : null, face = ty === last || !isWall(below) || ty + 1 === last;
         if (face) {
           PIX.drawFace(g, x0, yt1, x1, yb, tx, ty, ty === last);
+          if (ch === 'Q' && map[ty][tx - 1] !== 'Q') castleGate(g, x0, yb, (x1 - x0) * [...map[ty].slice(tx)].findIndex(c => c !== 'Q'), Hh, t);
           if (ch === 'G') {   // 문: 아치 모양 구멍(던전 입구는 아래로 내려가는 계단, 보스 앞은 안개, 방을 비우기 전엔 창살)
             const cx = (x0 + x1) / 2, w = (x1 - x0) * 0.8, top = yt1 + (yb - yt1) * 0.12;
             g.fillStyle = '#4a4855'; g.fillRect(cx - w / 2 - 4, top - 4, w + 8, yb - top + 4);
@@ -43,6 +48,21 @@ const ART = (() => {
         PIX.drawCap(g, x0, yt0, x1, yt1 + 0.5, tx, ty, map);
       }
     }
+  }
+  // v6.2 성문(Q 칸 여러 개): 벽보다 높은 돌 아치 + 내려진 녹슨 쇠창살. 보스방 위쪽 벽
+  function castleGate(g, x0, yb, w, Hh, t) {
+    const h = Hh * 2.1, top = yb - h, u = Math.max(1, Math.round(w / 48)), cx = x0 + w / 2, aw = w * 0.74, at = top + h * 0.22;
+    g.fillStyle = '#1e1c22'; g.fillRect(x0 - 3 * u, top - 4 * u, w + 6 * u, h + 4 * u);   // 바깥 돌틀
+    g.fillStyle = '#3a3742'; for (let i = 0; i < 9; i++) { const yy = top + i * h / 9; g.fillRect(x0 - 3 * u, yy, 6 * u, h / 9 - u); g.fillRect(x0 + w - 3 * u, yy, 6 * u, h / 9 - u); }
+    g.fillStyle = '#2c2a33'; g.fillRect(x0 + 3 * u, top, w - 6 * u, at - top + aw / 2);
+    g.fillStyle = '#46434f'; for (let i = 0; i < 7; i++) { const a = Math.PI + (i + 0.5) / 7 * Math.PI; g.fillRect(cx + Math.cos(a) * (aw / 2 + 5 * u) - 4 * u, at + aw / 2 + Math.sin(a) * (aw / 2 + 5 * u) - 3 * u, 8 * u, 6 * u); }   // 아치 돌
+    g.fillStyle = '#020203'; g.beginPath(); g.moveTo(cx - aw / 2, yb); g.lineTo(cx - aw / 2, at + aw / 2); g.arc(cx, at + aw / 2, aw / 2, Math.PI, 0); g.lineTo(cx + aw / 2, yb); g.fill();
+    g.save(); g.beginPath(); g.moveTo(cx - aw / 2, yb); g.lineTo(cx - aw / 2, at + aw / 2); g.arc(cx, at + aw / 2, aw / 2, Math.PI, 0); g.lineTo(cx + aw / 2, yb); g.clip();
+    const n = 7; for (let i = 0; i <= n; i++) { const bx = cx - aw / 2 + i * aw / n; g.fillStyle = '#4a3a2e'; g.fillRect(bx - 2 * u, at, 4 * u, yb - at); g.fillStyle = '#7a5a3a'; g.fillRect(bx - 2 * u, at, u, yb - at); }   // 녹슨 창살
+    for (let j = 1; j < 5; j++) { const by = at + j * (yb - at) / 5; g.fillStyle = '#3a2c22'; g.fillRect(cx - aw / 2, by - 2 * u, aw, 4 * u); g.fillStyle = '#6a4c30'; g.fillRect(cx - aw / 2, by - 2 * u, aw, u); }
+    for (let i = 0; i < n; i++) { g.fillStyle = '#5a4030'; g.beginPath(); const bx = cx - aw / 2 + (i + 0.5) * aw / n; g.moveTo(bx - 3 * u, yb - 2 * u); g.lineTo(bx, yb + 4 * u); g.lineTo(bx + 3 * u, yb - 2 * u); g.fill(); }   // 창살 끝 가시
+    g.restore();
+    g.fillStyle = 'rgba(0,0,0,0.45)'; g.fillRect(x0 - 3 * u, yb - 3 * u, w + 6 * u, 3 * u);
   }
   // 안개 문: 부드러운 안개 덩어리가 아치 안에서 천천히 소용돌이친다(겹겹이, 가장자리 빛)
   let puff = null;
@@ -145,8 +165,8 @@ const ART = (() => {
     g.fillStyle = 'rgba(255,200,140,0.92)'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, w / 2, 64); g.textBaseline = 'alphabetic';
   }
 
-  function torch(g, V, wx, t) {   // 위쪽 벽 앞면에 걸린 횃불(도트)
-    PIX.torch(g, V.sx(wx), V.sy(TILE) - VIEW.wallH * V.z * 0.5, V.z, t, wx);
+  function torch(g, V, wx, t, wy = TILE) {   // 벽 앞면에 걸린 횃불(도트). wy = 그 벽 앞면 밑동(세계 y)
+    PIX.torch(g, V.sx(wx), V.sy(wy) - VIEW.wallH * V.z * 0.5, V.z, t, wx);
   }
 
   // 어둠: 횃불과 주인공 주변만 밝게. 빛 그림(스탬프)은 한 번 만들어 재사용하고, 어둠은 절반 해상도로 그린다(폰 배터리)
@@ -154,19 +174,20 @@ const ART = (() => {
   function mkStamp(warm) { const c = document.createElement('canvas'); c.width = c.height = 128; const d = c.getContext('2d'), gr = d.createRadialGradient(64, 64, 0, 64, 64, 64);
     if (warm) { gr.addColorStop(0, 'rgba(255,140,50,0.16)'); gr.addColorStop(1, 'rgba(255,140,50,0)'); } else { gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(0.55, 'rgba(0,0,0,0.6)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); }
     d.fillStyle = gr; d.fillRect(0, 0, 128, 128); return c; }
-  function darkness(g, lights, t, amount = 0.82, low = false) {
-    const W = ROOM_W * TILE, H = ROOM_H * TILE, PX = 160, PT = 160, PB = 120, Q = low ? 0.35 : 0.5;
+  function darkness(g, lights, t, amount = 0.82, low = false, R = null) {   // R = 보이는 세계 범위(없으면 방 전체)
+    const Q = low ? 0.35 : 0.5, X0 = R ? R.x0 : -160, Y0 = R ? R.y0 : -160, X1 = R ? R.x1 : ROOM_W * TILE + 160, Y1 = R ? R.y1 : ROOM_H * TILE + 120;
     if (!stamp) { stamp = mkStamp(false); warmStamp = mkStamp(true); }
-    const cw = Math.ceil((W + PX * 2) * Q), ch = Math.ceil((H + PT + PB) * Q);
-    if (!darkCv || darkCv.width !== cw) { darkCv = document.createElement('canvas'); darkCv.width = cw; darkCv.height = ch; }
+    const cw = Math.ceil((X1 - X0) * Q), ch = Math.ceil((Y1 - Y0) * Q);
+    if (!darkCv || darkCv.width !== cw || darkCv.height !== ch) { darkCv = document.createElement('canvas'); darkCv.width = cw; darkCv.height = ch; }
     const d = darkCv.getContext('2d');
     d.globalCompositeOperation = 'source-over'; d.clearRect(0, 0, cw, ch);
     d.fillStyle = `rgba(4,4,8,${amount})`; d.fillRect(0, 0, cw, ch);
     d.globalCompositeOperation = 'destination-out';
-    for (const l of lights) { const rr = l.r * (1 + Math.sin(t * 9 + l.x) * 0.04) * Q; d.drawImage(stamp, (l.x + PX) * Q - rr, (l.y + PT) * Q - rr, rr * 2, rr * 2); }
-    g.drawImage(darkCv, -PX, -PT, W + PX * 2, H + PT + PB);
+    const off = l => l.x + l.r < X0 || l.x - l.r > X1 || l.y + l.r < Y0 || l.y - l.r > Y1;
+    for (const l of lights) { if (off(l)) continue; const rr = l.r * (1 + Math.sin(t * 9 + l.x) * 0.04) * Q; d.drawImage(stamp, (l.x - X0) * Q - rr, (l.y - Y0) * Q - rr, rr * 2, rr * 2); }
+    g.drawImage(darkCv, X0, Y0, X1 - X0, Y1 - Y0);
     g.globalCompositeOperation = 'lighter';   // 횃불 따뜻한 빛
-    for (const l of lights) if (l.warm) { const r = l.r * 0.7; g.drawImage(warmStamp, l.x - r, l.y - r, r * 2, r * 2); }
+    for (const l of lights) if (l.warm && !off(l)) { const r = l.r * 0.7; g.drawImage(warmStamp, l.x - r, l.y - r, r * 2, r * 2); }
     g.globalCompositeOperation = 'source-over';
   }
 

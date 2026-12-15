@@ -8,7 +8,7 @@ const PIX = (() => {
   const sh = (h, k) => { const c = hx(h).map(v => Math.max(0, Math.min(255, Math.round(k > 0 ? v + (255 - v) * k : v * (1 + k))))); return '#' + c.map(v => v.toString(16).padStart(2, '0')).join(''); };
   const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const d = c.getContext('2d'); return [c, d]; };
   const pick = (r, a) => a[Math.floor(r() * a.length)];
-  const isWall = c => c === '#' || c === 'T' || c === 'G';
+  const isWall = c => c === '#' || c === 'T' || c === 'G' || c === 'Q';
   // 색 보정: 채도를 죽이고 어둡게, 그늘은 살짝 차갑게(유치한 원색 느낌을 없앤다)
   function grade(cv, sat = 0.42, dark = 0.84) {
     const d = cv.getContext('2d'), im = d.getImageData(0, 0, cv.width, cv.height), a = im.data;
@@ -224,10 +224,20 @@ const PIX = (() => {
     g.imageSmoothingEnabled = true;
   }
   function drawCap(g, x0, y0, x1, y1, tx, ty, map) {
+    const wl = (x, y) => { const c = (map[y] || '')[x]; return c === undefined || isWall(c); };
+    if (map.cave) {   // v6.2 동굴: 벽 윗면은 칠흑 바위, 바닥에 닿은 가장자리만 거친 빛 선(길이 또렷하게 읽히게)
+      const u = Math.max(1, (x1 - x0) / PT), th = theme(), ed = sh(th.cap, 0.35), ed2 = sh(th.cap, 0.05), j = n => ((tx * 7 + ty * 13 + n * 5) % 3) * u;
+      g.fillStyle = '#060508'; g.fillRect(x0, y0, x1 - x0, y1 - y0);
+      const E = (x, y, w, h, deep) => { g.fillStyle = ed2; g.fillRect(x, y, w, h); g.fillStyle = ed; g.fillRect(deep.x, deep.y, deep.w, deep.h); };
+      if (!wl(tx, ty - 1)) E(x0, y0, x1 - x0, 3 * u + j(1), { x: x0, y: y0, w: x1 - x0, h: u });
+      if (!wl(tx - 1, ty)) E(x0, y0, 2 * u + j(2), y1 - y0, { x: x0, y: y0, w: u, h: y1 - y0 });
+      if (!wl(tx + 1, ty)) E(x1 - 2 * u - j(3), y0, 2 * u + j(3), y1 - y0, { x: x1 - u, y: y0, w: u, h: y1 - y0 });
+      return; }
     g.imageSmoothingEnabled = false; g.drawImage(capSprite((tx + ty) % 4), x0, y0, x1 - x0, y1 - y0); g.imageSmoothingEnabled = true;
     const px = (x1 - x0) / PT, th = theme(), ed = sh(th.cap, 0.3);   // 바닥 쪽 옆 모서리에 빛 선(방이 닫혀 보이게)
     if (!isWall((map[ty] || '')[tx + 1]) && (map[ty] || '')[tx + 1] !== undefined) { g.fillStyle = ed; g.fillRect(x1 - px, y0, px, y1 - y0); }
     if (!isWall((map[ty] || '')[tx - 1]) && (map[ty] || '')[tx - 1] !== undefined) { g.fillStyle = ed; g.fillRect(x0, y0, px, y1 - y0); }
+    if (ty > 0 && !isWall((map[ty - 1] || '')[tx]) && (map[ty - 1] || '')[tx] !== undefined) { g.fillStyle = ed; g.fillRect(x0, y0, x1 - x0, px); }   // 위쪽이 바닥이면 윗변에도 빛 선
   }
 
   // ---------------- 기둥·무덤 ----------------
