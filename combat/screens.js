@@ -218,7 +218,7 @@ function bagItems() {
     L.push({ ic: 'scroll', name: subName(s) + '의 전직서', desc: `다른 길을 걷던 자가 남긴 기록. 사원에서 Lv${MIX_CFG.lv}부터 쓸 수 있다.` + (x ? ` 지금 길과 섞으면 ${x[2]}${iga(x[2])} 된다.` : ' 지금 길과는 섞이지 않는다.') }); });
   PROG.frags.slice().sort((a, b) => a - b).forEach(k => L.push({ ic: 'frag', name: BOSSES[k].name + '의 이름 조각', desc: `${BOSSES[k].name}${iga(BOSSES[k].name)} 삼키고 있던 이름의 조각. 아직 따뜻하다. 별칭을 얻을 때 쓴다.` }));
   if (PROG.mats.iron) L.push({ ic: 'iron', name: '쇳조각', n: PROG.mats.iron, desc: '쓰러진 자들의 갑옷에서 떨어진 녹슨 쇠. 화톳불에 녹여 약병을 데운다.' });
-  (PROG.relics || []).forEach(id => { const R = RELICS[id]; if (R) L.push({ ic: 'relic', name: R.name, desc: R.desc + ' (' + R.eff + ')' }); });
+  (PROG.relics || []).forEach(id => { const R = RELICS[id]; if (R) L.push({ ic: R.boss ? 'relic boss' : 'relic', name: R.name, desc: R.desc + ' (' + R.eff + (R.job ? ` · ${JOB_NAME[R.job]}만` : '') + ')' }); });
   if (PROG.frags.length) L.push({ ic: 'title', name: '칭호', desc: titles().join(' · ') });
   return L;
 }

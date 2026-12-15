@@ -124,7 +124,7 @@ function wakePack(k) {
 const DROP = { iron: { charger: 0.35, shooter: 0.35, shield: 0.6, brute: 1, corpse: 0.3 }, relic: { charger: 0.02, shooter: 0.02, shield: 0.04, brute: 0.2 } };
 function dropLoot(e) {
   if (S.mode !== 'dungeon' || S.stage !== 1 || e.kind === 'boss' || e.kind === 'illusion') return;
-  const own = new Set([...(PROG.relics || []), ...S.loot.filter(l => l.relic).map(l => l.relic)]), left = Object.keys(RELICS).filter(id => !own.has(id));
+  const own = new Set([...(PROG.relics || []), ...S.loot.filter(l => l.relic).map(l => l.relic)]), left = Object.keys(RELICS).filter(id => !own.has(id) && !RELICS[id].boss && (!RELICS[id].job || RELICS[id].job === PROG.job));
   if (left.length && Math.random() < (DROP.relic[e.kind] || 0)) { S.loot.push({ x: e.x, y: e.y, relic: left[Math.floor(Math.random() * left.length)], t: 0 }); return; }
   const n = e.kind === 'brute' ? 2 : Math.random() < (DROP.iron[e.kind] || 0) ? 1 : 0;
   for (let i = 0; i < n; i++) S.loot.push({ x: e.x + (i ? 14 : 0), y: e.y + (i ? 6 : 0), iron: 1, t: 0 });
@@ -162,6 +162,15 @@ drawStageTells = function (g) {
   const note = S.relicNote || (S.area && !S.msg ? S.area : null);
   if (note) { screenT(); g.globalAlpha = Math.min(1, note.t * 1.5, (3 - note.t) * 3 + 0.2); ART.subtitle(g, vw, note.text); g.globalAlpha = 1; floorT(); }
 };
+// ---------------- 유물: 처치 회복, 저스트 회복, 보스 보상 ----------------
+const _caveGain = gainXp;
+gainXp = function (kind) {
+  _caveGain(kind);
+  if (kind !== 'boss' && hasRelic('tooth') && S.p.hp > 0) S.p.hp = Math.min(S.p.maxHp, S.p.hp + 3);
+  if (kind === 'boss') for (const id in RELICS) if (RELICS[id].boss === S.stage && !PROG.relics.includes(id)) { PROG.relics.push(id); S.runNew.push(RELICS[id].name); saveProg(); }
+};
+const _caveJust = justDodge;
+justDodge = function () { const fresh = !S.p.justUsed; _caveJust(); if (fresh && hasRelic('wick')) S.p.hp = Math.min(S.p.maxHp, S.p.hp + 4); };
 // ---------------- 끝 화면: 주운 쇳조각 ----------------
 const _caveEnd = endLines;
 endLines = function () { const out = _caveEnd(); if (S.runIron) out.splice(Math.min(out.length, 2), 0, `쇳조각 +${S.runIron}`); return out; };
