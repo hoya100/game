@@ -26,15 +26,16 @@ const ART = (() => {
       if (typeof which === 'number') { if (ty !== which || ty === last) continue; }   // v6.2: 한 줄만(발 위치 순서에 끼워 그림)
       else if ((which === 'back') === (ty === last)) continue;
       if (V.sy((ty + 1) * T) < -4 || V.sy(ty * T) - VIEW.wallH * z * 2.2 > CH) continue;   // 화면 밖 줄은 건너뜀
+      const gates = [];
       for (let tx = 0; tx < map[ty].length; tx++) {
         const ch = map[ty][tx]; if (!isWall(ch)) continue;
         const Hh = (ty === last ? VIEW.lipH : VIEW.wallH) * z, x0 = Math.floor(V.sx(tx * T)), x1 = Math.ceil(V.sx((tx + 1) * T));
+        if (ch === 'Q' && map[ty][tx - 1] !== 'Q') { const n = [...map[ty].slice(tx)].findIndex(c => c !== 'Q'); gates.push([x0, V.sy((ty + 1) * T), (x1 - x0) * (n < 0 ? map[ty].length - tx : n), Hh]); }   // v8.1: 줄을 다 그린 뒤에 그린다(옆 칸 벽이 창살을 덮지 않게, 첫 칸이 화면 밖이어도)
         if (x1 < -4 || x0 > CW) continue;
         const yb = V.sy((ty + 1) * T), yt0 = V.sy(ty * T) - Hh, yt1 = yb - Hh;
         const below = ty < last ? map[ty + 1][tx] : null, face = ty === last || !isWall(below) || ty + 1 === last;
         if (face) {
           PIX.drawFace(g, x0, yt1, x1, yb, tx, ty, ty === last);
-          if (ch === 'Q' && map[ty][tx - 1] !== 'Q') castleGate(g, x0, yb, (x1 - x0) * [...map[ty].slice(tx)].findIndex(c => c !== 'Q'), Hh, t);
           if (ch === 'G') {   // v7.2 문: 각진 도트 돌 아치(계단식 윗변), 던전 입구는 아래로 내려가는 계단, 보스 앞은 도트 안개, 방을 비우기 전엔 창살
             const top = yt1 + (yb - yt1) * 0.1, open = gate && gate.fog ? 'fog' : S.mode === 'town' ? 'stairs' : 'dark';
             dotDoor(g, x0, x1, top, yb, t, open, S.mode === 'dungeon' && !S.cleared, Math.max(2, Math.round(3 * z)));
@@ -47,6 +48,7 @@ const ART = (() => {
         } else
         PIX.drawCap(g, x0, yt0, x1, yt1 + 0.5, tx, ty, map);
       }
+      for (const q of gates) castleGate(g, q[0], q[1], q[2], q[3], t);
     }
   }
   // v6.2 성문(Q 칸 여러 개): 벽보다 높은 돌 아치 + 내려진 녹슨 쇠창살. 보스방 위쪽 벽
