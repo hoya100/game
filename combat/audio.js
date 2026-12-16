@@ -63,15 +63,25 @@ const SND = (() => {
     n.connect(f); f.connect(f2); f2.connect(gn); gn.connect(out); const s = ac.createGain(); s.gain.value = 1.2; gn.connect(s); s.connect(verb);
     n.start(t0, Math.random() * 2); n.stop(t0 + dur + 0.1);
   }
+  // 바람 가르는 소리: 툭 끊기지 않게 천천히 부풀었다가 빠지고, 필터가 올라갔다 내려온다(칼이 지나가는 느낌)
+  function whoosh(dur, fLo, fHi, peak, delay = 0, q = 0.9) {
+    const t0 = ac.currentTime + delay, n = ac.createBufferSource(); n.buffer = white;
+    const f = ac.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = q;
+    f.frequency.setValueAtTime(fLo, t0); f.frequency.exponentialRampToValueAtTime(fHi, t0 + dur * 0.45); f.frequency.exponentialRampToValueAtTime(fLo * 0.8, t0 + dur);
+    const gn = ac.createGain(); peak = Math.max(0.0002, peak * G);
+    gn.gain.setValueAtTime(0.0001, t0); gn.gain.exponentialRampToValueAtTime(peak * 0.35, t0 + dur * 0.25); gn.gain.linearRampToValueAtTime(peak, t0 + dur * 0.45); gn.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    n.connect(f); f.connect(gn); gn.connect(out); const sg = ac.createGain(); sg.gain.value = 0.35; gn.connect(sg); sg.connect(verb);
+    n.start(t0, Math.random() * 2); n.stop(t0 + dur + 0.05);
+  }
   function crackle(n, span, peak, delay = 0) {
     for (let i = 0; i < n; i++) noise(rv(0.014, 0.4), 'bandpass', rv(1100, 0.4), 0, peak * (0.4 + Math.random() * 0.6), 0.7, delay + Math.random() * span, 0.3, 0.001);
   }
   // ---- 소리 목록 ----
   const SFX = {
     // 휘두르기: 바람을 가르는 짧은 쉭
-    swing() { noise(rv(0.16), 'bandpass', rv(340), rv(1000), 0.12, 1.3, 0, 0.3, 0.02); noise(0.1, 'bandpass', 750, 420, 0.04, 2, 0.05, 0.3); },
+    swing() { const d = rv(0.3, 0.1); whoosh(d, rv(450), rv(1500), 0.13); whoosh(d * 0.8, 260, 700, 0.05, 0.03, 0.6); },
     cast() { noise(0.2, 'bandpass', 900, 500, 0.04, 1, 0, 0.6, 0.03); tone('sine', rv(240), rv(170), 0.2, 0.05, 0, 0.8); },
-    skill() { noise(0.2, 'bandpass', rv(320), rv(950), 0.12, 1.1, 0, 0.5, 0.02); thud(rv(120), 0.12, 0.12, 0.04); },
+    skill() { whoosh(rv(0.34, 0.1), rv(380), rv(1300), 0.13); },
     // 살·뼈: 낮은 퍽 + 짧은 눌림
     hit() { thud(rv(135), 0.12, 0.34); noise(0.09, 'lowpass', 1300, 220, 0.26); noise(0.03, 'bandpass', rv(1300), 0, 0.05, 2.5, 0.005, 0.2); },
     // 쇠(갑옷·방패·보스 갑옷): 퍽 + 짧게 울리는 쇳소리
