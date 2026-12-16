@@ -471,7 +471,7 @@ const OWN_MAPS = {
       '##############################################'] },
   ],
   8: [
-    { name: '검은 서고', start: [2, 7], waves: [], packs: [{ at: [10, 7], kinds: ['shooter', 'charger'] }, { at: [18, 5], kinds: ['shooter', 'shooter'] }, { at: [30, 9], kinds: ['charger', 'shooter', 'charger'] }, { at: [42, 8], kinds: ['shield', 'shooter'] }],
+    { name: '깨진 거울 회랑', start: [2, 7], waves: [], packs: [{ at: [10, 7], kinds: ['shooter', 'charger'] }, { at: [18, 5], kinds: ['shooter', 'shooter'] }, { at: [30, 9], kinds: ['charger', 'shooter', 'charger'] }, { at: [42, 8], kinds: ['shield', 'shooter'] }],
       map: [
       '#############################################G####',
       '############################################...###',

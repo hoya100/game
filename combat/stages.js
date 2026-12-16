@@ -10,7 +10,7 @@ const STAGE_INFO = {
   5: { name: '잠든 대성당', gim: '기둥 뒤의 기도, 불려 나오는 것들', lv: 8, dark: 0.84 },
   6: { name: '붉은 용광로', gim: '바닥을 뚫고 솟는 불길', lv: 9, dark: 0.78 },
   7: { name: '빛바랜 옥좌의 회랑', gim: '순찰하는 눈, 빛 밖에 숨은 것', lv: 11, dark: 0.9 },
-  8: { name: '검은 서고', gim: '자리를 바꾸는 판, 거짓 모습', lv: 12, dark: 0.86 },
+  8: { name: '깨진 거울 회랑', gim: '자리를 바꾸는 판, 거짓 모습', lv: 12, dark: 0.86 },
   9: { name: '눈 먼 심연', gim: '빛이 먹힌다', lv: 14, dark: 0.95 },
   10: { name: '왕관의 방', gim: '지나온 모든 것', lv: 15, dark: 0.88 },
 };
@@ -348,6 +348,7 @@ function openStageSelect() {
       <table class="sm-st"><tr><td>위협</td><td>${I.gim}</td></tr><tr><td>주인</td><td>${done ? '<s class="sm-gone">' + BOSSES[stPick].name + '</s> <span class="sm-dim">· 이름을 삼켰다</span>' : BOSSES[stPick].name}</td></tr>
         <tr><td>권장</td><td>Lv ${I.lv} <span class="${my >= I.lv ? 'sm-dim' : 'sm-warn'}">· 나는 Lv ${my}</span></td></tr>
         ${st ? `<tr><td>두고 온 것</td><td>경험치 ${st.xp} <span class="sm-dim">· ${st.room + 1}번째 방</span></td></tr>` : ''}</table>
+      ${done && typeof LORE !== 'undefined' && LORE[stPick] ? `<p class="sm-dim">${LORE[stPick].clue}</p>` : ''}
       <div class="sm-btns">${lit ? '<button class="sm-item" data-a="fire">화톳불에서</button>' : ''}<button class="sm-item t-go" data-a="go">입구에서</button></div>
     </div></div></div>`, M => {
     M.querySelector('[data-a=back]').onclick = menuClose;
