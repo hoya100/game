@@ -204,7 +204,7 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { keys[e.code] = false; });
 const pauseBtn = () => ({ id: 'pause', x: vw - 22, y: 22, r: 16 });
 function buttons() {   // 화면 좌표(CSS px). 오른손 엄지 한 덩어리: 큰 공격 + 왼쪽 회피 + 위쪽 부채꼴 스킬·궁극기
-  const r = Math.max(34, Math.min(vw, vh) * 0.1);
+  const r = Math.max(34, Math.min(vw, vh) * 0.1) * (PREF.btn || 0.9);   // v7.3 버튼 크기(일시정지 창에서 조절, 기본 0.9)
   if (S && S.mode === 'town') {   // 마을: 회피 + 가까운 곳에 들어가기 버튼만
     const sp = nearSpot(), out = [{ id: 'dodge', x: vw - r * 4.0, y: vh - r * 1.2, r: r * 0.95, label: '구르기' }];
     if (sp) out.push({ id: 'act', x: vw - r * 1.5, y: vh - r * 1.5, r: r * 1.1, label: sp.act, locked: sp.locked });

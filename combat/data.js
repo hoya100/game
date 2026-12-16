@@ -339,7 +339,7 @@ PROG.mats = PROG.mats || {}; PROG.relics = PROG.relics || []; PROG.flaskLv = PRO
 function saveProg() { try { localStorage.setItem('combat_prog_v2', JSON.stringify(PROG)); } catch (e) {} }
 
 // 설정(소리·절전) — 일시정지 창에서 바꾼다
-let PREF = (() => { try { return Object.assign({ sound: true, low: false }, JSON.parse(localStorage.getItem('combat_pref_v1')) || {}); } catch (e) { return { sound: true, low: false }; } })();
+let PREF = (() => { try { return Object.assign({ sound: true, low: false, btn: 0.9 }, JSON.parse(localStorage.getItem('combat_pref_v1')) || {}); } catch (e) { return { sound: true, low: false }; } })();
 function savePref() { try { localStorage.setItem('combat_pref_v1', JSON.stringify(PREF)); } catch (e) {} }
 const potMax = () => CFG.potion.max + (PROG.flask || 0);   // 숨은 상자의 약병 조각으로 늘어난다
 
