@@ -83,53 +83,70 @@ const HUD = (() => {
   function glyph(g, id, x, y, r, ready, extra) {
     if (!ICON[id]) return;
     const N = Math.max(11, Math.round(r * (id === 'potion' ? 1.35 : 1.05) / U)); g.globalAlpha = (ready ? 0.9 : 0.32) * HUD_A; sblit(g, iconSprite(id, N), x, y); g.globalAlpha = HUD_A;
-    if (id === 'potion') { const s = String(extra); g.font = `${Math.round(r * 0.42)}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.fillStyle = '#050404'; g.fillText(s, x + r * 0.5 + 1, y + r * 0.5 + 1); g.fillStyle = ready ? '#f0c878' : 'rgba(150,120,80,0.7)'; g.fillText(s, x + r * 0.5, y + r * 0.5); g.textBaseline = 'alphabetic'; }
+    if (id === 'potion') num(g, String(extra), x + r * 0.55, y + r * 0.55, r >= 30 ? 3 : 2, ready ? 'gold' : 'dim');   // 회복약 개수: 도트 숫자
   }
-  // 기술 룬: 획을 한 도트 굵기로 직접 찍는다(줄였다 키우지 않아 흐려지지 않음). 새김 그늘 + 성질 색 번짐
-  function runeSprite(shape, els, N) {
-    return memo('rn' + shape + els.join() + N, () => {
-      const k = shape.startsWith('J:') ? shape.slice(2) : shape, strokes = ART.RUNES[k] || ART.RUNES.rune;
-      const magic = els[0] && els[0] !== 'none' && ELEMENTS[els[0]], col = magic ? ELEMENTS[els[0]].color : '#d6cfbe';
-      const c = mk(N, N), q = c.getContext('2d'), on = new Set(), C = (N - 1) / 2, R = (N - 1) * 0.36;
-      const put = (x, y) => on.add(x + ',' + y);
-      for (const st of strokes) for (let i = 1; i < st.length; i++) {   // 브레젠험 선
-        let x0 = Math.round(C + st[i - 1][0] * R), y0 = Math.round(C + st[i - 1][1] * R); const x1 = Math.round(C + st[i][0] * R), y1 = Math.round(C + st[i][1] * R);
+  // v7.2 기술 아이콘: 성질(없으면 직업) 색 원판 + 두 도트 굵기 룬 + 검은 외곽선. 쿨타임·스태미너 부족이면 잿빛으로
+  const hx = h => { const v = parseInt(h.slice(1), 16); return [v >> 16 & 255, v >> 8 & 255, v & 255]; };
+  const css = (c, m = 1, w = 0) => `rgb(${c.map(v => Math.round(Math.min(255, v * m + (255 - v * m) * w))).join(',')})`;
+  const BY4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + 0.5) / 16);
+  function runeSprite(shape, els, N, ready) {
+    return memo('rn' + shape + els.join() + N + ready, () => {
+      const job = shape.startsWith('J:'), k = job ? shape.slice(2) : shape, strokes = ART.RUNES[k] || ART.RUNES.rune;
+      const magic = els[0] && els[0] !== 'none' && ELEMENTS[els[0]], base = hx(magic ? ELEMENTS[els[0]].color : (curJob().color || '#d6cfbe'));
+      let col = base; if (!ready) { const l = (base[0] * 0.3 + base[1] * 0.55 + base[2] * 0.15) * 0.85; col = [l, l, l * 1.05]; }
+      const c = mk(N, N), q = c.getContext('2d'), C = (N - 1) / 2, PR = N / 2 - 0.3;
+      // 1) 원판: 왼쪽 위가 밝은 3단 색 + 점 섞기, 테두리 한 칸 더 밝게(직업 기술은 금빛 테두리)
+      for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const dx = i - C, dy = j - C, d = Math.hypot(dx, dy); if (d > PR) continue;
+        const L = -(dx + dy) / (PR * 2.2) + 0.5, lv = Math.max(0, Math.min(2, Math.floor(L * 3 + BY4[(j & 3) * 4 + (i & 3)] - 0.5)));
+        let f = [0.26, 0.36, 0.48][lv]; if (d > PR - 1.1) f = ready ? 0.78 : 0.45;
+        q.fillStyle = (d > PR - 1.1 && job) ? (ready ? '#e8c068' : '#7a7468') : css(col, f); q.fillRect(i, j, 1, 1); }
+      // 2) 룬 획: 브레젠험 선을 두 칸 굵기(오른쪽·아래로 한 칸 더)
+      const on = new Set(), R = (N - 1) * 0.33, put = (x, y) => { on.add(x + ',' + y); on.add((x + 1) + ',' + y); on.add(x + ',' + (y + 1)); on.add((x + 1) + ',' + (y + 1)); };
+      for (const st of strokes) for (let i = 1; i < st.length; i++) {
+        let x0 = Math.round(C - 0.5 + st[i - 1][0] * R), y0 = Math.round(C - 0.5 + st[i - 1][1] * R); const x1 = Math.round(C - 0.5 + st[i][0] * R), y1 = Math.round(C - 0.5 + st[i][1] * R);
         const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1; let e = dx + dy;
         for (;;) { put(x0, y0); if (x0 === x1 && y0 === y1) break; const e2 = 2 * e; if (e2 >= dy) { e += dy; x0 += sx; } if (e2 <= dx) { e += dx; y0 += sy; } } }
       const has = (i, j) => on.has(i + ',' + j);
-      if (magic) { q.fillStyle = col; q.globalAlpha = 0.4;   // 성질 빛 번짐(둘레 한 칸)
-        for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) if (!has(i, j) && (has(i - 1, j) || has(i + 1, j) || has(i, j - 1) || has(i, j + 1))) q.fillRect(i, j, 1, 1);
-        q.globalAlpha = 1; }
-      q.fillStyle = '#000';   // 새김 그늘(오른쪽 아래)
-      for (const p of on) { const [i, j] = p.split(',').map(Number); if (!has(i + 1, j + 1)) q.fillRect(i + 1, j + 1, 1, 1); }
-      const hi = magic ? '#ffffff' : '#f0eadc';
-      for (const p of on) { const [i, j] = p.split(',').map(Number); q.fillStyle = (!has(i, j - 1) && magic) ? hi : col; q.fillRect(i, j, 1, 1); }
+      q.fillStyle = '#050405';   // 검은 외곽선(사방 한 칸)
+      for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) if (!has(i, j) && (has(i - 1, j) || has(i + 1, j) || has(i, j - 1) || has(i, j + 1) || has(i - 1, j - 1))) q.fillRect(i, j, 1, 1);
+      for (const p of on) { const [i, j] = p.split(',').map(Number);   // 위·왼쪽 끝은 거의 흰색, 나머지는 밝힌 색, 아래쪽은 본래 색
+        q.fillStyle = !has(i, j - 1) || !has(i - 1, j) ? css(col, 1, ready ? 0.75 : 0.35) : !has(i, j + 1) ? css(col, ready ? 0.95 : 0.8) : css(col, 1, ready ? 0.4 : 0.15); q.fillRect(i, j, 1, 1); }
       return c; });
   }
   function skill(g, x, y, r, shape, els, ready) {
-    const N = Math.max(11, Math.round(r * 1.2 / U)) | 1;
-    g.globalAlpha = (ready ? 1 : 0.35) * HUD_A; blit(g, runeSprite(shape, els, N), x, y); g.globalAlpha = HUD_A;
-    if (els.length > 1) els.forEach((k, i) => { const a = -Math.PI / 2 + i * 2 * Math.PI / els.length; g.fillStyle = ELEMENTS[k].color; g.fillRect(snap(x + Math.cos(a) * r * 0.62) - 1, snap(y + Math.sin(a) * r * 0.62) - 1, U, U); });
+    const N = (dOf(r) - 6) | 1;
+    g.globalAlpha = HUD_A; blit(g, runeSprite(shape, els, N, !!ready), x, y); g.globalAlpha = HUD_A;
+    if (ready) {   // 쓸 수 있음: 원판 둘레 성질 색 도트 고리(한 칸)
+      const magic = els[0] && els[0] !== 'none' && ELEMENTS[els[0]], col = magic ? ELEMENTS[els[0]].color : (curJob().color || '#d6cfbe'), R = N * U / 2 + U * 0.5, n = Math.round(R * 2 * Math.PI / (U * 2));
+      g.fillStyle = col; g.globalAlpha = 0.85 * HUD_A; for (let i = 0; i < n; i += 2) { const a = i / n * Math.PI * 2; g.fillRect(snap(x + Math.cos(a) * R) - 1, snap(y + Math.sin(a) * R) - 1, U, U); } g.globalAlpha = HUD_A; }
+    if (els.length > 1) els.forEach((k, i) => { const a = -Math.PI / 2 + i * 2 * Math.PI / els.length, px = snap(x + Math.cos(a) * r * 0.62), py = snap(y + Math.sin(a) * r * 0.62);
+      g.fillStyle = '#050405'; g.fillRect(px - U - 1, py - U - 1, U * 2 + 2, U * 2 + 2); g.fillStyle = ELEMENTS[k].color; g.fillRect(px - U, py - U, U * 2, U * 2); });
   }
 
-
-
-  // 쿨타임 숫자: 5×7 도트 글자(버튼보다 촘촘한 2~3px 도트) + 검은 외곽선 + 아래 그림자
+  // v7.2 도트 숫자: 5×7 글자 + 사방 검은 외곽선 1칸 + 오른쪽 아래 그림자 1칸. 줄마다 밝기 3단(위 밝고 아래 어둡게)
   const DIG = { '0': ['01110', '10001', '10011', '10101', '11001', '10001', '01110'], '1': ['00100', '01100', '00100', '00100', '00100', '00100', '01110'],
     '2': ['01110', '10001', '00001', '00110', '01000', '10000', '11111'], '3': ['11110', '00001', '00001', '01110', '00001', '00001', '11110'],
     '4': ['00010', '00110', '01010', '10010', '11111', '00010', '00010'], '5': ['11111', '10000', '11110', '00001', '00001', '10001', '01110'],
     '6': ['00110', '01000', '10000', '11110', '10001', '10001', '01110'], '7': ['11111', '00001', '00010', '00100', '01000', '01000', '01000'],
-    '8': ['01110', '10001', '10001', '01110', '10001', '10001', '01110'], '9': ['01110', '10001', '10001', '01111', '00001', '00010', '01100'], '.': ['0', '0', '0', '0', '0', '0', '1'] };
-  const digitSprite = str => memo('dg' + str, () => {
-    const gl = [...str].map(ch => DIG[ch] || DIG['0']), W = gl.reduce((a, d) => a + d[0].length + 1, -1), c = mk(W + 2, 7 + 3), q = c.getContext('2d');
+    '8': ['01110', '10001', '10001', '01110', '10001', '10001', '01110'], '9': ['01110', '10001', '10001', '01111', '00001', '00010', '01100'],
+    '.': ['00', '00', '00', '00', '00', '11', '11'], '/': ['00001', '00010', '00010', '00100', '01000', '01000', '10000'],
+    '+': ['000', '000', '010', '111', '010', '000', '000'], 'x': ['00000', '00000', '10001', '01010', '00100', '01010', '10001'], ' ': ['00', '00', '00', '00', '00', '00', '00'] };
+  const NPAL = { white: ['#ffffff', '#ece6d8', '#b8b0a0'], gold: ['#fff4c8', '#f2c868', '#b07c2c'], dim: ['#c8c2b4', '#a49c8c', '#787062'], red: ['#ffd0c0', '#ff7a5a', '#b83a2a'] };
+  const digitSprite = (str, pal = 'white') => memo('dg' + str + pal, () => {
+    const gl = [...str].map(ch => DIG[ch] || DIG['0']), W = gl.reduce((a, d) => a + d[0].length + 1, -1), c = mk(W + 3, 7 + 3), q = c.getContext('2d'), P = NPAL[pal] || NPAL.white;
     const on = new Set(); let ox = 0; for (const d of gl) { d.forEach((row, j) => [...row].forEach((v, i) => { if (v === '1') on.add((ox + i + 1) + ',' + (j + 1)); })); ox += d[0].length + 1; }
     const has = (i, j) => on.has(i + ',' + j);
-    for (let j = 0; j < 10; j++) for (let i = 0; i < W + 2; i++) { if (has(i, j)) continue;
-      if (has(i - 1, j) || has(i + 1, j) || has(i, j - 1) || has(i, j + 1) || has(i - 1, j - 1)) { q.fillStyle = '#050405'; q.fillRect(i, j, 1, 1); } }
-    for (const k of on) { const [i, j] = k.split(',').map(Number); q.fillStyle = j <= 2 ? '#f2ece0' : j >= 6 ? '#a8a092' : '#d6cfc0'; q.fillRect(i, j, 1, 1); }
+    for (let j = 0; j < 10; j++) for (let i = 0; i < W + 3; i++) { if (has(i, j)) continue;
+      let n = false; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (has(i + dx, j + dy)) n = true;
+      if (n || has(i - 2, j - 1) || has(i - 1, j - 2)) { q.fillStyle = '#050405'; q.fillRect(i, j, 1, 1); } }
+    for (const k of on) { const [i, j] = k.split(',').map(Number); q.fillStyle = j <= 2 ? P[0] : j >= 6 ? P[2] : P[1]; q.fillRect(i, j, 1, 1); }
     return c; });
   function digits(g, str, x, y, s) { blit(g, digitSprite(str), x, y + s * 0.5, s); }
+  // 아무 데나 쓰는 도트 숫자: align 'left'|'center'|'right', y는 글자 가운데
+  function num(g, str, x, y, s = 2, pal = 'white', align = 'center') {
+    const c = digitSprite(String(str), pal), w = c.width * s, h = c.height * s, X = align === 'left' ? x : align === 'right' ? x - w : x - w / 2;
+    const o = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false; g.drawImage(c, Math.round(X), Math.round(y - h / 2 + s * 0.5), w, h); g.imageSmoothingEnabled = o; return w;
+  }
 
   // ---------- 쿨타임: 도트로 덮는 부채꼴 + 금빛 경계 + 남은 초 ----------
   const coolC = mk(64, 64), coolX = coolC.getContext('2d');
@@ -139,7 +156,7 @@ const HUD = (() => {
     for (let j = 0; j < D; j++) for (let i = 0; i < D; i++) { const dx = i - cx, dy = j - cx; if (Math.hypot(dx, dy) > R) continue;
       let a = Math.atan2(dy, dx) + Math.PI / 2; if (a < 0) a += Math.PI * 2; if (a < a1) continue;
       const p = (j * D + i) * 4, edge = a - a1 < 0.16 && Math.hypot(dx, dy) > 1;
-      if (edge) { d[p] = 230; d[p + 1] = 196; d[p + 2] = 120; d[p + 3] = 230; } else { d[p + 3] = 165; } }
+      if (edge) { d[p] = 230; d[p + 1] = 196; d[p + 2] = 120; d[p + 3] = 230; } else { d[p + 3] = 120; } }
     coolX.putImageData(im, 0, 0); blit(g, coolC, x, y);
     digits(g, left < 1 ? left.toFixed(1) : String(Math.ceil(left)), x, y, 3);
   }
@@ -200,14 +217,14 @@ const HUD = (() => {
     if (dungeon) {   // 지닌 경험치(새기기 전)
       const c = memo('soul', () => art(['.l.', 'lml', '.d.'], SP));
       g.globalAlpha = held ? 1 : 0.45; blit(g, c, X + 6, 69); g.globalAlpha = 1;
-      g.font = '13px ' + FONT; g.textAlign = 'left'; g.textBaseline = 'middle';
-      g.fillStyle = '#050404'; g.fillText(String(held), X + 19, 71); g.fillStyle = held ? '#e6e2d6' : 'rgba(170,165,160,0.55)'; g.fillText(String(held), X + 18, 70); g.textBaseline = 'alphabetic'; }
+      num(g, String(held), X + 16, 70, 2, held ? 'white' : 'dim', 'left'); }   // 지닌 숙련: 도트 숫자
   }
   function pause(g, b) {
     const c = memo('pause', () => art(['.mmmmm.', 'm.....d', 'm.l.l.d', 'm.l.l.d', 'm.l.l.d', 'm.....d', '.ddddd.'].map(r => r.replace(/\./g, (m, i) => 'k')).map((r, j) => (j === 0 || j === 6) ? r.replace(/^k|k$/g, '.') : r), SP));
     g.globalAlpha = 0.9; blit(g, c, b.x, b.y); g.globalAlpha = 1;
   }
-  function place(g, x, y, text) {   // 장소 이름 + 아래 은 도트 선(오른쪽으로 갈수록 진함)
+  function place(g, x, y, text) {   // 장소 이름 + 아래 은 도트 선(오른쪽으로 갈수록 진함). 끝의 "n/m"은 도트 숫자
+    const m = /^(.*) · (\d+\/\d+)$/.exec(text); if (m) { const w = num(g, m[2], x, y, 2, 'dim', 'right'); text = m[1] + ' ·'; x -= w + 5; }
     g.font = '12px ' + FONT; g.textAlign = 'right'; g.textBaseline = 'middle'; g.fillStyle = '#050404'; g.fillText(text, x + 1, y + 1); g.fillStyle = 'rgba(220,214,200,0.72)'; g.fillText(text, x, y); g.textBaseline = 'alphabetic';
     const w = g.measureText(text).width; for (let i = 0; i < w; i += U * 2) { g.fillStyle = `rgba(190,195,205,${0.6 * i / w})`; g.fillRect(snap(x - w + i), snap(y + 9), U, U); }
   }
@@ -219,5 +236,5 @@ const HUD = (() => {
     g.font = '14px ' + FONT; g.textAlign = 'center'; g.fillStyle = '#050404'; g.fillText(BOSSES[b.stage || 1].name, w / 2 + 1, y - 9);
     g.fillStyle = 'rgba(236,232,222,0.95)'; g.fillText(BOSSES[b.stage || 1].name, w / 2, y - 10);
   }
-  return { bars, disc, glyph, skill, cool, readyGlow, pause, place, boss, pixelize };
+  return { num, bars, disc, glyph, skill, cool, readyGlow, pause, place, boss, pixelize };
 })();

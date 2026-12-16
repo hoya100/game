@@ -21,7 +21,7 @@ const ART = (() => {
   }
   function walls(g, map, V, which, t) {
     const T = TILE, z = V.z, last = map.length - 1, gate = typeof spots !== 'undefined' ? spots.find(s => s.id === 'gate') : null;
-    const CW = g.canvas.width, CH = g.canvas.height;
+    const CW = g.canvas.width, CH = g.canvas.height; VIEW_Z = z;
     for (let ty = 0; ty <= last; ty++) {
       if (typeof which === 'number') { if (ty !== which || ty === last) continue; }   // v6.2: 한 줄만(발 위치 순서에 끼워 그림)
       else if ((which === 'back') === (ty === last)) continue;
@@ -35,13 +35,9 @@ const ART = (() => {
         if (face) {
           PIX.drawFace(g, x0, yt1, x1, yb, tx, ty, ty === last);
           if (ch === 'Q' && map[ty][tx - 1] !== 'Q') castleGate(g, x0, yb, (x1 - x0) * [...map[ty].slice(tx)].findIndex(c => c !== 'Q'), Hh, t);
-          if (ch === 'G') {   // 문: 아치 모양 구멍(던전 입구는 아래로 내려가는 계단, 보스 앞은 안개, 방을 비우기 전엔 창살)
-            const cx = (x0 + x1) / 2, w = (x1 - x0) * 0.8, top = yt1 + (yb - yt1) * 0.12;
-            g.fillStyle = '#4a4855'; g.fillRect(cx - w / 2 - 4, top - 4, w + 8, yb - top + 4);
-            g.fillStyle = '#030305'; g.beginPath(); g.moveTo(cx - w / 2, yb); g.lineTo(cx - w / 2, top + w / 2); g.arc(cx, top + w / 2, w / 2, Math.PI, 0); g.lineTo(cx + w / 2, yb); g.fill();
-            if (gate && gate.fog) fogArch(g, cx, top, yb, w, t, 1);
-            else if (S.mode === 'town') { g.fillStyle = '#1c1c24'; for (let i = 0; i < 4; i++) g.fillRect(cx - w / 2 + 3 + i * 3, yb - (i + 1) * (yb - top) * 0.15, w - 6 - i * 6, 3); fogArch(g, cx, top, yb, w, t, 0.35); }
-            if (S.mode === 'dungeon' && !S.cleared) { g.fillStyle = '#5a5866'; for (let i = 1; i < 5; i++) g.fillRect(cx - w / 2 + i * w / 5 - 1.5, top, 3, yb - top); g.fillRect(cx - w / 2, top + (yb - top) * 0.45, w, 3); }
+          if (ch === 'G') {   // v7.2 문: 각진 도트 돌 아치(계단식 윗변), 던전 입구는 아래로 내려가는 계단, 보스 앞은 도트 안개, 방을 비우기 전엔 창살
+            const top = yt1 + (yb - yt1) * 0.1, open = gate && gate.fog ? 'fog' : S.mode === 'town' ? 'stairs' : 'dark';
+            dotDoor(g, x0, x1, top, yb, t, open, S.mode === 'dungeon' && !S.cleared, Math.max(2, Math.round(3 * z)));
           }
         }
         // 윗면(벽 꼭대기)
@@ -54,19 +50,50 @@ const ART = (() => {
     }
   }
   // v6.2 성문(Q 칸 여러 개): 벽보다 높은 돌 아치 + 내려진 녹슨 쇠창살. 보스방 위쪽 벽
-  function castleGate(g, x0, yb, w, Hh, t) {
-    const h = Hh * 2.1, top = yb - h, u = Math.max(1, Math.round(w / 48)), cx = x0 + w / 2, aw = w * 0.74, at = top + h * 0.22;
-    g.fillStyle = '#1e1c22'; g.fillRect(x0 - 3 * u, top - 4 * u, w + 6 * u, h + 4 * u);   // 바깥 돌틀
-    g.fillStyle = '#3a3742'; for (let i = 0; i < 9; i++) { const yy = top + i * h / 9; g.fillRect(x0 - 3 * u, yy, 6 * u, h / 9 - u); g.fillRect(x0 + w - 3 * u, yy, 6 * u, h / 9 - u); }
-    g.fillStyle = '#2c2a33'; g.fillRect(x0 + 3 * u, top, w - 6 * u, at - top + aw / 2);
-    g.fillStyle = '#46434f'; for (let i = 0; i < 7; i++) { const a = Math.PI + (i + 0.5) / 7 * Math.PI; g.fillRect(cx + Math.cos(a) * (aw / 2 + 5 * u) - 4 * u, at + aw / 2 + Math.sin(a) * (aw / 2 + 5 * u) - 3 * u, 8 * u, 6 * u); }   // 아치 돌
-    g.fillStyle = '#020203'; g.beginPath(); g.moveTo(cx - aw / 2, yb); g.lineTo(cx - aw / 2, at + aw / 2); g.arc(cx, at + aw / 2, aw / 2, Math.PI, 0); g.lineTo(cx + aw / 2, yb); g.fill();
-    g.save(); g.beginPath(); g.moveTo(cx - aw / 2, yb); g.lineTo(cx - aw / 2, at + aw / 2); g.arc(cx, at + aw / 2, aw / 2, Math.PI, 0); g.lineTo(cx + aw / 2, yb); g.clip();
-    const n = 7; for (let i = 0; i <= n; i++) { const bx = cx - aw / 2 + i * aw / n; g.fillStyle = '#4a3a2e'; g.fillRect(bx - 2 * u, at, 4 * u, yb - at); g.fillStyle = '#7a5a3a'; g.fillRect(bx - 2 * u, at, u, yb - at); }   // 녹슨 창살
-    for (let j = 1; j < 5; j++) { const by = at + j * (yb - at) / 5; g.fillStyle = '#3a2c22'; g.fillRect(cx - aw / 2, by - 2 * u, aw, 4 * u); g.fillStyle = '#6a4c30'; g.fillRect(cx - aw / 2, by - 2 * u, aw, u); }
-    for (let i = 0; i < n; i++) { g.fillStyle = '#5a4030'; g.beginPath(); const bx = cx - aw / 2 + (i + 0.5) * aw / n; g.moveTo(bx - 3 * u, yb - 2 * u); g.lineTo(bx, yb + 4 * u); g.lineTo(bx + 3 * u, yb - 2 * u); g.fill(); }   // 창살 끝 가시
-    g.restore();
-    g.fillStyle = 'rgba(0,0,0,0.45)'; g.fillRect(x0 - 3 * u, yb - 3 * u, w + 6 * u, 3 * u);
+  function castleGate(g, x0, yb, w, Hh, t) {   // v7.2 도트 성문: 계단식 돌 아치 + 각진 쇠창살
+    const u = Math.max(2, Math.round(3 * (VIEW_Z || 1))), h = Hh * 2.1;
+    dotDoor(g, x0 - u * 3, x0 + w + u * 3, yb - h, yb, t, 'dark', 'gate', u, true);
+  }
+  // ---- v7.2 도트 문 ----
+  // 칸(u px) 격자에 문틀을 찍는다: 열린 곳(위쪽 모서리를 계단식으로 깎음) / 돌틀 2칸(돌 덩어리마다 밝기 다름, 위·왼쪽 빛, 오른쪽·아래 그늘) / 검은 외곽선 / 머릿돌
+  const BYR = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + 0.5) / 16);
+  const hsh2 = (a, b) => { let n = (a * 374761393 + b * 668265263) | 0; n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
+  let VIEW_Z = 1;
+  function dotDoor(g, X0, X1, Y0, Yb, t, open, bars, u, big) {
+    const C = Math.max(8, Math.round((X1 - X0) / u)), Rw = Math.max(8, Math.round((Yb - Y0) / u)), ox = Math.round((X0 + X1) / 2 - C * u / 2), oy = Math.round(Yb - Rw * u);
+    const F = big ? 3 : 2, oL = F + (big ? 1 : 1), oR = C - oL, oT = F + 1, steps = big ? 3 : 2, sw = big ? 2 : Math.max(1, Math.round((oR - oL) / 6));
+    const topOf = i => { const d = Math.min(i - oL, oR - 1 - i); return oT + Math.max(0, steps - Math.floor(d / sw)); };   // 계단식 윗변
+    const isOpen = (i, j) => i >= oL && i < oR && j >= topOf(i) && j < Rw;
+    const isFrame = (i, j) => { if (isOpen(i, j) || i < 0 || i >= C || j < 0 || j >= Rw) return false; for (let dy = -F; dy <= F; dy++) for (let dx = -F; dx <= F; dx++) if (isOpen(i + dx, j + dy)) return true; return false; };
+    const R = (i, j, w, h, c) => { g.fillStyle = c; g.fillRect(ox + i * u, oy + j * u, w * u, h * u); };
+    const STONE = ['#2a2830', '#3a3742', '#4a4653', '#5c5866', '#726e7c', '#8e8a98'];
+    for (let j = -1; j <= Rw; j++) for (let i = -1; i <= C; i++) {
+      if (isFrame(i, j)) {
+        const bi = Math.floor((i + (Math.floor(j / 2) % 2) * 1) / 2), bj = Math.floor(j / 2), base = 2 + Math.floor(hsh2(bi, bj) * 2);   // 돌 덩어리(2×2칸, 줄마다 엇갈림)
+        let lv = base; if (!isFrame(i, j - 1) && !isOpen(i, j - 1)) lv += 2; else if (!isFrame(i - 1, j) && !isOpen(i - 1, j)) lv += 1;
+        if (isOpen(i + 1, j) || isOpen(i, j + 1)) lv -= 1; if (!isFrame(i + 1, j) && !isOpen(i + 1, j)) lv -= 1;
+        if ((i + (Math.floor(j / 2) % 2)) % 2 === 1 && j % 2 === 1) lv -= 1;   // 줄눈
+        R(i, j, 1, 1, STONE[Math.max(0, Math.min(5, lv))]);
+      } else if (!isOpen(i, j) && (isFrame(i - 1, j) || isFrame(i + 1, j) || isFrame(i, j - 1))) R(i, j, 1, 1, '#08070a');   // 검은 외곽선
+    }
+    { const kx = Math.floor(C / 2) - 1; R(kx, oT - F, 2, F, '#5c5866'); R(kx, oT - F, 2, 1, '#848090'); R(kx + 1, oT - F + 1, 1, F - 1, '#3c3944'); }   // 머릿돌
+    // 열린 곳
+    const tt = Math.floor(t * 8);
+    for (let j = 0; j < Rw; j++) for (let i = oL; i < oR; i++) { if (!isOpen(i, j)) continue;
+      const depth = (j - topOf(i)) / (Rw - oT); let c = '#030305';
+      if (open === 'stairs') { const st = Math.floor(depth * 5); if (j >= topOf(i) + 1 && (j - oT) % 3 === 0 && i > oL && i < oR - 1) c = ['#1a1a22', '#16161d', '#121218', '#0e0e13', '#0a0a0e'][Math.min(4, st)]; else if ((j - oT) % 3 === 1) c = '#060608'; }
+      R(i, j, 1, 1, c);
+      if (open === 'fog' || open === 'stairs') {   // 도트 안개: 아래에서 위로 흐르는 덩어리, 점 섞기 3단
+        const n = 0.5 + 0.5 * Math.sin(i * 0.9 + tt * 0.35 + Math.sin(j * 0.7 - tt * 0.5) * 1.6) * Math.sin(j * 0.45 - tt * 0.3), I = (open === 'fog' ? 0.55 + 0.45 * depth : 0.4 + 0.3 * depth) * n;
+        const q = Math.floor(I * 3 + BYR[(j & 3) * 4 + (i & 3)] - 0.5); if (q > 0) R(i, j, 1, 1, ['#3a3e4a', '#7a808e', '#c8ccd6'][Math.min(2, q - 1)]);
+      }
+    }
+    if (bars) {   // 창살: 3칸마다 세로, 가운데 가로 하나. 왼쪽 한 줄 밝게
+      const top = oT, mid = Math.round((top + Rw) / 2), rust = bars === 'gate';
+      for (let i = oL + 1; i < oR; i += 3) for (let j = topOf(i); j < Rw; j++) { R(i, j, 1, 1, rust ? '#4a3a2e' : '#4e4c58'); if (j > topOf(i)) R(i, j, 1, 1, rust ? (i % 2 ? '#7a5a3a' : '#5e4632') : '#6e6c7a'); }
+      for (const jj of rust ? [mid - 3, mid + 2] : [mid]) for (let i = oL; i < oR; i++) if (isOpen(i, jj)) { R(i, jj, 1, 1, rust ? '#6a4c30' : '#5e5c6a'); R(i, jj + 1, 1, 1, rust ? '#3a2c22' : '#2e2c36'); }
+    }
+    R(0, Rw - 1, C, 1, 'rgba(0,0,0,0.35)');
   }
   // 안개 문: 부드러운 안개 덩어리가 아치 안에서 천천히 소용돌이친다(겹겹이, 가장자리 빛)
   let puff = null;
@@ -121,13 +148,20 @@ const ART = (() => {
       const behind = p && p.y < (o.ty + 1) * T && p.y > (o.ty - 4) * T && Math.abs(p.x - o.x) < T * 1.7;
       g.globalAlpha = behind ? 0.5 : 1; PIX.drawBuilding(g, V, o, t); g.globalAlpha = 1; return;
     }
-    if (o.ch === 'C') {   // 화톳불: 돌 둘레 + 엇갈린 장작 + 일렁이는 불
-      const cx = V.sx(o.x), cy = V.sy(py + T / 2);
-      g.fillStyle = '#3a3640'; for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283; g.fillRect(cx + Math.cos(a) * 17 * z - 3 * z, cy + Math.sin(a) * 17 * z * V.K - 2.5 * z, 6 * z, 5 * z); }
-      g.fillStyle = '#4a3020'; g.save(); g.translate(cx, cy); g.rotate(0.45); g.fillRect(-14 * z, -3 * z, 28 * z, 6 * z); g.rotate(-0.9); g.fillRect(-14 * z, -3 * z, 28 * z, 6 * z); g.restore();
-      for (let i = 0; i < 3; i++) { const f = 1 + Math.sin(t * (9 + i * 3) + i) * 0.18, w = (12 - i * 3.5) * z, h = (30 - i * 8) * z * f;
-        g.fillStyle = ['#c8501e', '#ff8a2a', '#ffd27a'][i]; g.beginPath(); g.moveTo(cx - w, cy); g.quadraticCurveTo(cx - w * 0.6, cy - h * 0.6, cx + Math.sin(t * 5 + i) * 2 * z, cy - h); g.quadraticCurveTo(cx + w * 0.6, cy - h * 0.6, cx + w, cy); g.fill(); }
-      for (let i = 0; i < 4; i++) { const k = (t * 0.7 + i / 4) % 1; g.fillStyle = `rgba(255,200,120,${1 - k})`; g.fillRect(cx + Math.sin(i * 7 + t) * 8 * z, cy - 20 * z - k * 40 * z, 2 * z, 2 * z); }
+    if (o.ch === 'C') {   // v7.2 화톳불: 도트 돌 둘레 + 계단식 장작 + 도트 불꽃(색 5단 + 점 섞기, 1/12초씩 끊어 일렁임) + 튀는 불티
+      const u = Math.max(2, Math.round(3 * z)), cx = Math.round(V.sx(o.x) / u) * u, cy = Math.round(V.sy(py + T / 2) / u) * u, ts = Math.floor(t * 12);
+      const R = (i, j, c) => { g.fillStyle = c; g.fillRect(cx + i * u, cy + j * u, u, u); };
+      for (let k = 0; k < 10; k++) { const a = k / 10 * 6.283, i = Math.round(Math.cos(a) * 6.2), j = Math.round(Math.sin(a) * 6.2 * V.K) + 1;   // 돌 둘레
+        R(i - 1, j - 1, '#08070a'); R(i, j - 1, '#08070a'); R(i - 1, j, '#4a4653'); R(i, j, '#36333d'); R(i - 1, j - 1, '#6a6674'); }
+      for (let k = -5; k <= 5; k++) { R(k, Math.round(k * 0.35), '#2a1a10'); R(k, Math.round(k * 0.35) - 1, k < 0 ? '#6a4228' : '#4e3020'); R(k, Math.round(-k * 0.35) + 1, '#2a1a10'); R(k, Math.round(-k * 0.35), k > 0 ? '#5a3820' : '#4e3020'); }   // 엇갈린 장작
+      const RAMP = ['#4a140a', '#a8401a', '#f08a34', '#ffd27a', '#fff4d0'], BY = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+      const nz = (i, j) => { let n = (i * 73856093 ^ j * 19349663 ^ ts * 83492791) | 0; n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
+      for (let j = 0; j < 16; j++) { const h = j / 15, wd = 5.2 * Math.pow(1 - h, 0.75) + 0.3, off = Math.sin(j * 0.45 - ts * 0.8) * h * 2.2;
+        for (let i = -7; i <= 7; i++) { const d = Math.abs(i + 0.5 - off) / wd; if (d > 1.15) continue;
+          let I = (1 - d) * 1.05 * (1 - h * 0.45) + (nz(i, j) - 0.5) * 0.35 * (0.4 + h); if (h > 0.55 && nz(i, j >> 1) < 0.35) I -= 0.4;   // 위쪽은 혀 모양으로 끊긴다
+          const q = Math.floor(I * 5 + BY[((j & 3) * 4) + (i & 3)] / 16 - 0.5); if (q < 0) continue; R(i, -j, RAMP[Math.min(4, q)]); } }
+      for (let k = 0; k < 6; k++) { const ph = ((ts / 12) * 0.9 + k / 6) % 1, i = Math.round(Math.sin(k * 7.3 + ph * 4) * 3), j = -16 - Math.floor(ph * 14);   // 불티
+        if (ph < 0.85) R(i, j, ph < 0.4 ? '#ffd27a' : ph < 0.65 ? '#f08a34' : '#a8401a'); }
     }
   }
   function chest(g, V, c, t, d) {   // 숨은 상자: 어두운 구석. 가까우면 반짝임

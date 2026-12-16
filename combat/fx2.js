@@ -3,7 +3,7 @@
 // - 검은 연기·그을음은 따로(보통 합성), 빛은 더하기 합성
 'use strict';
 const FX2 = (() => {
-  const A = document.createElement('canvas'), N = document.createElement('canvas'), a = A.getContext('2d'), n = N.getContext('2d');
+  const A = document.createElement('canvas'), N = document.createElement('canvas'), a = A.getContext('2d', { willReadFrequently: true }), n = N.getContext('2d', { willReadFrequently: true });
   let PX = 4;
   // ---------- 성질 양식 ----------
   // c: 바깥 빛, core: 속 심, smoke: 연기색(null이면 없음), mote: 튀는 것, dark: 속이 검은 성질
@@ -153,16 +153,28 @@ const FX2 = (() => {
   function circle(g, r) {
     const k = 1 - r.t / r.max, el = (r.els || [])[0] || 'none', st = es(el), t = performance.now() / 1000, R = r.r;
     add(g, () => {
-      const gr = g.createRadialGradient(r.x, r.y, 0, r.x, r.y, R); gr.addColorStop(0, `rgba(${rgb(st.c)},${0.05 + 0.35 * k})`); gr.addColorStop(1, `rgba(${rgb(st.c)},0.04)`);
+      const gr = g.createRadialGradient(r.x, r.y, 0, r.x, r.y, R); gr.addColorStop(0, `rgba(${rgb(st.c)},${0.05 + 0.22 * k})`); gr.addColorStop(1, `rgba(${rgb(st.c)},0.02)`);
       g.fillStyle = gr; g.beginPath(); g.arc(r.x, r.y, R * k, 0, 7); g.fill();
-      g.strokeStyle = st.c; g.globalAlpha = 0.85; g.lineWidth = 1.2; g.beginPath(); g.arc(r.x, r.y, R, 0, 7); g.stroke(); g.globalAlpha = 0.55; g.beginPath(); g.arc(r.x, r.y, R * 0.74, 0, 7); g.stroke();
+      g.strokeStyle = st.c; g.globalAlpha = 1; g.lineWidth = 3; g.beginPath(); g.arc(r.x, r.y, R, 0, 7); g.stroke(); g.globalAlpha = 0.7; g.lineWidth = 2; g.beginPath(); g.arc(r.x, r.y, R * 0.74, 0, 7); g.stroke();
       const n = 8, sz = R * 0.09;   // 고리 사이 룬 글자(ART.RUNES 획)
-      g.globalAlpha = 0.9; g.lineWidth = 1; g.strokeStyle = st.core;
+      g.globalAlpha = 1; g.lineWidth = 2.2; g.strokeStyle = st.core;
       for (let i = 0; i < n; i++) { const an = i / n * 6.283 + t * 0.7, cx = r.x + Math.cos(an) * R * 0.87, cy = r.y + Math.sin(an) * R * 0.87, sk = ART.RUNES[RK[i]] || [];
         g.beginPath(); for (const s2 of sk) s2.forEach(([x, y], j) => { const X = cx + x * sz, Y = cy + y * sz; j ? g.lineTo(X, Y) : g.moveTo(X, Y); }); g.stroke(); }
-      g.globalAlpha = 1; bloom(g, r.x, r.y, R * 0.9, st.c, 0.15 + k * 0.45);
-      if (k > 0.8) { const q = (k - 0.8) * 5, lg = g.createLinearGradient(0, r.y, 0, r.y - 140); lg.addColorStop(0, st.core); lg.addColorStop(0.3, st.c); lg.addColorStop(1, 'rgba(0,0,0,0)'); g.globalAlpha = q; g.fillStyle = lg; g.fillRect(r.x - R * 0.35 * q, r.y - 140, R * 0.7 * q, 140); g.globalAlpha = 1; }
+      g.globalAlpha = 1; bloom(g, r.x, r.y, R * 0.6, st.c, 0.1 + k * 0.3);
+      if (k > 0.8) pillar(g, r, (k - 0.8) * 5, st, t);
     });
+  }
+  // v7.2 솟는 빛기둥: 도트 줄기 여러 가닥(가운데 높고 밝게) + 위로 올라가는 밝은 띠 + 꼭대기에서 부서져 튀는 조각. 시간은 1/15초씩 끊는다
+  function pillar(g, r, q, st, t) {
+    const ts = Math.floor(t * 15) / 15, R = r.r, u = 3, H = 230 * Math.min(1, q * 1.6), cols = Math.max(3, Math.round(R * 0.3 / u)), seed = (r.x * 7 + r.y * 13) | 0;
+    const hsh = n => { n = Math.imul(n ^ (n >>> 15), 2246822519); n = Math.imul(n ^ (n >>> 13), 3266489917); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
+    for (let i = -cols; i <= cols; i++) { const e = Math.abs(i) / cols, h = H * (1 - e * e * 0.7) * (0.85 + 0.15 * hsh(seed + i * 31 + Math.floor(ts * 15)));
+      const x = r.x + i * u - u / 2;
+      g.globalAlpha = e < 0.25 ? 0.75 : 0.25 + 0.4 * (1 - e); g.fillStyle = e < 0.25 ? st.core : st.c; g.fillRect(x, r.y - h, u, h);
+      for (let b = 0; b < 4; b++) { const yy = ((ts * 220 + b * 45 + (i & 1) * 9) % h); g.globalAlpha = 0.45 * (1 - e); g.fillStyle = st.core; g.fillRect(x, r.y - yy - u * 2, u, u * 2); }   // 오르는 띠
+      if (hsh(seed + i * 17) > 0.45) { const fy = ((ts * 160 + hsh(seed + i) * 80) % 60); g.globalAlpha = 1 - fy / 60; g.fillStyle = st.mote; g.fillRect(x, r.y - h - fy - u, u, u); } }   // 꼭대기 조각
+    g.globalAlpha = 0.8; g.fillStyle = st.c; g.fillRect(r.x - (cols + 2) * u, r.y - u, (cols * 2 + 4) * u, u * 2);   // 밑동 빛
+    g.globalAlpha = 1;
   }
   // 그을음·연기(보통 합성): 검고 둥근 덩어리가 퍼지며 옅어진다
   function smokeDraw(g) {
@@ -176,7 +188,30 @@ const FX2 = (() => {
     if (f.type === 'nova') { motes(f.x, f.y, st, 14, 1.2, 1.4); }
   }
 
+  // 빛 층: 밝기(가장 센 채널)를 5칸 계단으로, 색조는 그대로 두고 어두운 칸은 짙게·밝은 칸은 흰빛으로 기운다
+  // 그늘 층: 짙기를 점 섞기로 켜고 끄며 2단(옅은 그늘·짙은 그늘)
+  const BY = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + 0.5) / 16);
+  const LV = [0, 0.36, 0.64, 0.88, 1], WH = [0, 0, 0.04, 0.22, 0.62];
+  let dirty = false;
+  function quantize(a, n, W, H) {
+    if (!dirty) return;
+    const im = a.getImageData(0, 0, W, H), d = im.data;
+    for (let y = 0, o = 0; y < H; y++) for (let x = 0; x < W; x++, o += 4) {
+      const al = d[o + 3] / 255; if (!al) continue; const r = d[o] * al, gg = d[o + 1] * al, b = d[o + 2] * al, m = r > gg ? (r > b ? r : b) : (gg > b ? gg : b); if (m < 6) { d[o + 3] = 0; continue; }   // 투명도를 곱해 실제 밝기로
+      const I = m / 255 * 1.35, q = Math.floor(I * 4.4 + BY[(y & 3) * 4 + (x & 3)] - 0.85), i = q < 0 ? 0 : q > 4 ? 4 : q;
+      if (!i) { d[o] = d[o + 1] = d[o + 2] = d[o + 3] = 0; continue; }
+      const k = LV[i] * 255 / m, w = WH[i];
+      d[o] = r * k + (255 - r * k) * w; d[o + 1] = gg * k + (255 - gg * k) * w; d[o + 2] = b * k + (255 - b * k) * w; d[o + 3] = 255; }
+    a.putImageData(im, 0, 0);
+    const sm = n.getImageData(0, 0, W, H), e = sm.data;
+    for (let y = 0, o = 0; y < H; y++) for (let x = 0; x < W; x++, o += 4) { const al = e[o + 3] / 255; if (!al) continue;
+      if (al * 1.25 < BY[(y & 3) * 4 + (x & 3)]) { e[o + 3] = 0; continue; }
+      const deep = al > 0.55, f = deep ? 0.55 : 1; e[o] *= f; e[o + 1] *= f; e[o + 2] *= f; e[o + 3] = deep ? 235 : 170; }
+    n.putImageData(sm, 0, 0);
+  }
+
   function draw(g) {
+    dirty = true;   // 그린 게 없으면 빈 캔버스라 금방 끝난다
     PX = Math.max(3, Math.round(3 * cam.z * 0.85));
     const W = Math.ceil(vw / PX), H = Math.ceil(vh / PX);
     if (A.width !== W || A.height !== H) { A.width = N.width = W; A.height = N.height = H; }
@@ -192,6 +227,13 @@ const FX2 = (() => {
     if (typeof drawVerbs === 'function') drawVerbs(a);
     for (const b of S.pshots) { sT(a, b.x, b.y, 14); if (b.look) shot(a, b); else ART.pshot(a, b); }
     for (const f of S.fx) if (f.type === 'spark') { sT(a, f.x, f.y, 14); ART.spark(a, f); }
+    // v7.2 빛나는 입자(불티·재)도 이 층에서 같은 굵기로
+    a.setTransform(1, 0, 0, 1, 0, 0); a.globalCompositeOperation = 'lighter';
+    for (const q of S.parts || []) { if (!q.glow) continue; const k = q.life / q.max, s = Math.max(1, Math.round(q.size * cam.z / PX));
+      a.globalAlpha = Math.min(1, k * 1.5); a.fillStyle = q.color; a.fillRect(Math.round(scrX(q.x) / PX - s / 2), Math.round((scrY(q.y) - q.z * cam.z) / PX - s / 2), s, s); }
+    a.globalAlpha = 1; a.globalCompositeOperation = 'source-over';
+    // v7.2 색 계단: 부드럽게 그린 빛·그늘을 fx3처럼 끊긴 색 단계 + 4×4 점 섞기로 바꾼다
+    quantize(a, n, W, H);
     // 작은 캔버스 → 화면(가장 가까운 점으로 키움)
     const o = g.imageSmoothingEnabled; g.setTransform(1, 0, 0, 1, 0, 0); g.imageSmoothingEnabled = false;
     g.drawImage(N, 0, 0, W * PX * dpr, H * PX * dpr);
