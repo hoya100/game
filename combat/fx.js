@@ -121,14 +121,18 @@
   function rune(g, r) {
     const k = 1 - r.t / r.max, col = ELEMENTS[r.els[0]] ? (r.els[0] === 'none' ? '#cfd8ff' : ELEMENTS[r.els[0]].color) : '#cfd8ff', c = rgb(col), t = performance.now() / 1000;
     if (r.fist) {
-      add(g, () => { bloom(g, r.x, r.y, r.r * 0.9, col, 0.25 + k * 0.5);
-        g.strokeStyle = `rgba(${c},${0.9 * (1 - k * 0.5)})`; g.lineWidth = 2; for (let i = 0; i < 6; i++) { const an = i / 6 * 6.283 + 0.4; g.beginPath(); g.moveTo(r.x, r.y); g.lineTo(r.x + Math.cos(an) * r.r * 0.7 * Math.min(1, k * 2), r.y + Math.sin(an) * r.r * 0.35 * Math.min(1, k * 2)); g.stroke(); } });
-      const h = 44 * Math.pow(k, 0.6), w = 15;
-      g.fillStyle = 'rgba(0,0,0,0.45)'; g.beginPath(); g.ellipse(r.x, r.y + 2, w * 1.4, 6, 0, 0, 7); g.fill();
-      const gr = g.createLinearGradient(r.x - w, 0, r.x + w, 0); gr.addColorStop(0, '#6c6876'); gr.addColorStop(0.5, '#4a4752'); gr.addColorStop(1, '#2a2830');
-      g.fillStyle = gr; g.beginPath(); g.moveTo(r.x - w, r.y); g.lineTo(r.x - w * 0.7, r.y - h); g.lineTo(r.x - w * 0.1, r.y - h - 8 * k); g.lineTo(r.x + w * 0.6, r.y - h + 2); g.lineTo(r.x + w, r.y); g.closePath(); g.fill();
-      g.strokeStyle = '#141218'; g.lineWidth = 1.5; g.stroke();
-      add(g, () => { g.strokeStyle = col; g.globalAlpha = 0.9; g.lineWidth = 1.5; g.beginPath(); g.moveTo(r.x - 3, r.y - 2); g.lineTo(r.x + 2, r.y - h * 0.5); g.lineTo(r.x - 1, r.y - h * 0.85); g.stroke(); g.globalAlpha = 1; });
+      add(g, () => { g.fillStyle = col; const L = r.r * 0.7 * Math.min(1, k * 2);   // v7.2 갈라진 땅: 도트로 찍은 금 6갈래(끝으로 갈수록 성기게)
+        for (let i = 0; i < 6; i++) { const an = i / 6 * 6.283 + 0.4; for (let d = 6; d < L; d += 3) { g.globalAlpha = (1 - d / (L + 1)) * (1 - k * 0.4); if (d > L * 0.6 && (d / 3 | 0) % 2) continue;
+          g.fillRect(Math.round((r.x + Math.cos(an) * d) / 3) * 3, Math.round((r.y + Math.sin(an) * d * 0.5) / 3) * 3, 3, 3); } } g.globalAlpha = 1; });
+      // v7.2 도트 돌기둥: 3단위 칸으로 쌓고, 칸마다 꼭대기 높이가 달라 들쭉날쭉. 왼쪽 밝게·오른쪽 어둡게, 검은 외곽선, 금 사이로 성질 빛
+      const u = 3, H = Math.round(44 * Math.pow(k, 0.6) / u) * u, NC = 10, TOP = [2, 4, 6, 7, 8, 8, 6, 5, 3, 1], x0 = Math.round(r.x / u) * u - NC / 2 * u, yb = Math.round(r.y / u) * u;
+      g.fillStyle = 'rgba(0,0,0,0.5)'; g.fillRect(x0 - u * 2, yb - u, (NC + 4) * u, u * 2);
+      for (let i = 0; i < NC; i++) { const h = Math.max(u, H - (8 - TOP[i]) * u * 0.9 * Math.min(1, H / 30)); g.fillStyle = '#0e0d12'; g.fillRect(x0 + i * u - u, yb - h - u, u * 3, h + u); }
+      for (let i = 0; i < NC; i++) { const h = Math.max(u, H - (8 - TOP[i]) * u * 0.9 * Math.min(1, H / 30)), hy = Math.round((yb - h) / u) * u;
+        g.fillStyle = i < 3 ? '#7c7886' : i < 7 ? '#55515e' : '#36333d'; g.fillRect(x0 + i * u, hy, u, yb - hy);
+        g.fillStyle = i < 3 ? '#a29eac' : i < 7 ? '#77737f' : '#4a4652'; g.fillRect(x0 + i * u, hy, u, u);   // 꼭대기 빛
+        for (let j = 1; j * u * 4 < yb - hy; j++) if ((i + j) % 3 === 0) { g.fillStyle = '#2a2830'; g.fillRect(x0 + i * u, hy + j * u * 4, u, u); } }   // 돌 결
+      add(g, () => { g.fillStyle = col; const L = Math.floor(H / u * 0.8); for (let j = 0; j < L; j++) { const cxp = x0 + (4 + ((j >> 1) % 2)) * u; g.globalAlpha = 0.9 - j / L * 0.5; g.fillRect(cxp, yb - (j + 1) * u, u, u); } g.globalAlpha = 1; });
       once(r, () => { for (let i = 0; i < 10; i++) { const an = Math.PI + Math.random() * Math.PI; part(r.x, r.y, 4, Math.cos(an) * 120, Math.sin(an) * 160, 140, 0.5, i % 2 ? '#5a5660' : col, 3, i % 2 === 0); } });
       return;
     }

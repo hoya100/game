@@ -175,7 +175,8 @@ function updateParts(dt) {
 function drawParts(glow) {
   if (!S.parts) return; screenT(); if (glow) g.globalCompositeOperation = 'lighter';
   for (const q of S.parts) { if (!!q.glow !== glow) continue; const k = q.life / q.max, z = cam.z, sz = q.size * z * (q.dust ? 1 + (1 - k) * 2 : 1);
-    g.globalAlpha = q.dust ? k * 0.35 : Math.min(1, k * 1.5); g.fillStyle = q.color; g.fillRect(scrX(q.x) - sz / 2, scrY(q.y) - q.z * z - sz / 2, sz, sz); }
+    const u = 3 * z, s2 = Math.max(u, Math.round(sz / u) * u);   // v7.2 도트 격자에 맞추고 투명도는 3단
+    g.globalAlpha = Math.ceil((q.dust ? k * 0.35 : Math.min(1, k * 1.5)) * 3) / 3; g.fillStyle = q.color; g.fillRect(Math.round((scrX(q.x) - s2 / 2) / u) * u, Math.round((scrY(q.y) - q.z * z - s2 / 2) / u) * u, s2, s2); }
   g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
 }
 // 보스가 패턴을 끝내면 숨을 고르는 틈이 생긴다(이때 치면 ×1.3)
@@ -203,7 +204,7 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { keys[e.code] = false; });
 const pauseBtn = () => ({ id: 'pause', x: vw - 22, y: 22, r: 16 });
 function buttons() {   // 화면 좌표(CSS px). 오른손 엄지 한 덩어리: 큰 공격 + 왼쪽 회피 + 위쪽 부채꼴 스킬·궁극기
-  const r = Math.max(34, Math.min(vw, vh) * 0.1);
+  const r = Math.max(34, Math.min(vw, vh) * 0.1) * (PREF.btn || 0.9);   // v7.3 버튼 크기(일시정지 창에서 조절, 기본 0.9)
   if (S && S.mode === 'town') {   // 마을: 회피 + 가까운 곳에 들어가기 버튼만
     const sp = nearSpot(), out = [{ id: 'dodge', x: vw - r * 4.0, y: vh - r * 1.2, r: r * 0.95, label: '구르기' }];
     if (sp) out.push({ id: 'act', x: vw - r * 1.5, y: vh - r * 1.5, r: r * 1.1, label: sp.act, locked: sp.locked });
@@ -730,7 +731,7 @@ function draw() {
   const SL = S.mode === 'dungeon' ? STAGE_LIGHT[S.stage] || {} : {};
   screenT(); ART.grade(g, vw, vh, SL.grade);   // 화면 전체: 차갑게 가라앉힌 색 + 가장자리 어둠(횃불 빛은 그 위에 따뜻하게)
   floorT(); ART.darkness(g, lights, S.t, S.mode === 'town' ? townDark() : (STAGE_INFO[S.stage].dark || (S.stage === 2 ? 0.86 : 0.82)) * 0.8 * (SL.darkK || 1), PREF.low, viewRect(), SL.c ? SL : null);   // v4.5: 더 다크하게(사용자 요청)
-  drawParts(false); drawParts(true);
+  drawParts(false);   // v7.2: 빛나는 입자는 FX2 도트 층에서(색 계단)
   // 빛나는 이펙트는 어둠 위에 그린다(어둠에 묻히지 않게)
   FX2.draw(g);   // v5.8: 이펙트는 도트 층에서(고유 모양·성질 양식·합체 섞기)
   screenT(); for (const t of torches) ART.torch(g, V, t.x, S.t, t.y + 18);
