@@ -268,7 +268,7 @@ function tryAct(id) {
     const i = +id.slice(5); if (p.silenced > 0) return true;
     if (S.skillCd[i] > 0) return true;
     if (p.casting > 0 || p.lunge || p.leap || p.dodging > 0 || p.recover > 0 || p.stamina < CFG.stamina.skill) return false;
-    castSkill(i); if (S.skillCd[i] > 0) { useStam(CFG.stamina.skill); p.recover = CFG.recover; SND.play('skill'); } return true;
+    castSkill(i); if (S.skillCd[i] > 0) { useStam(CFG.stamina.skill); p.recover = CFG.recover; } return true;
   }
   if (id === 'dodge') {
     if (p.casting > 0 || p.lunge || p.dodging > 0 || p.recover > 0) return false;   // 휘두르는 중: 저장했다가 끝나면 구른다
@@ -290,7 +290,7 @@ function tryAct(id) {
     let dmg = A.dmg * (power ? nextHitMul() : 1) * atkDmgMul() * subDmgMul();
     if (Math.random() < critChance(A)) dmg *= 2;
     if (p.ambush) { dmg *= 3; p.ambush = false; S.stealth = 0; }   // 은신 중 첫 공격
-    SND.play(A.kind === 'melee' ? 'swing' : 'cast');
+    SND.play(A.kind === 'command' ? 'command' : A.kind === 'ranged' ? 'cast' : PROG.job === 'rogue' ? 'swingLight' : 'swingHeavy');
     if (A.kind === 'command') { commandShot(A, dmg); return true; }
     if (A.kind === 'ranged') {
       const c = rangedCount(), sp = A.speed * rangedMul();
@@ -473,7 +473,7 @@ function update(rdt) {
       } else if (e.state === 'windup') {
         if (e.timer > c.windup * 0.25) e.aim = toP;
         if (e.timer <= 0) {
-          S.shots.push({ x: e.x, y: e.y, vx: Math.cos(e.aim) * c.shot, vy: Math.sin(e.aim) * c.shot, r: 7, dmg: c.damage, dir: e.aim });
+          S.shots.push({ x: e.x, y: e.y, vx: Math.cos(e.aim) * c.shot, vy: Math.sin(e.aim) * c.shot, r: 7, dmg: c.damage, dir: e.aim }); SND.play('throwShot');
           e.state = 'move'; e.timer = c.rest;
         }
       }
@@ -577,7 +577,7 @@ function updateBoss(b, dt, d, toP) {
     if (b.timer <= 0) {
       const n = P2 ? B.fan.n2 : B.fan.n;
       for (let i = 0; i < n; i++) { const a = b.aim + (i - (n - 1) / 2) * B.fan.spread;
-        S.shots.push({ x: b.x, y: b.y, vx: Math.cos(a) * B.fan.speed, vy: Math.sin(a) * B.fan.speed, r: 8, dmg: B.fan.damage, dir: a }); }
+        S.shots.push({ x: b.x, y: b.y, vx: Math.cos(a) * B.fan.speed, vy: Math.sin(a) * B.fan.speed, r: 8, dmg: B.fan.damage, dir: a }); SND.play('throwShot'); }
       if (--b.volley > 0) { b.timer = B.fan.windup * 0.7; } else { b.state = 'idle'; b.timer = P2 ? B.idle2 : B.idle; }
     }
   } else if (b.state === 'shield') {   // 방패를 들고 천천히 돈다(페이즈 2는 다가옴). 앞을 치면 막고 발밑을 밀쳐 냄
@@ -649,7 +649,7 @@ function updateBoss2(b, dt, d, toP) {
     if (!b.locked) { b.tx = p.x; b.ty = p.y; if (b.timer <= B.scythe.windup * 0.35) { b.locked = true; S.slams.push({ x: b.tx, y: b.ty, r: B.scythe.r, t: b.timer, max: B.scythe.windup * 0.35, dmg: B.scythe.damage }); } }   // 자리가 고정되면 일반 예고 원으로
     if (b.timer <= 0) bossRest(b, P2 ? B.idle2 : B.idle);
   } else if (b.state === 'pool') {
-    if (b.timer <= 0) { S.pools.push({ x: p.x + (Math.random() - 0.5) * 60, y: p.y + (Math.random() - 0.5) * 60, r: B.pool.r, t: B.pool.life, max: B.pool.life });
+    if (b.timer <= 0) { SND.play('pool'); S.pools.push({ x: p.x + (Math.random() - 0.5) * 60, y: p.y + (Math.random() - 0.5) * 60, r: B.pool.r, t: B.pool.life, max: B.pool.life });
       if (--b.count > 0) b.timer = 0.45; else bossRest(b, P2 ? B.idle2 : B.idle); }
   } else if (b.state === 'raise') {
     if (b.timer <= 0) { const n = P2 ? B.raise.n2 : B.raise.n;

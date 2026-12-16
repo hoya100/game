@@ -1,4 +1,4 @@
-// 소리 v7.4(v7.5 더 낮고 어둡게, v7.7 스킬·마법진·폭발·소환 등 동작마다 소리): 파일 없이 Web Audio로 합성하는 효과음. 다른 게임의 소리 파일은 쓰지 않고, 소울류 소리의 "성격"만 참고했다
+// 소리 v7.4(v7.5 더 낮고 어둡게, v7.8 기술 코드에서 동작마다 직접 소리): 파일 없이 Web Audio로 합성하는 효과음. 다른 게임의 소리 파일은 쓰지 않고, 소울류 소리의 "성격"만 참고했다
 // (묵직하고 짧은 타격, 살·쇠·돌 구분, 둔탁한 막기, 맑은 쇳소리 한 번, 낮은 종, 돌바닥 걸음, 아주 약한 동굴 바람·물방울).
 // 소리만으로 정보를 주지 않는다(눈에 보이는 것에 덧붙이기만). 일시정지 창에서 끔/작게/보통/크게.
 'use strict';
@@ -178,9 +178,23 @@ const SND = (() => {
     erupt() { thud(58, 0.3, 0.3); noise(0.25, 'bandpass', 900, 300, 0.1, 1.2, 0, 1); crackle(7, 0.25, 0.05); },
     ignite() { noise(0.3, 'lowpass', 200, 900, 0.07, 0.8, 0, 0.5, 0.04, brown); crackle(3, 0.2, 0.03, 0.05); },
     freeze() { partials(rv(520), [1, 1.73, 2.61], [1, 0.4, 0.15], 0.25, 0.035); crackle(3, 0.1, 0.035); },
+    // ---- v7.8 기술 코드에서 직접 부르는 소리(설계표 1차) ----
+    swingHeavy() { const d = rv(0.32, 0.08); whoosh(d, rv(260), rv(1050), 0.13); whoosh(d * 0.9, 150, 480, 0.06, 0.02, 0.6); partials(rv(210), [1, 1.6], [1, 0.3], 0.08, 0.015, 0.01); },
+    swingLight() { whoosh(rv(0.15, 0.1), rv(620), rv(1700), 0.075, 0, 1.4); },
+    command() { tone('sine', 130, 165, 0.18, 0.04, 0, 1, 0.08); whoosh(0.22, 300, 800, 0.05, 0.08); },
+    spin() { noise(0.06, 'lowpass', 400, 150, 0.06); whoosh(0.5, 240, 1100, 0.15, 0.03); whoosh(0.45, 140, 420, 0.06, 0.05, 0.6); noise(0.15, 'bandpass', 900, 700, 0.03, 6, 0.42, 0.5, 0.02); },
+    stance() { noise(0.3, 'bandpass', 1100, 1500, 0.05, 8, 0, 0.8, 0.03); tone('sine', 70, 66, 0.5, 0.06, 0, 1.2, 0.1); },
+    blink() { noise(0.18, 'lowpass', 250, 1400, 0.09, 1, 0, 1, 0.16, brown); thud(120, 0.08, 0.14, 0.18); noise(0.12, 'lowpass', 900, 200, 0.08, 1, 0.18, 1); },
+    meteor() { noise(1.2, 'lowpass', 110, 160, 0.14, 1, 0, 1.4, 0.4, brown); whoosh(0.6, 150, 600, 0.06, 0.3, 0.6); },
+    golemRoar() { thud(60, 0.2, 0.22); thud(60, 0.2, 0.22, 0.22); tone('triangle', 62, 50, 0.6, 0.06, 0.1, 1.2, 0.1); },
+    spiritKing() { [98, 147, 196].forEach((f, i) => tone('sine', f, 0, 1.4, 0.04, i * 0.05, 1.6, 0.3)); whoosh(0.8, 200, 700, 0.05); },
+    bite() { noise(0.06, 'bandpass', 700, 400, 0.08, 2); thud(rv(110), 0.07, 0.09); },
+    golemPunch() { thud(rv(66), 0.2, 0.24); crackle(4, 0.1, 0.035, 0.02); },
+    spiritShot() { whoosh(rv(0.15), 380, 850, 0.03, 0, 1.2); },
+    totemTick() { thud(rv(105), 0.08, 0.06); crackle(2, 0.05, 0.02); },
   };
   // 소리별 최소 간격(초)과 연속 재생 시 줄어드는 정도
-  const GAP = { burst: 0.07, launch: 0.09, blade: 0.08, zap: 0.08, throwShot: 0.12, circle: 0.1, enemyCircle: 0.2, ignite: 0.25, freeze: 0.25, pool: 0.3, wave: 0.15, erupt: 0.1, cleave: 0.1, step: 0.12, winded: 1.8, crackle: 0, drip: 0, hit: 0.06, hitMetal: 0.06, hitStone: 0.06, block: 0.08, swing: 0.06, hurt: 0.15, kill: 0.08, tell: 0.2, slam: 0.1, pickup: 0.15, potion: 0.6, fire: 1, door: 0.8, fog: 1, bossDie: 1.5, death: 2, just: 0.15 };
+  const GAP = { totemTick: 0.35, spiritShot: 0.15, bite: 0.12, golemPunch: 0.2, swingLight: 0.05, swingHeavy: 0.08, burst: 0.07, launch: 0.09, blade: 0.08, zap: 0.08, throwShot: 0.12, circle: 0.1, enemyCircle: 0.2, ignite: 0.25, freeze: 0.25, pool: 0.3, wave: 0.15, erupt: 0.1, cleave: 0.1, step: 0.12, winded: 1.8, crackle: 0, drip: 0, hit: 0.06, hitMetal: 0.06, hitStone: 0.06, block: 0.08, swing: 0.06, hurt: 0.15, kill: 0.08, tell: 0.2, slam: 0.1, pickup: 0.15, potion: 0.6, fire: 1, door: 0.8, fog: 1, bossDie: 1.5, death: 2, just: 0.15 };
   const LOW = { ignite: 1, freeze: 1, throwShot: 1, step: 1, crackle: 1, drip: 1, ui: 1, lock: 1 };   // 동시에 많이 날 때 먼저 빠지는 소리
   function play(k, arg) {
     if (!on() || !SFX[k]) return;
@@ -210,56 +224,10 @@ const SND = (() => {
     }
     if (bed.lv !== level) { bed.lv = level; bed.g.gain.setTargetAtTime(Math.max(0.0001, level), ac.currentTime, 1.5); }
   }
-  // ---- 지켜보기: 게임이 새로 만든 마법진·투사체·폭발·소환 등을 보고 소리를 붙인다(게임 코드는 거의 안 건드림) ----
-  const seen = new WeakSet(); let elByCol = null, fists = [], lastS = null;
-  const SKIP_COL = { '#ffb060': 1, '#ffd88a': 1, '#888': 1, '#bbb': 1 };
-  function colEl(c) {
-    if (!elByCol) { elByCol = {}; if (typeof ELEMENTS !== 'undefined') for (const k in ELEMENTS) elByCol[ELEMENTS[k].color] = k; }
-    return elByCol[c] || 'arcane';
-  }
-  const fresh = o => { if (!o || typeof o !== 'object' || seen.has(o)) return false; seen.add(o); return true; };
-  function watch() {
-    if (lastS !== S) {   // 새 판: 이미 있던 것은 소리 없이 표시만
-      lastS = S; fists = [];
-      for (const k of ['fx', 'runes', 'pshots', 'shots', 'totems', 'spirits', 'tells', 'rings', 'pools', 'inks']) (S[k] || []).forEach(o => seen.add(o));
-      ['golem', 'clone', 'king', 'storm'].forEach(k => S[k] && seen.add(S[k])); if (S.p.guard) seen.add(S.p.guard); if (S.p.lunge) seen.add(S.p.lunge); if (S.p.leap) seen.add(S.p.leap);
-      return;
-    }
-    for (const f of S.fx || []) if (fresh(f)) {
-      if (f.type === 'nova') { if (f.color === '#556') play('smoke'); else if (!SKIP_COL[f.color]) play('burst', { el: colEl(f.color), k: Math.max(0.4, Math.min(3, (f.R || 80) / 110)) }); }
-      else if (f.type === 'zap') play('zap');
-      else if (f.type === 'slash' && (f.skill || f.arc > 6)) play('cleave', { el: f.color ? colEl(f.color) : 'none' });
-    }
-    for (const r of S.runes || []) if (fresh(r)) { if (r.fist || r.stomp) { fists.push(r); play('enemyCircle', { d: r.max * 0.6 }); } else play('circle', { d: r.max }); }
-    if (fists.length) fists = fists.filter(r => { if (r.t > 0 && S.runes.includes(r)) return true; play('erupt'); return false; });
-    let nl = 0, first = null;
-    for (const b of S.pshots || []) if (fresh(b)) { nl++; first = first || b; }
-    if (first) { const el = (first.els && first.els[0]) || 'none'; if (first.beast) play('beast'); else if (first.r <= 7) play('blade', { n: nl }); else play('launch', { el, n: nl }); }
-    let ns = 0; for (const b of S.shots || []) if (fresh(b)) ns++; if (ns) play('throwShot');
-    for (const t of S.totems || []) if (fresh(t)) play('totem');
-    for (const t of S.spirits || []) if (fresh(t)) play('spirit');
-    for (const t of S.tells || []) if (fresh(t) && (t.k === 'circle' || t.k === 'shade')) play('enemyCircle', { d: t.max });
-    for (const r of S.rings || []) if (fresh(r) && !r.bell) play('wave');
-    for (const k of ['pools', 'inks']) for (const o of S[k] || []) if (fresh(o)) play('pool');
-    if (S.golem && fresh(S.golem)) play('golem');
-    if (S.clone && fresh(S.clone)) play('shadow');
-    if ((S.king && fresh(S.king)) | (S.storm && fresh(S.storm))) play('storm');
-    const p = S.p;
-    if (p.guard && fresh(p.guard)) play('guardUp');
-    if (p.lunge && fresh(p.lunge)) play('dash');
-    if (p.leap && fresh(p.leap)) play('leapUp');
-    // 성질이 붙는 순간(불붙음·얼어붙음)
-    for (const e of S.enemies || []) {
-      const f = e.onFire > 0, i = e.slow > 0;
-      if (f && !e._sf) play('ignite'); if (i && !e._si) play('freeze');
-      e._sf = f; e._si = i;
-    }
-  }
   let stepD = 0, px = null, py = null, dripT = 3, crT = 0, wasWinded = false;
   function tick(dt) {
     if (!on() || typeof S === 'undefined' || !S || !S.p) return;
     const p = S.p, dun = S.mode === 'dungeon';
-    try { watch(); } catch (e) { errN++; lastErr = 'watch: ' + e.message; }
     bedOn(S.dead ? 0.006 : dun ? (drone ? 0.03 : 0.045) : 0.02);
     // 걸음: 움직인 거리만큼(구르는 중엔 없음)
     if (px != null) { const d = Math.hypot(p.x - px, p.y - py); if (d < 40 && !(p.dodging > 0) && !S.dead) { stepD += d; if (stepD > 46) { stepD = 0; play('step'); } } else stepD = 20; }
@@ -278,6 +246,7 @@ const SND = (() => {
     unlock() { if (!init()) return; if (ac.state === 'suspended') ac.resume(); },
     play,
     hit(e) { play(matOf(e)); },
+    burst(el, R) { play('burst', { el: el || 'none', k: Math.max(0.4, Math.min(3, (R || 80) / 110)) }); },
     tick,
     setVol() { if (!ac) return; out.gain.setTargetAtTime(vol() * 0.8, ac.currentTime, 0.05); if (!vol()) { SND.boss(false); } else if (ac.state === 'suspended') ac.resume(); },
     // 보스방 음악 대신 낮은 울림 두 겹(2페이즈면 맥박이 빨라진다). 보스방에선 메아리를 조금 더 길게

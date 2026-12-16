@@ -147,7 +147,7 @@ const PROP_AI = {
     e.seen = (e.seen || 0) - dt; },
   illusion(e, dt) { const c = CFG.enemies.illusion, p = S.p; e.life = (e.life ?? c.life) - dt; e.fcd = (e.fcd ?? 1 + Math.random()) - dt;
     if (e.life <= 0) { e.hp = 0; e.quiet = true; return; }
-    if (e.fcd <= 0) { e.fcd = c.fire; const a = Math.atan2(p.y - e.y, p.x - e.x); for (let i = -1; i <= 1; i++) S.shots.push({ x: e.x, y: e.y, vx: Math.cos(a + i * 0.22) * 280, vy: Math.sin(a + i * 0.22) * 280, r: 7, dmg: 16, dir: a + i * 0.22 }); } },
+    if (e.fcd <= 0) { e.fcd = c.fire; const a = Math.atan2(p.y - e.y, p.x - e.x); SND.play('throwShot'); for (let i = -1; i <= 1; i++) S.shots.push({ x: e.x, y: e.y, vx: Math.cos(a + i * 0.22) * 280, vy: Math.sin(a + i * 0.22) * 280, r: 7, dmg: 16, dir: a + i * 0.22 }); } },
   furnace() {},
 };
 // 물체가 쓰러질 때(game.js에서 부름). 환영은 파동, 화로는 보스를 휘청이게
@@ -181,11 +181,11 @@ function dashAt(b, t0, w = 0.55, sp = 640, time = 0.4, dmg = 30) {
 const slamAt = (x, y, r, w, dmg, extra) => S.slams.push(Object.assign({ x, y, r, t: w, max: w, dmg }, extra));
 function ringFrom(b, t0, x, y, o = {}) {   // 예고(0.5초) 뒤 퍼지는 파동
   at(b, t0, () => S.tells.push({ k: 'ring', x, y, r: 26, t: 0.5, max: 0.5 }));
-  at(b, t0 + 0.5, () => { S.rings.push(Object.assign({ x, y, r: 26, speed: 300, band: 16, maxR: 700, damage: 24, hitDone: false }, o)); if (o.bell) SND.play('bell'); });
+  at(b, t0 + 0.5, () => { S.rings.push(Object.assign({ x, y, r: 26, speed: 300, band: 16, maxR: 700, damage: 24, hitDone: false }, o)); if (o.bell) SND.play('bell'); else SND.play('wave'); });
 }
 function fanAt(b, t0, n, spread, sp, dmg, o = {}) {
   at(b, t0, b => { b.aim = toPl(b); S.tells.push({ k: 'fan', x: b.x, y: b.y, aim: b.aim, n, spread, t: 0.5, max: 0.5 }); });
-  at(b, t0 + 0.5, b => { for (let i = 0; i < n; i++) { const a = b.aim + (i - (n - 1) / 2) * spread; S.shots.push(Object.assign({ x: b.x, y: b.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: 8, dmg, dir: a }, o)); } });
+  at(b, t0 + 0.5, b => { SND.play('throwShot'); for (let i = 0; i < n; i++) { const a = b.aim + (i - (n - 1) / 2) * spread; S.shots.push(Object.assign({ x: b.x, y: b.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: 8, dmg, dir: a }, o)); } });
 }
 const fastK = b => b.phase >= 2 ? 0.8 : 1;
 
@@ -213,7 +213,7 @@ const PAT = {
     const list = b.phase >= 2 ? ['shooter', 'shooter', 'charger'] : ['shooter', 'shooter'], spots = list.map(() => freeSpot(120));
     at(b, 0, () => { SND.play('summon'); spots.forEach(s => S.tells.push({ k: 'circle', x: s.x, y: s.y, t: 0.9, max: 0.9 })); });
     at(b, 0.9, () => list.forEach((k, i) => spawnEnemy(k, spots[i].x, spots[i].y, 0.3))); return 1.4; },
-  blink(b) { const s = freeSpot(180); at(b, 0, () => S.tells.push({ k: 'circle', x: s.x, y: s.y, t: 0.4, max: 0.4 }));
+  blink(b) { const s = freeSpot(180); at(b, 0, () => { SND.play('enemyCircle', { d: 0.4 }); S.tells.push({ k: 'circle', x: s.x, y: s.y, t: 0.4, max: 0.4 }); });
     at(b, 0.4, b => { burstParts(b.x, b.y, b.r, 12, '#b070ff', 0.6); b.x = s.x; b.y = s.y; S.fx.push({ type: 'ring', x: b.x, y: b.y, t: 0.4, max: 0.4 }); }); return 0.8; },
   // 6 대장장이: 검 → 망치 → 창으로 모습이 바뀐다
   form(b) { const f = ['sword', 'hammer', 'spear'][b.form++ % 3], w = 0.6; b.formNow = f; S.tells.push({ k: 'form', b, f, t: w + 0.3, max: w + 0.3 });   // 먼저 무기 모양이 달아오른다
@@ -223,7 +223,7 @@ const PAT = {
   // 7 그림자: 내 그림자를 밟고 등 뒤에서
   behind(b) { const p = S.p, sp = {};   // 내 그림자(등 뒤)에 검은 웅덩이가 고이고, 거기서 솟아 앞으로 벤다
     at(b, 0, () => { const a = p.face + Math.PI; sp.x = p.x + Math.cos(a) * 70; sp.y = p.y + Math.sin(a) * 70; if (hitsWall(sp.x, sp.y, b.r * 0.7)) { sp.x = p.x; sp.y = p.y - 70; }
-      S.tells.push({ k: 'shade', x: sp.x, y: sp.y, t: 0.55, max: 0.55 }); b.hidden = true; b.invuln = 0.6; });
+      S.tells.push({ k: 'shade', x: sp.x, y: sp.y, t: 0.55, max: 0.55 }); SND.play('shadow'); b.hidden = true; b.invuln = 0.6; });
     at(b, 0.55, b => { b.x = sp.x; b.y = sp.y; b.hidden = false; burstParts(b.x, b.y, b.r, 14, '#2a2c3a', 0.7); const a = toPl(b); slamAt(b.x, b.y, 120, 0.35, 28, { arc: 0.9, a, col: '150,160,200' }); }); return 1.3; },
   fan(b) { fanAt(b, 0, b.phase >= 2 ? 7 : 5, 0.24, 320, 20); return 1.1; },
   // 8 왕비: 환영 셋과 섞인다. 진짜만 그림자가 있다

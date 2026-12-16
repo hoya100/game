@@ -112,7 +112,7 @@ function updateSpirits(dt) {
     s.life -= dt; s.cd -= dt; s.a += dt * 2.2;
     s.x = p.x + Math.cos(s.a + i * 2) * 36; s.y = p.y + Math.sin(s.a + i * 2) * 36;
     if (s.cd <= 0) { const t = summonTarget(s.x, s.y, 380); if (t) { const a = Math.atan2(t.y - s.y, t.x - s.x);
-      S.pshots.push({ x: s.x, y: s.y, vx: Math.cos(a) * 480, vy: Math.sin(a) * 480, r: 5, dmg: 6 * s.mul, els: s.els, life: 0.9, pierce: false, hit: new Set(), dir: a, summon: true, pl: s.pl }); s.cd = 0.8; } }
+      SND.play('spiritShot'); S.pshots.push({ x: s.x, y: s.y, vx: Math.cos(a) * 480, vy: Math.sin(a) * 480, r: 5, dmg: 6 * s.mul, els: s.els, life: 0.9, pierce: false, hit: new Set(), dir: a, summon: true, pl: s.pl }); s.cd = 0.8; } }
   });
   S.spirits = S.spirits.filter(s => s.life > 0);
 }
@@ -205,11 +205,26 @@ function firePayload2(P, x, y, dir, ex) {
   if (k === 'sprite') addSpirit(els, dmg / 6 * sumPow(), 1.7);
 }
 
+// 모양마다 시작 소리(끝 소리는 맞을 때·터질 때 따로)
+function shapeSnd(shape, els, big, mods) {
+  const el = els[0] || 'none', R = big ? 420 : (SHAPES[shape].r || 100) * (mods.r || 1);
+  if (shape === 'bolt' || shape === 'fan') SND.play('launch', { el, n: big ? 8 : shape === 'fan' ? 3 : (mods.count || 1) });
+  else if (shape === 'dagger') SND.play('blade', { n: big ? 4 : 2 });
+  else if (shape === 'nova') SND.burst(el, R);
+  else if (shape === 'cleave') SND.play('cleave', { el });
+  else if (shape === 'spin') SND.play('spin');
+  else if (shape === 'lance') SND.play('dash');
+  else if (shape === 'sprite') SND.play('spirit');
+  else if (shape === 'fist') SND.play('enemyCircle', { d: 0.3 });
+  else if (shape === 'charge') SND.play('beast');
+  else if (shape === 'totem') SND.play('totem');
+}
 function fireShape(shape, els, mul, big, mods = {}) {
   // mods.at = 다른 자리에서 시전(동사 합체), mods.dir = 방향 고정, mods.k = 위력 배율
   const P0 = S.p, p = mods.at ? { x: mods.at.x, y: mods.at.y } : P0, sh = SHAPES[shape], dmg = sh.dmg * mul * (mods.k || 1);
   const dir = mods.dir ?? (mods.at ? (t => t ? Math.atan2(t.y - p.y, t.x - p.x) : P0.face)(nearestFrom(p.x, p.y, 600)) : aimDir());
   if (!mods.at) P0.face = dir;
+  shapeSnd(shape, els, big, mods);   // v7.8 모양별 소리
   if (shape === 'lance' && mods.at) { S.pshots.push({ x: p.x, y: p.y, vx: Math.cos(dir) * 900, vy: Math.sin(dir) * 900, r: 14, dmg, els, life: 0.25, pierce: true, hit: new Set(), dir }); return; }
   const shot = (a, r, speed, life, pierce) => S.pshots.push({ x: p.x, y: p.y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, r, dmg, els, life, pierce, hit: new Set(), dir: a, pl: FUSE });
   const n = mods.count, sz = mods.size || 1, PL = FUSE; let plN = 0;
@@ -260,6 +275,7 @@ function fireShape(shape, els, mul, big, mods = {}) {
 // 맞힌 적에게 성질 효과. 같은 성질이 겹치면 더 세짐
 function applyHit(e, dmg, dir, els, chained) {
   const n = k => els.filter(x => x === k).length, C = SUB_CFG;
+  if (n('fire') && !(e.onFire > 0)) SND.play('ignite'); if (n('ice') && !(e.slow > 0)) SND.play('freeze');   // v7.8 불붙음·얼어붙음은 그 성질일 때만
   dmg *= subDmgMul(); if (e.cursed > 0) dmg *= C.curseMul;
   damage(e, dmg, dir, 1 + n('wind') * (SKILL_CFG.windKnock - 1));
   if (n('holy')) S.p.hp = Math.min(S.p.maxHp, S.p.hp + C.holyHeal);
@@ -273,7 +289,7 @@ function applyHit(e, dmg, dir, els, chained) {
     let best = null, bd = SKILL_CFG.chainRange;
     for (const o of S.enemies) { if (o === e || o.state === 'spawn') continue; const d = Math.hypot(o.x - e.x, o.y - e.y); if (d < bd) { bd = d; best = o; } }
     if (best) {
-      S.fx.push({ type: 'zap', x: e.x, y: e.y, x2: best.x, y2: best.y, t: 0.15, max: 0.15 });
+      S.fx.push({ type: 'zap', x: e.x, y: e.y, x2: best.x, y2: best.y, t: 0.15, max: 0.15 }); SND.play('zap');
       applyHit(best, dmg * SKILL_CFG.chainMul * n('bolt'), Math.atan2(best.y - e.y, best.x - e.x), els, true);
     }
   }
@@ -288,7 +304,7 @@ function updateSkills(dt) {
   const p = S.p;
   for (let i = 0; i < 3; i++) S.skillCd[i] -= dt;
   updateSpirits(dt); updateJobSkills(dt);
-  for (const t of S.totems) { t.t -= dt; t.cd -= dt; if (t.cd <= 0) { t.cd = 0.5; burst(t.x, t.y, t.r, t.dmg, t.els); } }
+  for (const t of S.totems) { t.t -= dt; t.cd -= dt; if (t.cd <= 0) { t.cd = 0.5; burst(t.x, t.y, t.r, t.dmg, t.els, true); SND.play('totemTick'); } }
   S.totems = S.totems.filter(t => t.t > 0);
   for (const q of S.ultQueue) { q.t -= dt; if (q.t <= 0) { fireMove(q.move, q.els, q.mul, q.big); q.done = true; } }
   S.ultQueue = S.ultQueue.filter(q => !q.done);
