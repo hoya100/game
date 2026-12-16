@@ -1,5 +1,5 @@
 // 게임 전체 글씨체 하나로 (캔버스·화면 모두)
-const FONT = '"Gowun Batang", "Nanum Myeongjo", "Noto Serif KR", serif';
+const FONT = '"Nanum Myeongjo", "Noto Serif KR", "Gowun Batang", serif';
 // 전투 시제품 수치 (여기만 고치면 손맛 조정)
 'use strict';
 const TILE = 48, ROOM_W = 20, ROOM_H = 11;   // 방 크기(칸)
@@ -112,34 +112,42 @@ const CRYPT_BOSS = [
 ];
 // 마을(지하 야영지): F 공방, G 던전 입구(누르면 던전 선택창), H 직업 사원
 const TOWN_MAP = [
-  '#####T###G###T######',
+  '#########G##########',
   '#..................#',
+  '#..P............P..#',
   '#..................#',
-  '#...F..........H...#',
+  '#...F...........H..#',
   '#..................#',
+  '#.........C........#',
   '#..................#',
-  '#..................#',
-  '#..................#',
-  '#..................#',
+  '#..P............P..#',
   '#..................#',
   '####################',
 ];
 // 던전: 방을 차례로 지난다. 방을 비우면 위쪽 문이 열린다
 const DUNGEONS = {
   1: [ { map: ROOM_MAP, waves: [['charger', 'charger'], ['charger', 'shooter']] },
-       { map: ROOM_MAP2, waves: [['charger', 'shooter', 'charger'], ['shooter', 'shooter', 'charger']] },
+       { map: ROOM_MAP2, waves: [['charger', 'shooter', 'shield'], ['shooter', 'shield', 'charger']] },
        { map: REST_MAP, rest: true },
        { map: BOSS_MAP, boss: true } ],
   2: [ { map: CRYPT_MAP, waves: [['corpse', 'corpse', 'corpse'], ['corpse', 'shooter', 'corpse']] },
-       { map: CRYPT_MAP2, waves: [['corpse', 'corpse', 'charger', 'corpse'], ['corpse', 'shooter', 'corpse', 'shooter']] },
+       { map: CRYPT_MAP2, waves: [['corpse', 'corpse', 'shield', 'corpse'], ['corpse', 'shooter', 'brute', 'shooter']] },
        { map: CRYPT_REST, rest: true },
        { map: CRYPT_BOSS, boss: true } ] };
 const DUNGEON = DUNGEONS[1];
-const SPOTS = { F: { id: 'forge', name: '공방', act: '공방 열기' }, G: { id: 'gate', name: '던전 입구', act: '들어가기' }, H: { id: 'shrine', name: '직업 사원', act: '직업 사원' },
-  C: { id: 'fire', name: '화톳불', act: '쉬기' } };
+const SPOTS = { F: { id: 'forge', name: '공방', act: '공방' }, G: { id: 'gate', name: '던전 입구', act: '내려가기' }, H: { id: 'shrine', name: '사원', act: '사원' },
+  C: { id: 'fire', name: '화톳불', act: '화톳불' } };
+// 시점: 살짝 비스듬히 내려다보는 3/4 시점(2D). K = 바닥 세로 압축, zoom = 방 전체 맞춤 대비 확대, wallH = 벽 높이(px)
+const VIEW = { K: 0.7, zoom: 1.35, wallH: 46, lipH: 14, pillarH: 70 };
 const CFG = {
   player: { hp: 100, speed: 210, size: 26 },
-  dodge: { speed: 620, time: 0.18, iframe: 0.28, cooldown: 0.6, staminaMax: 3, regen: 1 },
+  dodge: { speed: 620, time: 0.18, iframe: 0.28, cooldown: 0.6, staminaMax: 3, regen: 1.4 },
+  // 공격도 스태미너를 쓴다(다크소울식). atk = 기본 공격 한 번(공격 간격 0.32초 기준, 빠른 직업은 덜), skill = 스킬 한 번, delay = 쓰고 나서 회복이 멈추는 시간
+  stamina: { atk: 0.25, skill: 0.3, delay: 0.35 },
+  recover: 0.15,        // 공격 후딜: 이 동안 회피 못 함(휘두르면 책임진다). 누른 회피는 입력 저장으로 끝나자마자 나감
+  input: { buffer: 0.15 },   // 입력 저장(초)
+  bossOpen: { time: 1.3, time2: 0.9, mul: 1.3 },   // 보스 패턴 뒤 틈(무방비): 이 동안 받는 피해 ×1.3
+  bossUlt: { mul: 0.5, cutMul: 0.4 },   // 보스에게 궁극기 위력 절반, 보스방에서 저스트 회피 쿨 단축 20초→8초
   just: { window: 0.15, slow: 0.3, slowTime: 0.45, ultCut: 20, nextHit: 1.5 },   // ultCut = 궁극기 쿨다운 단축(초)
   attack: { range: 64, arc: 1.4, damage: 12, cooldown: 0.32 },
   // 궁극기: 0.8초 무방비 시전 → 충격파 3겹이 방 전체를 휩쓸음
@@ -156,18 +164,22 @@ const CFG = {
     // 묘비(2단계 보스방): 움직이지 않고, 몇 초마다 시체를 일으킨다. 서 있는 동안 보스는 다치지 않는다
     tomb: { hp: 70, r: 20, raise: 6, maxCorpse: 4 },
     shooter: { hp: 28, r: 14, speed: 80, keep: 260, windup: 0.8, shot: 330, rest: 1.4, damage: 20 },
+    // 방패병: 앞에서 친 공격은 막는다. 짧게 밀치고 나서(쉬는 동안) 또는 옆·뒤를 노린다
+    shield: { hp: 60, r: 17, speed: 68, aggro: 95, windup: 0.6, dash: 330, dashTime: 0.22, rest: 1.1, damage: 24, arc: 1.7 },
+    // 거구: 느리고 단단하다. 오래 들어 올렸다 넓게 내려찍고, 그 뒤 크게 쉰다(틈)
+    brute: { hp: 150, r: 24, speed: 42, aggro: 120, windup: 1.1, slamR: 88, reach: 60, rest: 1.6, damage: 36 },
   },
   // 웨이브: 모두 처치하면 다음 웨이브, 마지막 웨이브 뒤에 보스
   waves: [ ['charger', 'charger'], ['charger', 'shooter', 'charger'] ],
   swamp: { tick: 0.5, dmg: 4 },   // 독 늪: 0.5초마다 4(체력 1 아래로는 안 내려감)
   // 2단계 보스 이름을 닦는 자(묘비 닦는 늙은 묘지기): 묘비로 시체를 일으킴, 묘비를 먼저 부숴야 다친다. 체력 50%에서 묘비를 다시 세운다
-  boss2: { hp: 520, r: 30, speed: 45, idle: 1.3, idle2: 0.8, phaseInvuln: 1.6, tombs: 3, tombs2: 3,
+  boss2: { hp: 1150, r: 30, speed: 45, idle: 1.3, idle2: 0.8, phaseInvuln: 1.6, tombs: 3, tombs2: 3,
     scythe: { windup: 0.75, r: 100, damage: 32 },                 // 낫 휘두르기: 내 자리에 원 예고 → 터짐
     pool: { windup: 0.6, r: 75, life: 6, count: 2 },              // 독 웅덩이 던지기(늪처럼 독, 잠시 남음)
     raise: { n: 2, n2: 3 } },                                    // 시체 일으키기
   potion: { max: 3, heal: 45, time: 0.8 },   // 회복약: 0.8초 동안 천천히 마시며(느려짐) 체력 45
   // 1단계 보스 녹슨 파수꾼(이름을 묻는 갑옷): 방패 반격·방어 깨기. 2페이즈, 체력 50%에서 페이즈 2(전환 중 무적)
-  boss: { hp: 600, r: 34, speed: 55, idle: 1.1, idle2: 0.65, phaseInvuln: 1.6,
+  boss: { hp: 1300, r: 34, speed: 55, idle: 1.1, idle2: 0.65, phaseInvuln: 1.6,
     dash: { windup: 0.6, windup2: 0.42, speed: 650, time: 0.42, count: 3, damage: 30 },      // 연속 돌진
     slam: { r: 95, time: 0.95, damage: 35, extra2: 2 },                                     // 발밑 내려찍기(페이즈 2는 3번)
     fan: { windup: 0.7, n: 5, n2: 7, spread: 0.24, speed: 300, damage: 18, volley2: 2 },   // (안 씀)
@@ -319,9 +331,14 @@ const subName = id => { for (const j in SUBS) for (const o of SUBS[j]) if (o.id 
 const SUB_CFG = { holyHeal: 1, darkR: 70, darkMul: 0.4, bloodMax: 0.5, earthTaken: 0.75, curseTime: 3, curseMul: 1.25,
   shadowTime: 1, shadowMul: 1.6, poisonTime: 3, poisonDmg: 4, bladeCd: 0.75, bladeCrit: 0.15, necroLife: 6 };
 const TRAIN15 = [{ id: 'a', name: '불굴', desc: '최대 체력 +40' }, { id: 'b', name: '숙달', desc: '쿨타임 -15%' }];
-const JOB_CFG = { maxLv: 15, xpPer: lv => 25 * lv, killXp: { charger: 8, shooter: 8, corpse: 8, eye: 6, furnace: 10, boss: 80 } };
+const JOB_CFG = { maxLv: 15, xpPer: lv => 25 * lv, killXp: { charger: 8, shooter: 8, corpse: 8, eye: 6, furnace: 10, shield: 12, brute: 18, boss: 80 } };
 let PROG = (() => { try { const v = JSON.parse(localStorage.getItem('combat_prog_v2')); if (v && v.xp) { v.train = v.train || {};
   for (const j in v.train) { const t = v.train[j]; if (!(SUBS[j] || []).some(o => o.id === t[5])) delete t[5]; for (const l of [10, 15]) if (t[l] === 'c') delete t[l]; }   // 옛 저장(단련 a/b·옛 전직 c) 정리
   return v; } } catch (e) {} return { job: null, xp: {}, train: {} }; })();
-PROG.scrolls = PROG.scrolls || []; PROG.mix = PROG.mix || {}; PROG.frags = PROG.frags || []; PROG.alias = PROG.alias || {}; PROG.trueName = PROG.trueName || {};   // 가진 전직서(2단 직업 id), 직업별 섞은 상대   // 처음엔 직업 없음 → 시작할 때 고름
+PROG.scrolls = PROG.scrolls || []; PROG.chests = PROG.chests || []; PROG.lit = PROG.lit || []; PROG.flask = PROG.flask || 0; PROG.mix = PROG.mix || {}; PROG.frags = PROG.frags || []; PROG.alias = PROG.alias || {}; PROG.trueName = PROG.trueName || {};   // 가진 전직서(2단 직업 id), 직업별 섞은 상대   // 처음엔 직업 없음 → 시작할 때 고름
 function saveProg() { try { localStorage.setItem('combat_prog_v2', JSON.stringify(PROG)); } catch (e) {} }
+
+// 설정(소리·절전) — 일시정지 창에서 바꾼다
+let PREF = (() => { try { return Object.assign({ sound: true, low: false }, JSON.parse(localStorage.getItem('combat_pref_v1')) || {}); } catch (e) { return { sound: true, low: false }; } })();
+function savePref() { try { localStorage.setItem('combat_pref_v1', JSON.stringify(PREF)); } catch (e) {} }
+const potMax = () => CFG.potion.max + (PROG.flask || 0);   // 숨은 상자의 약병 조각으로 늘어난다
