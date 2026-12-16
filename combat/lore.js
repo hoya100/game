@@ -156,7 +156,7 @@ PAT.bell = function (b) { const t = _loreBell(b);
 // ---- 5 사제(기록관): 주문 대신 바닥에 번지는 먹물 — 그 위에 서 있으면 기술이 지워진다(봉인) ----
 PAT.erase = function (b) { const p = S.p, n = b.phase >= 2 ? 4 : 3, spots = [];
   for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, R = i ? 60 + Math.random() * 80 : 0; spots.push({ x: p.x + Math.cos(a) * R, y: p.y + Math.sin(a) * R }); }
-  at(b, 0, () => spots.forEach(s => S.tells.push({ k: 'circle', x: s.x, y: s.y, t: 0.7, max: 0.7 })));
+  at(b, 0, () => (SND.play('enemyCircle', { d: 0.7 }), spots).forEach(s => S.tells.push({ k: 'circle', x: s.x, y: s.y, t: 0.7, max: 0.7 })));
   at(b, 0.7, () => { S.inks = (S.inks || []).concat(spots.map(s => ({ x: s.x, y: s.y, r: 62, t: 4.5, max: 4.5 }))); SND.play('summon'); });
   return 1.3; };
 BOSSN[5].pats = [['erase', 'summon', 'blink'], ['erase', 'summon', 'blink', 'erase', 'silence']];
@@ -164,7 +164,7 @@ BOSSN[5].pats = [['erase', 'summon', 'blink'], ['erase', 'summon', 'blink', 'era
 PAT.mouths = function (b) { const base = b.mouthA || 0;
   const pos = i => ({ x: b.x + Math.cos(base + i * 2.094) * b.r * 1.15, y: b.y + Math.sin(base + i * 2.094) * b.r * 1.15 });
   at(b, 0, () => { b.mouthOn = 0; }); at(b, 0.45, () => { const m = pos(0), a = Math.atan2(S.p.y - m.y, S.p.x - m.x);   // 첫째 입: 삼킨 빛을 쏟아낸다
-    for (let i = 0; i < 5; i++) { const q = a + (i - 2) * 0.22; S.shots.push({ x: m.x, y: m.y, vx: Math.cos(q) * 300, vy: Math.sin(q) * 300, r: 8, dmg: 20, dir: q, col: '#e8d8ff' }); } });
+    SND.play('throwShot'); for (let i = 0; i < 5; i++) { const q = a + (i - 2) * 0.22; S.shots.push({ x: m.x, y: m.y, vx: Math.cos(q) * 300, vy: Math.sin(q) * 300, r: 8, dmg: 20, dir: q, col: '#e8d8ff' }); } });
   at(b, 1.0, () => { b.mouthOn = 1; }); ringFrom(b, 1.0, pos(1).x, pos(1).y, { col: '150,90,230' });   // 둘째 입: 울부짖는다
   at(b, 2.0, () => { b.mouthOn = 2; const p = S.p; slamAt(p.x, p.y, 90, 0.6, 30, { col: '150,90,230' }); });   // 셋째 입: 내 자리를 문다
   at(b, 2.7, () => { b.mouthOn = null; }); return 3.0; };

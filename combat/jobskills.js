@@ -11,6 +11,8 @@ function spawnGolem() { const p = S.p; S.golem = { kind: 'golem', x: p.x + 40, y
 // big = 궁극기 재료로 쓰였을 때의 큰 버전
 function doAction(act, els, mul, big) {
   const p = S.p, dir = aimDir(), t = nearest(600), B = big ? 1 : 0;
+  const AS = { guard: 'guardUp', stance: 'stance', leap: 'leapUp', blink: 'blink', meteor: 'meteor', smoke: 'smoke', clone: 'shadow', taunt: 'golemRoar', king: 'spiritKing', golemUp: 'golem', storm: 'storm' };   // v7.8 동작 소리
+  if (AS[act]) SND.play(AS[act]); if (act === 'rune') SND.play('circle', { d: big ? 0.8 : 1 }); if (act === 'knives') SND.play('blade', { n: big ? 4 : 3 });
   if (act === 'guard') p.guard = big ? { t: 3, age: 0, dir, omni: true, els, mul, cd: 0 } : { t: 0.6, age: 0, dir, omni: false, els, mul, cd: 0, pl: FUSE };
   if (act === 'stance') p.guard = { t: big ? 6 : 4, age: 0, dir, omni: true, els, mul, cd: 0, pl: FUSE };
   if (act === 'leap') {
@@ -40,7 +42,8 @@ function doAction(act, els, mul, big) {
   if (act === 'golemUp') { if (!S.golem) spawnGolem(); const G = S.golem; G.hp = G.maxHp; G.giant = big ? 12 : 8; G.giantMul = big ? 3 : 2; G.els = els; G.pl = FUSE; G.plN = 0; S.golemRespawn = 0; }
   if (act === 'storm') S.storm = { t: big ? 7 : 4, cd: 0, r: big ? 130 : 90, dmg: 7 * mul * sumPow(), els };
 }
-function burst(x, y, R, dmg, els) {
+function burst(x, y, R, dmg, els, quiet) {
+  if (!quiet) SND.burst(els[0], R);
   S.fx.push({ type: 'nova', x, y, R, color: ELEMENTS[els[0]].color, t: 0.3, max: 0.3 });
   for (const e of S.enemies) if (e.state !== 'spawn' && Math.hypot(e.x - x, e.y - y) < R + e.r) applyHit(e, dmg, Math.atan2(e.y - y, e.x - x), els);
 }
@@ -75,7 +78,7 @@ function updateJobSkills(dt) {
     const nx = L.sx + (L.tx - L.sx) * k, ny = L.sy + (L.ty - L.sy) * k; moveBody(p, nx - p.x, ny - p.y, p.size / 2);
     if (k >= 1) { burst(p.x, p.y, L.R, L.dmg, L.els); plFire(L, p.x, p.y, p.face); S.shake = Math.max(S.shake, 7); p.leap = null; }
   }
-  for (const r of S.runes) { r.t -= dt; if (r.t <= 0) { burst(r.x, r.y, r.r, r.dmg, r.els); S.shake = Math.max(S.shake, 4); if (r.pl) firePayload(r.pl, r.x, r.y, S.p.face); } }
+  for (const r of S.runes) { r.t -= dt; if (r.t <= 0) { if (r.fist || r.stomp) SND.play('erupt'); burst(r.x, r.y, r.r, r.dmg, r.els); S.shake = Math.max(S.shake, 4); if (r.pl) firePayload(r.pl, r.x, r.y, S.p.face); } }
   S.runes = S.runes.filter(r => r.t > 0);
   if (S.clone && (S.clone.t -= dt) <= 0) S.clone = null;
   updateGolem(dt);
@@ -90,12 +93,12 @@ function updateJobSkills(dt) {
     if (s.kind === 'wolf') {
       if (e) { const d = Math.hypot(e.x - s.x, e.y - s.y), a = Math.atan2(e.y - s.y, e.x - s.x);
         if (d > e.r + 12) moveBody(s, Math.cos(a) * 300 * dt, Math.sin(a) * 300 * dt, 8);
-        else if (s.cd <= 0) { applyHit(e, s.dmg, a, s.els); s.cd = 0.6; } }
+        else if (s.cd <= 0) { applyHit(e, s.dmg, a, s.els); s.cd = 0.6; SND.play('bite'); } }
       else { const d = Math.hypot(p.x - s.x, p.y - s.y); if (d > 50) { const a = Math.atan2(p.y - s.y, p.x - s.x); moveBody(s, Math.cos(a) * 260 * dt, Math.sin(a) * 260 * dt, 8); } }
     } else {   // 골렘: 느리게 다가가 주먹, 적의 공격을 대신 맞음
       if (e) { const d = Math.hypot(e.x - s.x, e.y - s.y), a = Math.atan2(e.y - s.y, e.x - s.x);
         if (d > e.r + 22) moveBody(s, Math.cos(a) * 45 * dt, Math.sin(a) * 45 * dt, 16);
-        else if (s.cd <= 0) { applyHit(e, s.dmg, a, s.els); s.cd = 1; } }
+        else if (s.cd <= 0) { applyHit(e, s.dmg, a, s.els); s.cd = 1; SND.play('golemPunch'); } }
       for (const b of S.shots) if (!b.dead && Math.hypot(b.x - s.x, b.y - s.y) < 22 + b.r) { b.dead = true; s.hp -= b.dmg; }
       for (const en of S.enemies) if (en.state === 'dash' && en.golemHit !== en.timer && Math.hypot(en.x - s.x, en.y - s.y) < 22 + en.r) { en.golemHit = en.timer; s.hp -= 15; }
       for (const sl of S.slams) if (sl.t <= dt && Math.hypot(sl.x - s.x, sl.y - s.y) < sl.r + 20) s.hp -= 20;
@@ -108,7 +111,7 @@ function updateJobSkills(dt) {
 function cloneAttack(A, dmg) {
   const c = S.clone; if (!c) return;
   const t = nearestFrom(c.x, c.y, A.range + 80), dir = t ? Math.atan2(t.y - c.y, t.x - c.x) : S.p.face;
-  S.fx.push({ type: 'slash', x: c.x, y: c.y, dir, t: 0.15, max: 0.15, range: A.range, arc: A.arc });
+  S.fx.push({ type: 'slash', x: c.x, y: c.y, dir, t: 0.15, max: 0.15, range: A.range, arc: A.arc }); SND.play('swingLight');
   for (const e of S.enemies) if (e.state !== 'spawn') { const d = Math.hypot(e.x - c.x, e.y - c.y);
     if (d < A.range + e.r && Math.abs(angDiff(Math.atan2(e.y - c.y, e.x - c.x), dir)) < A.arc / 2) { damage(e, dmg * 0.7, dir); plFire(c, e.x, e.y, dir, e); } }
 }
@@ -123,7 +126,7 @@ function updateGolem(dt) {
   const e = summonTarget(G.x, G.y, 420);
   if (e) { const d = Math.hypot(e.x - G.x, e.y - G.y), a = Math.atan2(e.y - G.y, e.x - G.x);
     if (d > e.r + R + 4) moveBody(G, Math.cos(a) * SUMMON.golemSpeed * dt, Math.sin(a) * SUMMON.golemSpeed * dt, R - 2);
-    else if (G.cd <= 0) { applyHit(e, SUMMON.golemDmg * mul * (marked(e) ? SUMMON.markMul : 1), a, G.els); if (G.giant > 0) plFire(G, e.x, e.y, a, e); G.cd = SUMMON.golemCd; } }
+    else if (G.cd <= 0) { SND.play('golemPunch'); applyHit(e, SUMMON.golemDmg * mul * (marked(e) ? SUMMON.markMul : 1), a, G.els); if (G.giant > 0) plFire(G, e.x, e.y, a, e); G.cd = SUMMON.golemCd; } }
   else if (Math.hypot(p.x - G.x, p.y - G.y) > 70) { const a = Math.atan2(p.y - G.y, p.x - G.x); moveBody(G, Math.cos(a) * 120 * dt, Math.sin(a) * 120 * dt, R - 2); }
   const tk = S.golemTaunt > 0 ? 0.5 : 1;   // 도발 중엔 받는 피해 절반
   for (const b of S.shots) if (!b.dead && Math.hypot(b.x - G.x, b.y - G.y) < R + b.r) { b.dead = true; G.hp -= b.dmg * tk; }

@@ -91,8 +91,8 @@ function rxHint(fs) {   // 공방: 이 칸의 성질이 다른 칸의 성질과 
 }
 const near = (e, R) => S.enemies.filter(o => o.state !== 'spawn' && Math.hypot(o.x - e.x, o.y - e.y) < R + o.r);
 const mixCol = (a, b) => { const h = k => parseInt(ELEMENTS[k].color.slice(1), 16), x = h(a), y = h(b), m = s => ((x >> s & 255) + (y >> s & 255)) >> 1; return '#' + [16, 8, 0].map(s => m(s).toString(16).padStart(2, '0')).join(''); };
-function rxBurst(e, R, d, c) { S.fx.push({ type: 'nova', x: e.x, y: e.y, R, color: c, t: 0.55, max: 0.55 }); S.fx.push({ type: 'ring', x: e.x, y: e.y, t: 0.35, max: 0.35 }); for (const o of near(e, R)) damage(o, d * skillDmgMul(), Math.atan2(o.y - e.y, o.x - e.x), 1.2); S.hitstop = Math.max(S.hitstop || 0, 0.06); }
-function rxHit(e, d, c) { S.fx.push({ type: 'nova', x: e.x, y: e.y, R: 60, color: c, t: 0.4, max: 0.4 }); damage(e, d * skillDmgMul(), 0, 1); S.hitstop = Math.max(S.hitstop || 0, 0.06); }
+function rxBurst(e, R, d, c) { SND.burst('arcane', R); S.fx.push({ type: 'nova', x: e.x, y: e.y, R, color: c, t: 0.55, max: 0.55 }); S.fx.push({ type: 'ring', x: e.x, y: e.y, t: 0.35, max: 0.35 }); for (const o of near(e, R)) damage(o, d * skillDmgMul(), Math.atan2(o.y - e.y, o.x - e.x), 1.2); S.hitstop = Math.max(S.hitstop || 0, 0.06); }
+function rxHit(e, d, c) { SND.burst('arcane', 60); S.fx.push({ type: 'nova', x: e.x, y: e.y, R: 60, color: c, t: 0.4, max: 0.4 }); damage(e, d * skillDmgMul(), 0, 1); S.hitstop = Math.max(S.hitstop || 0, 0.06); }
 
 const _applyHit = applyHit;
 applyHit = function (e, dmg, dir, els, chained) {
