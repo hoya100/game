@@ -46,7 +46,7 @@ const PIX = (() => {
     5: { fl: ['#2f2b36', '#3a3543'], hi: '#4b4556', lo: '#16141b', mode: 'tile', dec: ['wax', 'peb', 'peb'], wb: ['#3d3946', '#393542', '#433f4d'], mo: '#18161c', cap: '#17151b', wd: 'window' },
     6: { damp: 'rgba(90,30,10,0.2)', fl: ['#30221f', '#2c1f1c', '#36261f'], hi: '#47312a', lo: '#130b0a', mode: 'slab', dec: ['ember', 'ember', 'ash', 'peb'], wb: ['#4a2f28', '#442b25', '#51352c'], mo: '#1a0f0d', cap: '#170e0c', wd: 'ember' },
     7: { fl: ['#2b2a30', '#313037'], hi: '#43424b', lo: '#141318', mode: 'tile', dec: ['peb', 'blood'], wb: ['#3a3640', '#35323b', '#3f3b46'], mo: '#17151a', cap: '#151418', wd: 'banner', carpet: true },
-    8: { fl: ['#3a2a1e', '#35261b', '#3f2e21'], hi: '#443224', lo: '#18100a', mode: 'plank', dec: ['paper', 'wax', 'peb', 'peb'], wb: ['#3a2c22', '#35281f', '#3f3026'], mo: '#150e09', cap: '#160f0a', wd: 'shelf' },
+    8: { fl: ['#3a2a1e', '#35261b', '#3f2e21'], hi: '#443224', lo: '#18100a', mode: 'plank', dec: ['peb', 'wax', 'peb', 'peb'], wb: ['#3a2c22', '#35281f', '#3f3026'], mo: '#150e09', cap: '#160f0a', wd: 'shelf' },
     9: { damp: 'rgba(50,30,80,0.25)', fl: ['#1e1d24', '#1c1b22', '#22202a'], hi: '#2d2b36', lo: '#0b0a0e', mode: 'slab', dec: ['vein', 'vein', 'peb'], wb: ['#2a2832', '#26242e', '#2e2c37'], mo: '#0e0d12', cap: '#0d0c10', wd: 'vein' },
     10: { fl: ['#2d2a26', '#36322d'], hi: '#4b453a', lo: '#2a2216', mode: 'tile', inlay: true, dec: ['peb', 'blood', 'peb'], wb: ['#443f37', '#3f3a33', '#4a443b'], mo: '#1a1713', cap: '#191612', wd: 'gold' },
   };
@@ -171,11 +171,11 @@ const PIX = (() => {
     const k = tkey() + v; if (faceCache.has(k)) return faceCache.get(k);
     const th = theme(), [cv, d] = mk(PT, PT), r = rng(v * 131 + k.length * 17 + 5), P = (c, x, y, w = 1, h = 1) => { d.fillStyle = c; d.fillRect(x, y, w, h); };
     P(th.mo, 0, 0, PT, PT);
-    if (th.wd === 'shelf' && v >= 2) {   // 서고: 책장
-      P('#2a1c12', 0, 0, PT, PT); P('#4a3424', 0, 0, PT, 1); P('#3c2a1c', 0, 0, 1, PT); P('#3c2a1c', PT - 1, 0, 1, PT);
-      for (const sy of [1, 8]) { let x = 1; while (x < PT - 1) { const w = 1 + (r() < 0.35), h = 5 + Math.floor(r() * 2), c = pick(r, ['#5a2a24', '#2f3f5a', '#4a4a2a', '#5c4a2e', '#3c2a48', '#6a5a3a']);
-          if (r() < 0.12) { x++; continue; } P(c, x, sy + 6 - h, w, h); P(sh(c, 0.2), x, sy + 6 - h, 1, 1); x += w; }
-        P('#4a3424', 0, sy + 6, PT, 1); }
+    if (th.wd === 'shelf' && v >= 2) {   // 깨진 거울 회랑: 벽마다 걸린 거울(금이 가거나 깨져 비었다)
+      P('#2a1c12', 0, 0, PT, PT); P('#5a4a2c', 2, 1, 12, 13); P('#3a2c1a', 3, 2, 10, 11);
+      const broken = r() < 0.35; P(broken ? '#0a0a10' : '#3c4454', 4, 3, 8, 9); if (!broken) { P('#5a6476', 4, 3, 8, 2); P('#6e788c', 5, 4, 2, 1); }
+      let x = 5 + Math.floor(r() * 5), y = 3; for (let i = 0; i < 8; i++) { P(broken ? '#2a2a34' : '#a8b0c4', x, y); y++; if (r() < 0.5) x += r() < 0.5 ? 1 : -1; x = Math.max(4, Math.min(11, x)); }   // 금
+      if (broken) { P('#8890a4', 4, 11, 2, 1); P('#8890a4', 9, 12, 1, 1); }
       P('rgba(0,0,0,0.5)', 0, PT - 2, PT, 2); grade(cv); faceCache.set(k, cv); return cv;
     }
     for (let row = 0; row < 4; row++) {   // 벽돌 줄 4개(높이 4)
