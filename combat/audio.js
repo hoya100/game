@@ -1,4 +1,4 @@
-// 소리 v7.4: 파일 없이 Web Audio로 합성하는 효과음. 다른 게임의 소리 파일은 쓰지 않고, 소울류 소리의 "성격"만 참고했다
+// 소리 v7.4(v7.5에서 전체를 더 낮고 어둡게): 파일 없이 Web Audio로 합성하는 효과음. 다른 게임의 소리 파일은 쓰지 않고, 소울류 소리의 "성격"만 참고했다
 // (묵직하고 짧은 타격, 살·쇠·돌 구분, 둔탁한 막기, 맑은 쇳소리 한 번, 낮은 종, 돌바닥 걸음, 아주 약한 동굴 바람·물방울).
 // 소리만으로 정보를 주지 않는다(눈에 보이는 것에 덧붙이기만). 일시정지 창에서 끔/작게/보통/크게.
 'use strict';
@@ -17,7 +17,10 @@ const SND = (() => {
     try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return false; }
     // 마지막 단: 압축기로 여러 소리가 겹쳐도 귀가 아프지 않게
     comp = ac.createDynamicsCompressor(); comp.threshold.value = -18; comp.knee.value = 12; comp.ratio.value = 4; comp.attack.value = 0.004; comp.release.value = 0.25; comp.connect(ac.destination);
-    out = ac.createGain(); out.gain.value = vol() * 0.8; out.connect(comp);
+    // v7.5: 전체를 어둡게(높은 소리를 깎고 낮은 쪽을 살짝 올림)
+    const dark = ac.createBiquadFilter(); dark.type = 'lowpass'; dark.frequency.value = 2600; dark.Q.value = 0.5; dark.connect(comp);
+    const body = ac.createBiquadFilter(); body.type = 'lowshelf'; body.frequency.value = 160; body.gain.value = 3; body.connect(dark);
+    out = ac.createGain(); out.gain.value = vol() * 0.8; out.connect(body);
     // 동굴 잔향: 앞은 짙고 뒤로 길게 꺼지는 메아리
     verb = ac.createConvolver(); const len = Math.floor(ac.sampleRate * 2.2), buf = ac.createBuffer(2, len, ac.sampleRate);
     for (let c = 0; c < 2; c++) { const d = buf.getChannelData(c); for (let i = 0; i < len; i++) { const k = i / len; d[i] = (Math.random() * 2 - 1) * Math.pow(1 - k, 2.6) * (i < 600 ? i / 600 : 1); } }
@@ -61,32 +64,32 @@ const SND = (() => {
     n.start(t0, Math.random() * 2); n.stop(t0 + dur + 0.1);
   }
   function crackle(n, span, peak, delay = 0) {
-    for (let i = 0; i < n; i++) noise(rv(0.012, 0.4), 'highpass', rv(2400, 0.4), 0, peak * (0.4 + Math.random() * 0.6), 0.7, delay + Math.random() * span, 0.3, 0.001);
+    for (let i = 0; i < n; i++) noise(rv(0.014, 0.4), 'bandpass', rv(1100, 0.4), 0, peak * (0.4 + Math.random() * 0.6), 0.7, delay + Math.random() * span, 0.3, 0.001);
   }
   // ---- 소리 목록 ----
   const SFX = {
     // 휘두르기: 바람을 가르는 짧은 쉭
-    swing() { noise(rv(0.15), 'bandpass', rv(500), rv(1700), 0.11, 1.4, 0, 0.3, 0.02); noise(0.1, 'bandpass', 1300, 700, 0.04, 2, 0.05, 0.3); },
-    cast() { noise(0.18, 'highpass', 2500, 5000, 0.035, 0.7, 0, 0.6, 0.03); tone('sine', rv(520), rv(760), 0.16, 0.05, 0, 0.8); },
-    skill() { noise(0.2, 'bandpass', rv(450), rv(1500), 0.12, 1.1, 0, 0.5, 0.02); thud(rv(120), 0.12, 0.12, 0.04); },
+    swing() { noise(rv(0.16), 'bandpass', rv(340), rv(1000), 0.12, 1.3, 0, 0.3, 0.02); noise(0.1, 'bandpass', 750, 420, 0.04, 2, 0.05, 0.3); },
+    cast() { noise(0.2, 'bandpass', 900, 500, 0.04, 1, 0, 0.6, 0.03); tone('sine', rv(240), rv(170), 0.2, 0.05, 0, 0.8); },
+    skill() { noise(0.2, 'bandpass', rv(320), rv(950), 0.12, 1.1, 0, 0.5, 0.02); thud(rv(120), 0.12, 0.12, 0.04); },
     // 살·뼈: 낮은 퍽 + 짧은 눌림
-    hit() { thud(rv(135), 0.12, 0.34); noise(0.09, 'lowpass', 1300, 220, 0.26); noise(0.03, 'bandpass', rv(2600), 0, 0.06, 2.5, 0.005, 0.2); },
+    hit() { thud(rv(135), 0.12, 0.34); noise(0.09, 'lowpass', 1300, 220, 0.26); noise(0.03, 'bandpass', rv(1300), 0, 0.05, 2.5, 0.005, 0.2); },
     // 쇠(갑옷·방패·보스 갑옷): 퍽 + 짧게 울리는 쇳소리
-    hitMetal() { thud(rv(120), 0.1, 0.24); partials(rv(560, 0.08), [1, 1.47, 2.09, 2.56, 3.42], [1, 0.7, 0.5, 0.35, 0.2], 0.28, 0.08); noise(0.04, 'highpass', 4200, 0, 0.1, 0.8); },
+    hitMetal() { thud(rv(120), 0.1, 0.24); partials(rv(310, 0.08), [1, 1.47, 2.09, 2.56], [1, 0.6, 0.3, 0.12], 0.3, 0.08); noise(0.04, 'bandpass', 1500, 0, 0.06, 1); },
     // 돌(묘비·골렘): 퍽 + 부서지는 자갈
-    hitStone() { thud(rv(105), 0.12, 0.28); noise(0.12, 'bandpass', rv(1600), 900, 0.12, 1.8); crackle(4, 0.08, 0.05, 0.02); },
+    hitStone() { thud(rv(105), 0.12, 0.28); noise(0.12, 'bandpass', rv(950), 550, 0.12, 1.8); crackle(4, 0.08, 0.05, 0.02); },
     // 막기: 둔탁한 쇠(높은 배음을 덜어 낸 '텅')
-    block() { thud(rv(95), 0.14, 0.3); partials(rv(190, 0.05), [1, 1.58, 2.24, 2.9], [1, 0.55, 0.3, 0.15], 0.42, 0.09, 0, 1.2); noise(0.08, 'lowpass', 900, 300, 0.16); },
+    block() { thud(rv(95), 0.14, 0.3); partials(rv(190, 0.05), [1, 1.58, 2.24, 2.9], [1, 0.55, 0.3, 0.15], 0.42, 0.09, 0, 1.2); noise(0.08, 'lowpass', 600, 220, 0.16); },
     // 피격: 몸에 무겁게 박히는 소리 + 짧게 새는 숨
     hurt() { thud(rv(92), 0.2, 0.4); noise(0.18, 'lowpass', 700, 150, 0.3); noise(0.16, 'bandpass', rv(620), 420, 0.05, 3, 0.03, 0.2, 0.02); },
     // 구르기: 천·가죽이 스치는 사락 + 바닥에 닿는 쿵
-    dodge() { [0, 0.06, 0.13, 0.2].forEach((d, i) => noise(0.07, 'bandpass', rv(2600, 0.15), rv(1800, 0.15), 0.05 * (1 - i * 0.18), 0.8, d, 0.2, 0.015)); thud(rv(110), 0.09, 0.12, 0.24); noise(0.1, 'lowpass', 420, 120, 0.08, 1, 0.24); },
+    dodge() { [0, 0.06, 0.13, 0.2].forEach((d, i) => noise(0.07, 'bandpass', rv(1300, 0.15), rv(850, 0.15), 0.055 * (1 - i * 0.18), 0.8, d, 0.2, 0.015)); thud(rv(110), 0.09, 0.12, 0.24); noise(0.1, 'lowpass', 420, 120, 0.08, 1, 0.24); },
     // 저스트 회피·받아치기 성공: 맑은 쇳소리 한 번(길게 울리고 사라짐)
-    just() { noise(0.015, 'highpass', 6000, 0, 0.08, 0.7, 0, 0.5, 0.001); partials(rv(1480, 0.03), [1, 2.32, 3.86], [1, 0.32, 0.12], 1.2, 0.13, 0, 1.5); },
+    just() { noise(0.02, 'bandpass', 1800, 0, 0.06, 1, 0, 0.5, 0.001); partials(rv(660, 0.03), [1, 2.32, 3.86], [1, 0.22, 0.05], 1.3, 0.13, 0, 1.6); thud(90, 0.12, 0.12); },
     // 보스 받아치기 자세: 칼날을 세워 긁는 쇳소리
-    parry() { noise(0.28, 'bandpass', 3200, 5200, 0.06, 9, 0, 0.8, 0.02); partials(980, [1, 2.71], [1, 0.3], 0.5, 0.05, 0.05, 1.2); },
+    parry() { noise(0.3, 'bandpass', 1300, 2000, 0.06, 7, 0, 0.8, 0.02); partials(480, [1, 2.71], [1, 0.2], 0.6, 0.05, 0.05, 1.2); },
     // 물밑의 종(3단계 보스 기믹)
-    bell() { partials(392, [0.5, 1, 1.19, 1.5, 2, 2.74], [0.6, 1, 0.35, 0.4, 0.3, 0.12], 1.6, 0.1, 0, 1.4); },
+    bell() { partials(196, [0.5, 1, 1.19, 1.5, 2, 2.74], [0.6, 1, 0.35, 0.4, 0.3, 0.12], 1.6, 0.1, 0, 1.4); },
     summon() { tone('sawtooth', 60, 110, 0.6, 0.04, 0, 1, 0.15); noise(0.6, 'bandpass', 300, 900, 0.05, 2, 0, 1, 0.2); },
     // 보스 큰 기술 예고: 갑옷이 무겁게 움직이는 숨
     tell() { noise(0.35, 'lowpass', 320, 120, 0.1, 1, 0, 0.6, 0.06, brown); partials(rv(150), [1, 1.6], [1, 0.4], 0.25, 0.03, 0.05); },
@@ -97,29 +100,29 @@ const SND = (() => {
     // 보스 처치: 낮은 종이 천천히 꺼진다 + 아래로 깔리는 울림
     bossDie() { noise(0.3, 'lowpass', 600, 80, 0.2, 1, 0, 1.4); partials(98, [0.5, 1, 1.19, 1.5, 2, 2.52, 3.01], [0.7, 1, 0.4, 0.45, 0.35, 0.2, 0.1], 5.5, 0.16, 0.05, 1.8); tone('sine', 49, 41, 4.5, 0.12, 0.1, 0.8, 0.3); },
     // 이름을 삼킨 뒤: 아주 조용한 낮은 숨(종을 덮지 않게)
-    victory() { tone('sine', 147, 0, 3, 0.04, 0, 1.2, 0.8); tone('sine', 220, 0, 2.6, 0.025, 0.2, 1.2, 0.8); },
+    victory() { tone('sine', 110, 0, 3, 0.04, 0, 1.2, 0.8); tone('sine', 131, 0, 2.6, 0.022, 0.2, 1.2, 0.8); },
     // 죽음: 종 대신 먹먹하게 가라앉는 소리(보스 처치와 구분)
     death() { thud(80, 0.5, 0.35); noise(2.2, 'lowpass', 400, 60, 0.12, 1, 0.1, 1.2, 0.4, brown); tone('sine', 110, 55, 2.6, 0.14, 0.1, 1, 0.2); },
     // 화톳불에 앉기: 불이 확 붙는 소리 + 낮은 타닥임
     fire() { noise(0.55, 'lowpass', 200, 1400, 0.12, 0.8, 0, 0.8, 0.15, brown); noise(1.6, 'lowpass', 300, 160, 0.07, 0.7, 0.2, 0.5, 0.2, brown); crackle(14, 1.6, 0.06, 0.15); },
     crackle() { crackle(1 + Math.floor(Math.random() * 3), 0.25, 0.05); },
     // 회복약: 병 닿는 소리 → 꿀꺽 두 번
-    potion() { partials(2600, [1, 1.9], [1, 0.4], 0.12, 0.025); [0.22, 0.55].forEach(d => { tone('sine', rv(420), rv(150), 0.09, 0.12, d, 0.2, 0.006); noise(0.08, 'lowpass', 520, 160, 0.09, 1, d + 0.01, 0.2); }); },
-    pickup() { tone('sine', 880, 0, 0.7, 0.05, 0, 1.4, 0.01); tone('sine', 1320, 0, 0.5, 0.025, 0.04, 1.4, 0.01); },
-    level() { [196, 294, 392].forEach((f, i) => tone('sine', f, 0, 1.4, 0.05, i * 0.12, 1.4, 0.05)); },
+    potion() { partials(1100, [1, 1.9], [1, 0.3], 0.12, 0.02); [0.22, 0.55].forEach(d => { tone('sine', rv(300), rv(110), 0.1, 0.13, d, 0.2, 0.006); noise(0.08, 'lowpass', 420, 130, 0.09, 1, d + 0.01, 0.2); }); },
+    pickup() { tone('sine', 330, 0, 0.9, 0.05, 0, 1.4, 0.03); tone('sine', 392, 0, 0.7, 0.02, 0.05, 1.4, 0.05); },
+    level() { [98, 117, 147].forEach((f, i) => tone('sine', f, 0, 1.8, 0.06, i * 0.14, 1.4, 0.08)); },
     // 문: 무거운 돌을 끄는 소리 + 닫히는 쿵 + 긴 울림
     door() { grind(1.3, 0.28); thud(58, 0.7, 0.34, 1.25); noise(0.6, 'lowpass', 300, 50, 0.16, 1, 1.25, 2); },
     // 보스방 안개 문: 안개를 지나는 숨 + 돌문이 닫히며 길게 울림
     fog() { noise(0.9, 'bandpass', 400, 900, 0.05, 0.6, 0, 0.8, 0.3); grind(0.9, 0.2, 0.3); thud(52, 1.2, 0.36, 1.15); noise(1.4, 'lowpass', 260, 40, 0.18, 1, 1.15, 2.4, 0.01, brown); },
-    lock() { partials(1200, [1, 2.4], [1, 0.3], 0.08, 0.03); },
-    ultCharge() { tone('sawtooth', 110, 420, 0.8, 0.04, 0, 1, 0.3); noise(0.8, 'bandpass', 300, 1800, 0.05, 1.2, 0, 1, 0.5); },
+    lock() { partials(520, [1, 2.4], [1, 0.2], 0.08, 0.03); },
+    ultCharge() { tone('sawtooth', 70, 220, 0.8, 0.04, 0, 1, 0.3); noise(0.8, 'bandpass', 200, 900, 0.05, 1.2, 0, 1, 0.5); },
     ult() { thud(70, 0.6, 0.42); noise(0.7, 'lowpass', 2200, 90, 0.32, 1, 0, 1.6); crackle(8, 0.4, 0.05, 0.05); },
-    ui() { tone('sine', 640, 0, 0.05, 0.03, 0, 0.3); },
+    ui() { tone('sine', 300, 0, 0.06, 0.035, 0, 0.3); },
     // 걸음: 돌바닥에 가죽 신이 닿는 짧은 탁
-    step() { noise(0.035, 'bandpass', rv(1500, 0.15), 0, 0.03, 1.4, 0, 0.35, 0.002); thud(rv(150, 0.1), 0.04, 0.025); },
+    step() { noise(0.035, 'bandpass', rv(850, 0.15), 0, 0.03, 1.4, 0, 0.35, 0.002); thud(rv(150, 0.1), 0.04, 0.025); },
     // 스태미너 고갈: 낮게 가쁜 숨 두 번
     winded() { noise(0.32, 'bandpass', 760, 560, 0.05, 1.2, 0, 0.2, 0.1); noise(0.4, 'bandpass', 600, 380, 0.04, 1.2, 0.5, 0.2, 0.12); },
-    drip() { tone('sine', rv(900, 0.2), rv(1700, 0.2), 0.05, 0.016, 0, 2.5, 0.002); },
+    drip() { tone('sine', rv(520, 0.2), rv(950, 0.2), 0.05, 0.014, 0, 2.5, 0.002); },
   };
   // 소리별 최소 간격(초)과 연속 재생 시 줄어드는 정도
   const GAP = { step: 0.12, winded: 1.8, crackle: 0, drip: 0, hit: 0.06, hitMetal: 0.06, hitStone: 0.06, block: 0.08, swing: 0.06, hurt: 0.15, kill: 0.08, tell: 0.2, slam: 0.1, pickup: 0.15, potion: 0.6, fire: 1, door: 0.8, fog: 1, bossDie: 1.5, death: 2, just: 0.15 };
