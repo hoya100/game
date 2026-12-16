@@ -90,6 +90,7 @@ function dropStain() {
   PROG.stain = S.held > 0 ? { stage: S.stage, room: S.room, x: Math.round(S.p.x), y: Math.round(S.p.y), xp: S.held } : null;
   S.lostXp = S.held; S.held = 0; saveProg();
 }
+let townDark = () => 0.42;   // 마을 어둠(lore.js가 이야기에 따라 바꾼다)
 function afterEnd() {   // 끝 화면 다음: 화톳불에서 쉬었으면 거기서 다시, 아니면 마을로
   if (S.over === 'dead' && S.checkpoint != null) { const p = S.p; Object.assign(S, { dead: false, over: null, endT: 0 }); p.hp = p.maxHp; p.hurt = 0; p.invuln = 1; S.potions = potMax(); enterRoom(S.checkpoint); }
   else reset('town');
@@ -728,7 +729,7 @@ function draw() {
   if (st && S.mode === 'dungeon' && st.stage === S.stage && st.room === S.room) lights.push({ x: st.x, y: st.y, r: 70 });
   const SL = S.mode === 'dungeon' ? STAGE_LIGHT[S.stage] || {} : {};
   screenT(); ART.grade(g, vw, vh, SL.grade);   // 화면 전체: 차갑게 가라앉힌 색 + 가장자리 어둠(횃불 빛은 그 위에 따뜻하게)
-  floorT(); ART.darkness(g, lights, S.t, S.mode === 'town' ? (PROG.frags.includes(10) ? 0.66 : 0.42) : (STAGE_INFO[S.stage].dark || (S.stage === 2 ? 0.86 : 0.82)) * 0.8 * (SL.darkK || 1), PREF.low, viewRect(), SL.c ? SL : null);   // v4.5: 더 다크하게(사용자 요청)
+  floorT(); ART.darkness(g, lights, S.t, S.mode === 'town' ? townDark() : (STAGE_INFO[S.stage].dark || (S.stage === 2 ? 0.86 : 0.82)) * 0.8 * (SL.darkK || 1), PREF.low, viewRect(), SL.c ? SL : null);   // v4.5: 더 다크하게(사용자 요청)
   drawParts(false); drawParts(true);
   // 빛나는 이펙트는 어둠 위에 그린다(어둠에 묻히지 않게)
   FX2.draw(g);   // v5.8: 이펙트는 도트 층에서(고유 모양·성질 양식·합체 섞기)
