@@ -256,6 +256,10 @@
   .lo-foot { position: sticky; bottom: -6px; display: flex; gap: 6px; align-items: stretch; padding: 6px 0; background: linear-gradient(0deg, #070605 70%, rgba(7,6,5,0)); z-index: 2; }
   .lo-foot .lo-namerow { flex: 1; margin: 0; } .lo-foot .lo-go { min-width: 120px; min-height: 44px; }
   .sh-n small { font-size: 10.5px !important; color: #a8987a !important; bottom: -5px !important; } .sh-n.open small { color: #f2c868 !important; } .sh-n.lock small { color: #6b5f48 !important; }
+  /* v7.9 사원: 설명 창이 트리를 덮지 않고 옆에 선다(트리는 줄어든다) */
+  .sh-main.has-info .sh-info { position: static; width: min(42%, 380px); flex: none; box-shadow: none; order: 0; }
+  .sh-main.has-info .sh-info.left { order: -1; }
+  .sh-main.has-info .sh-tree { zoom: 0.78; min-width: 0; }
 </style>
 </head>
 <body>

@@ -186,7 +186,7 @@ function renderShrine() {
     <div class="sh-in"><input class="sh-name-in" maxlength="${NAME_CFG.maxLen}" placeholder="직접 짓는다"><button class="sh-go" data-true>${mix()[2]} 앞에 새긴다</button></div>`;
   SH.innerHTML = `<div class="sh-head"><b class="sh-t">사원</b><span class="sh-lv">${esc(PROG.name || '이름 없는 자')} · ${jobTitle()} · Lv ${lv}</span>
       <span class="sh-xp"><i style="width:${Math.round(jobXpFrac(j) * 100)}%"></i></span><button class="sh-x">닫기</button></div>
-    <div class="sh-main"><div class="sh-tree">${cols.map(([h, rows], ci) => `<div class="sh-col">${hex(h)}<div class="sh-stem"></div>${rows.map(r => `<div class="sh-row2">${r.map(node).join('')}</div>`).join('')}</div>${ci < 2 ? '<div class="sh-link"></div>' : ''}`).join('')}</div>
+    <div class="sh-main${n ? ' has-info' : ''}"><div class="sh-tree">${cols.map(([h, rows], ci) => `<div class="sh-col">${hex(h)}<div class="sh-stem"></div>${rows.map(r => `<div class="sh-row2">${r.map(node).join('')}</div>`).join('')}</div>${ci < 2 ? '<div class="sh-link"></div>' : ''}`).join('')}</div>
     ${n ? `<div class="sh-info${/^(mate|mp|mk)/.test(shSel) ? ' left' : ''}"><button class="sh-close">닫기</button><div class="sh-it"><span class="sh-ic big" data-ic="${n.hex ? '' : n.icon + '|' + n.els.join()}"></span><div><b>${esc(n.title)}</b><small>${n.cap}</small></div></div>
       <div class="sh-rule"></div><p>${n.desc}</p>${n.got || n.open ? '' : `<p class="sh-need">${n.need}</p>`}<div class="sh-act">${act}</div></div>` : '<div class="sh-hint">룬을 눌러 살핀다</div>'}</div>`;
   SH.querySelectorAll('[data-ic]').forEach(e => { const [ic, els] = e.dataset.ic.split('|'); if (ic) e.appendChild(iconCanvas(ic, els.split(","), e.classList.contains("big") ? 44 : 36)); });
