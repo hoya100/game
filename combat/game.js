@@ -199,10 +199,12 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyL') press('ult');
   if (e.code === 'KeyU') press('skill0'); if (e.code === 'KeyI') press('skill1'); if (e.code === 'KeyO') press('skill2');
   if (e.code === 'Escape' || e.code === 'KeyP') togglePause();
+  if (e.code === 'KeyB' && S && !S.paused && !S.dead) openInv('bag');
   if (S.dead && S.endT > 2.4 && e.code === 'Enter') afterEnd();
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
 const pauseBtn = () => ({ id: 'pause', x: vw - 22, y: 22, r: 16 });
+const bagBtn = () => ({ id: 'bag', x: vw - 22, y: 70, r: 16 });   // v7.9 가방 바로 열기(일시정지 아래)
 function buttons() {   // 화면 좌표(CSS px). 오른손 엄지 한 덩어리: 큰 공격 + 왼쪽 회피 + 위쪽 부채꼴 스킬·궁극기
   const r = Math.max(34, Math.min(vw, vh) * 0.1) * (PREF.btn || 0.9);   // v7.3 버튼 크기(일시정지 창에서 조절, 기본 0.9)
   if (S && S.mode === 'town') {   // 마을: 회피 + 가까운 곳에 들어가기 버튼만
@@ -227,6 +229,7 @@ cv.addEventListener('pointerdown', e => {
   if (S.paused) return;
   if (S.dead) { if (S.endT > 2.4) afterEnd(); return; }
   const pb = pauseBtn(); if (Math.hypot(e.clientX - pb.x, e.clientY - pb.y) < 26) { togglePause(); return; }
+  const bb = bagBtn(); if (Math.hypot(e.clientX - bb.x, e.clientY - bb.y) < 28) { openInv('bag'); return; }
   const b = buttons().find(b => Math.hypot(e.clientX - b.x, e.clientY - b.y) < b.r * 1.15);
   if (b) { press(b.id); return; }
   // 노릴 적 고르기: 적을 누르면 고정, 오른쪽 빈 곳을 누르면 풀기(락온 버튼 대신)
@@ -800,7 +803,7 @@ function drawHud() {
   if (p.lag == null || p.lag < p.hp) p.lag = p.hp; else if (!S.paused && !(p.hurt > 0.2)) p.lag = Math.max(p.hp, p.lag - p.maxHp * 0.008);   // 깎인 만큼 잠깐 노랗게 남았다 줄어든다
   HUD.bars(g, p, p.stamina, stamMax(), S.held, S.mode === 'dungeon');
   // 오른쪽 위: 장소 이름(흐리게) + 일시정지
-  const pb = pauseBtn(); HUD.pause(g, pb);
+  const pb = pauseBtn(); HUD.pause(g, pb); HUD.bag(g, bagBtn());
   HUD.place(g, pb.x - 24, pb.y, S.mode === 'dungeon' ? `${STAGE_INFO[S.stage].name} · ${S.room + 1}/${DUNGEONS[S.stage].length}` : '이름 없는 야영지');
   // 화면 밖 적: 가장자리 작은 화살표(락온 대신)
   for (const e of S.enemies) { if (e.hidden || e.state === 'spawn' || e.kind === 'tomb') continue;
