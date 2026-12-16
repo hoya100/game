@@ -204,7 +204,7 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
 const pauseBtn = () => ({ id: 'pause', x: vw - 22, y: 22, r: 16 });
-const bagBtn = () => ({ id: 'bag', x: vw - 22, y: 64, r: 16 });   // v7.9 가방 바로 열기(일시정지 아래)
+const bagBtn = () => ({ id: 'bag', x: vw - 22, y: 70, r: 16 });   // v7.9 가방 바로 열기(일시정지 아래)
 function buttons() {   // 화면 좌표(CSS px). 오른손 엄지 한 덩어리: 큰 공격 + 왼쪽 회피 + 위쪽 부채꼴 스킬·궁극기
   const r = Math.max(34, Math.min(vw, vh) * 0.1) * (PREF.btn || 0.9);   // v7.3 버튼 크기(일시정지 창에서 조절, 기본 0.9)
   if (S && S.mode === 'town') {   // 마을: 회피 + 가까운 곳에 들어가기 버튼만
@@ -229,7 +229,7 @@ cv.addEventListener('pointerdown', e => {
   if (S.paused) return;
   if (S.dead) { if (S.endT > 2.4) afterEnd(); return; }
   const pb = pauseBtn(); if (Math.hypot(e.clientX - pb.x, e.clientY - pb.y) < 26) { togglePause(); return; }
-  const bb = bagBtn(); if (Math.hypot(e.clientX - bb.x, e.clientY - bb.y) < 24) { openInv('bag'); return; }
+  const bb = bagBtn(); if (Math.hypot(e.clientX - bb.x, e.clientY - bb.y) < 28) { openInv('bag'); return; }
   const b = buttons().find(b => Math.hypot(e.clientX - b.x, e.clientY - b.y) < b.r * 1.15);
   if (b) { press(b.id); return; }
   // 노릴 적 고르기: 적을 누르면 고정, 오른쪽 빈 곳을 누르면 풀기(락온 버튼 대신)

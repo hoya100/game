@@ -214,7 +214,8 @@ const HUD = (() => {
   }
   function bag(g, b) {   // v7.9 가방 단추: 은 도트 주머니(끈 매듭)
     const c = memo('bagbtn', () => art(['..mlm..', '...d...', '.mmlmm.', 'mllllmd', 'mlmmmdd', 'mmmmddd', '.ddddd.'], SP));
-    g.globalAlpha = 0.9; blit(g, c, b.x, b.y); g.globalAlpha = 1;
+    g.fillStyle = 'rgba(5,4,4,0.45)'; g.beginPath(); g.arc(b.x, b.y, 17, 0, 7); g.fill();   // 누를 자리가 보이게 어두운 원판
+    g.globalAlpha = 0.95; blit(g, c, b.x, b.y); g.globalAlpha = 1;
   }
   function place(g, x, y, text) {   // 장소 이름 + 아래 은 도트 선(오른쪽으로 갈수록 진함). 끝의 "n/m"은 도트 숫자
     const m = /^(.*) · (\d+\/\d+)$/.exec(text); if (m) { const w = num(g, m[2], x, y, 2, 'dim', 'right'); text = m[1] + ' ·'; x -= w + 5; }

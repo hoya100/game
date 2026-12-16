@@ -65,7 +65,8 @@ function renderLoadout() {
   else if (loMode[0] === 'skills') { const s = sk[loMode[1]], L = linkMove(s), job = !!s[2], c = ELEMENTS[s[1]].color;
     const slotB = (i, m, lab) => `<button class="fz-slot${i === loPart ? ' on' : ''}" data-part="${i}" style="--c:${c}">
       <small>${lab}</small>${m ? `<span data-ic="${slotIcon(m)},${s[1]},40"></span><b>${moveName(m)}</b>` : `<span class="fz-empty">?</span><b class="lo-none">비어 있음</b>`}</button>`;
-    const tile = (k, ic, name, on) => `<button class="fz-tile${on ? ' on' : ''}" data-pick="${k}" style="--c:${c}"><span data-ic="${ic},${s[1]},30"></span>${name}</button>`;
+    const usedAt = k => sk.map((o, i) => i !== loMode[1] && (choiceKey(o) === k || o[3] === k) ? i + 1 : 0).filter(Boolean);   // v7.9 다른 칸에 이미 든 기술 표시
+    const tile = (k, ic, name, on) => `<button class="fz-tile${on ? ' on' : ''}" data-pick="${k}" style="--c:${c}"><span data-ic="${ic},${s[1]},30"></span>${name}${usedAt(k).map(n => `<i class="fz-used">${n}</i>`).join('')}</button>`;
     const shapes = skillChoices().filter(x => x.k[0] === 's'), jobs = skillChoices().filter(x => x.k[0] === 'u');
     h = `
     <div class="lo-head"><button class="lo-back">← 뒤로</button><b class="lo-title">${loMode[1] + 1}번째 기술</b></div>
@@ -84,9 +85,9 @@ function renderLoadout() {
     <div class="lo-row">${ul.map((s, i) => `<button class="lo-slot${i === loUlt ? ' on' : ''}" data-ui="${i}" style="--c:${ELEMENTS[s[1]].color}"><span class="lo-num">재료 ${i + 1}</span><span data-ic="${slotIcon(s)},${s[1]},22"></span><b>${slotName(s)}</b></button>`).join('')}</div>
     <div class="lo-cap">재료 ${loUlt + 1}에 넣을 것</div>
     ${picker(ul[loUlt])}
-    <div class="lo-namerow"><input class="lo-in" maxlength="12" placeholder="궁극기 이름"><button class="lo-opt lo-rec">추천</button></div>
-    <button class="lo-go">완료</button>`;
-  LO.innerHTML = `<div class="lo-wrap">${h}</div>`;
+    <div class="lo-foot"><div class="lo-namerow"><input class="lo-in" maxlength="12" placeholder="궁극기 이름"><button class="lo-opt lo-rec">추천</button></div>
+    <button class="lo-go">완료</button></div>`;
+  LO.innerHTML = `<div class="lo-wrap${loMode && loMode[0] === 'ult' ? ' ult' : ''}">${h}</div>`;
   LO.querySelectorAll('[data-ic]').forEach(el => { const [sh, e, z] = el.dataset.ic.split(','); el.appendChild(iconCanvas(sh, [e], +z)); });
   const ui = LO.querySelector('[data-ult]'); if (ui) ui.appendChild(iconCanvas(u.icon, u.els, 34));
   const cur = !loMode ? null : loMode[0] === 'skills' ? sk[loMode[1]] : ul[loUlt];
