@@ -325,8 +325,8 @@ const AWAKEN_OF = { 심판관: 'killBurst', '빛의 사수': 'justUlt', 사령�
 const BOSSES = { 1: { name: '녹슨 파수꾼', words: ['이름을 묻는', '녹슨 방패를 깬'] }, 2: { name: '이름을 닦는 자', words: ['묘비를 닦는', '무덤을 깨운'] },
   3: { name: '물밑의 종지기', words: ['종을 멈춘', '물밑에서 돌아온'] }, 4: { name: '맹세를 잃은 기사', words: ['맹세를 되찾은', '부러진 성채의'] },
   5: { name: '속삭이는 사제', words: ['침묵을 깬', '혀를 되찾은'] }, 6: { name: '불꽃을 삼킨 대장장이', words: ['불꽃을 삼킨', '쇠를 벼리는'] },
-  7: { name: '마지막 왕의 그림자', words: ['그림자를 밟는', '왕을 뒤따른'] }, 8: { name: '거울 속의 왕비', words: ['거울을 깬', '숨은 이름을 찾은'] },
-  9: { name: '빛을 먹는 자', words: ['빛을 먹은', '눈먼 심연의'] }, 10: { name: '몰락한 왕관', words: ['왕관을 벗긴', '밤을 깨운'] } };
+  7: { name: '선왕의 그림자', words: ['그림자를 밟는', '선왕을 뒤따른'] }, 8: { name: '거울 속의 왕비', words: ['거울을 깬', '숨은 이름을 찾은'] },
+  9: { name: '빛을 먹는 자', words: ['빛을 먹은', '눈먼 심연의'] }, 10: { name: '밤을 삼킨 왕', words: ['밤을 이어받은', '왕관을 벗긴'] } };
 const subName = id => { for (const j in SUBS) for (const o of SUBS[j]) if (o.id === id) return o.name; return id; };
 const SUB_CFG = { holyHeal: 1, darkR: 70, darkMul: 0.4, bloodMax: 0.5, earthTaken: 0.75, curseTime: 3, curseMul: 1.25,
   shadowTime: 1, shadowMul: 1.6, poisonTime: 3, poisonDmg: 4, bladeCd: 0.75, bladeCrit: 0.15, necroLife: 6 };

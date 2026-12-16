@@ -90,6 +90,7 @@ function dropStain() {
   PROG.stain = S.held > 0 ? { stage: S.stage, room: S.room, x: Math.round(S.p.x), y: Math.round(S.p.y), xp: S.held } : null;
   S.lostXp = S.held; S.held = 0; saveProg();
 }
+let townDark = () => 0.42, HUD_A = 1;   // HUD_A: 버튼 투명도(적이 뒤에 있으면 흐리게)   // 마을 어둠(lore.js가 이야기에 따라 바꾼다)
 function afterEnd() {   // 끝 화면 다음: 화톳불에서 쉬었으면 거기서 다시, 아니면 마을로
   if (S.over === 'dead' && S.checkpoint != null) { const p = S.p; Object.assign(S, { dead: false, over: null, endT: 0 }); p.hp = p.maxHp; p.hurt = 0; p.invuln = 1; S.potions = potMax(); enterRoom(S.checkpoint); }
   else reset('town');
@@ -728,7 +729,7 @@ function draw() {
   if (st && S.mode === 'dungeon' && st.stage === S.stage && st.room === S.room) lights.push({ x: st.x, y: st.y, r: 70 });
   const SL = S.mode === 'dungeon' ? STAGE_LIGHT[S.stage] || {} : {};
   screenT(); ART.grade(g, vw, vh, SL.grade);   // 화면 전체: 차갑게 가라앉힌 색 + 가장자리 어둠(횃불 빛은 그 위에 따뜻하게)
-  floorT(); ART.darkness(g, lights, S.t, S.mode === 'town' ? 0.42 : (STAGE_INFO[S.stage].dark || (S.stage === 2 ? 0.86 : 0.82)) * 0.8 * (SL.darkK || 1), PREF.low, viewRect(), SL.c ? SL : null);   // v4.5: 더 다크하게(사용자 요청)
+  floorT(); ART.darkness(g, lights, S.t, S.mode === 'town' ? townDark() : (STAGE_INFO[S.stage].dark || (S.stage === 2 ? 0.86 : 0.82)) * 0.8 * (SL.darkK || 1), PREF.low, viewRect(), SL.c ? SL : null);   // v4.5: 더 다크하게(사용자 요청)
   drawParts(false); drawParts(true);
   // 빛나는 이펙트는 어둠 위에 그린다(어둠에 묻히지 않게)
   FX2.draw(g);   // v5.8: 이펙트는 도트 층에서(고유 모양·성질 양식·합체 섞기)
@@ -811,7 +812,10 @@ function drawHud() {
     HUD.disc(g, stick.sx + stick.dx * 50, stick.sy + stick.dy * 50, 18, true, false);
   }
   // 버튼: 반투명(방을 가리지 않게)
+  // 버튼 뒤에 몬스터가 있으면 그 버튼은 흐리게, 몬스터 윤곽은 버튼 위에 다시 그린다(엄지 아래 적을 놓치지 않게)
+  const under = S.mode === 'dungeon' ? S.enemies.filter(e => !e.hidden && e.state !== 'spawn').map(e => ({ e, x: scrX(e.x), y: scrY(e.y) - e.r * cam.z, r: e.r * cam.z })) : [], covered = new Set();
   for (const b of S.paused ? [] : buttons()) {   // 창이 열려 있으면 버튼을 그리지 않는다(창 글자와 겹치지 않게)
+    const cv2 = under.filter(o => Math.hypot(o.x - b.x, o.y - b.y) < b.r + o.r + 6); cv2.forEach(o => covered.add(o)); HUD_A = cv2.length ? 0.28 : 1; g.globalAlpha = HUD_A;
     let ready = true, frac = 0, txt = b.label;
     if (b.id === 'ult') { ready = S.ultCd <= 0; frac = S.ultCd / CFG.ult.cooldown; }
     let icon = null, left = 0;
@@ -830,7 +834,11 @@ function drawHud() {
     if (b.slot !== undefined && p.silenced > 0) ART.seal(g, b.x, b.y, b.r, S.t);   // 침묵: 기술 칸이 봉인된다
     if (frac > 0) HUD.cool(g, b.x, b.y, b.r, frac, left);   // 쿨타임: 남은 만큼 어둡게 덮고 남은 초
     if (b.id === 'ult' && S.ultPulse > 0) { g.strokeStyle = `rgba(255,211,106,${S.ultPulse / 0.6})`; g.lineWidth = 4; g.beginPath(); g.arc(b.x, b.y, b.r + 6 + (0.6 - S.ultPulse) * 20, 0, 7); g.stroke(); }
+
+    HUD_A = 1; g.globalAlpha = 1;
   }
+  for (const o of covered) { g.strokeStyle = o.e.kind === 'boss' ? 'rgba(255,90,70,0.95)' : 'rgba(235,80,70,0.85)'; g.lineWidth = 2; g.beginPath(); g.arc(o.x, o.y, Math.max(8, o.r), 0, 7); g.stroke();
+    g.fillStyle = 'rgba(200,40,40,0.25)'; g.fill(); }
   const boss = S.enemies.find(e => e.kind === 'boss' && e.state !== 'spawn');
   if (boss && !S.dead) HUD.boss(g, vw, vh, boss);   // 보스 이름·체력: 화면 위 가운데(엄지에 안 가리게)
   if (S.msg) ART.subtitle(g, vw, S.msg.text);   // 바닥 새김 글: 밟고 있을 때만, 화면 위쪽 한 줄

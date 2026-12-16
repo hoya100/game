@@ -52,7 +52,7 @@ const HUD = (() => {
   function disc(g, x, y, r, ready, gold) {
     const sh = g.createRadialGradient(x + 3, y + 5, r * 0.6, x + 3, y + 5, r * 1.45); sh.addColorStop(0, 'rgba(0,0,0,0.55)'); sh.addColorStop(1, 'rgba(0,0,0,0)');   // 바닥에 번지는 그림자
     g.fillStyle = sh; g.beginPath(); g.arc(x + 3, y + 5, r * 1.45, 0, 7); g.fill();
-    g.globalAlpha = ready ? 0.95 : 0.7; sblit(g, discSprite(dOf(r), gold), x, y); g.globalAlpha = 1;
+    g.globalAlpha = (ready ? 0.95 : 0.7) * HUD_A; sblit(g, discSprite(dOf(r), gold), x, y); g.globalAlpha = HUD_A;
   }
 
   // ---------- 그림 아이콘(도트) ----------
@@ -82,7 +82,7 @@ const HUD = (() => {
   const iconSprite = (id, N) => memo('ic' + id + N, () => pixelize(N, N, (x) => ICON[id](x, N)));
   function glyph(g, id, x, y, r, ready, extra) {
     if (!ICON[id]) return;
-    const N = Math.max(11, Math.round(r * (id === 'potion' ? 1.35 : 1.05) / U)); g.globalAlpha = ready ? 0.9 : 0.32; sblit(g, iconSprite(id, N), x, y); g.globalAlpha = 1;
+    const N = Math.max(11, Math.round(r * (id === 'potion' ? 1.35 : 1.05) / U)); g.globalAlpha = (ready ? 0.9 : 0.32) * HUD_A; sblit(g, iconSprite(id, N), x, y); g.globalAlpha = HUD_A;
     if (id === 'potion') { const s = String(extra); g.font = `${Math.round(r * 0.42)}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle';
       g.fillStyle = '#050404'; g.fillText(s, x + r * 0.5 + 1, y + r * 0.5 + 1); g.fillStyle = ready ? '#f0c878' : 'rgba(150,120,80,0.7)'; g.fillText(s, x + r * 0.5, y + r * 0.5); g.textBaseline = 'alphabetic'; }
   }
@@ -109,7 +109,7 @@ const HUD = (() => {
   }
   function skill(g, x, y, r, shape, els, ready) {
     const N = Math.max(11, Math.round(r * 1.2 / U)) | 1;
-    g.globalAlpha = ready ? 1 : 0.35; blit(g, runeSprite(shape, els, N), x, y); g.globalAlpha = 1;
+    g.globalAlpha = (ready ? 1 : 0.35) * HUD_A; blit(g, runeSprite(shape, els, N), x, y); g.globalAlpha = HUD_A;
     if (els.length > 1) els.forEach((k, i) => { const a = -Math.PI / 2 + i * 2 * Math.PI / els.length; g.fillStyle = ELEMENTS[k].color; g.fillRect(snap(x + Math.cos(a) * r * 0.62) - 1, snap(y + Math.sin(a) * r * 0.62) - 1, U, U); });
   }
 
