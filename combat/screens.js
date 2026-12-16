@@ -281,8 +281,8 @@ function togglePause() {
 const BTN_SIZES = [[0.8, '작게'], [0.9, '보통'], [1, '크게'], [1.15, '아주 크게']];   // v7.3 버튼 크기(보통 = 예전보다 조금 작게)
 // 화톳불: 앉으면 체력·회복약이 차고 지닌 숙련을 새긴다. 마을 화톳불에서는 던전으로 내려가고, 던전 화톳불에서는 기술을 바꿀 수 있다
 function openBonfire() {
-  const town = S.mode === 'town', items = town ? [['go', '심연으로'], ['flask', '약병'], ['status', '상태'], ['bag', '가방'], ['bye', '일어선다']]
-    : [['forge', '기술'], ['flask', '약병'], ['status', '상태'], ['bag', '가방'], ['home', '야영지로'], ['bye', '일어선다']];
+  const town = S.mode === 'town', items = town ? [['go', '심연으로'], ['flask', '약병'], ['bag', '가방'], ['bye', '일어선다']]
+    : [['forge', '기술'], ['flask', '약병'], ['bag', '가방'], ['home', '야영지로'], ['bye', '일어선다']];   // v7.9 상태는 가방 창의 탭으로
   menuOpen('pause', `<div class="sm-list"><div class="sm-cap">화톳불</div>${items.map(([a, t]) => `<button class="sm-item" data-a="${a}">${t}</button>`).join('')}</div>
     <div class="sm-side"><div class="sm-sub">${esc(PROG.name || '이름 없는 자')} · ${lvLine()}</div>${S.banked ? `<div class="sm-dim">몸에 새겼다 · 경험치 ${S.banked}</div>` : ''}<div class="sm-dim">불이 몸을 데운다. 상처가 아물고 약병이 다시 찼다</div></div>`, M => {
     const on = (a, f) => { const b = M.querySelector(`[data-a=${a}]`); if (b) b.onclick = f; };
