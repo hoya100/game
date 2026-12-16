@@ -203,8 +203,10 @@ const SND = (() => {
     if (ends.length >= (LOW[k] ? 10 : 22)) return;   // 동시 재생 제한
     rep[k] = t - (last[k] ?? -9) < 0.35 ? Math.min((rep[k] || 0) + 1, 4) : 0;   // 짧게 연달아 나면 점점 작게
     last[k] = t; ends.push(t + 0.4); G = Math.pow(0.8, rep[k]);
+    if (DUCK[k] && typeof MUS !== 'undefined') MUS.duck(DUCK[k]);   // v8.0: 큰 효과음이면 배경음악을 잠깐 낮춘다
     cnt[k] = (cnt[k] || 0) + 1; ARG = arg || {}; try { SFX[k](); } catch (e) { errN++; lastErr = k + ': ' + e.message; } G = 1; ARG = {};
   }
+  const DUCK = { hit: 0.55, hitMetal: 0.5, hitStone: 0.55, block: 0.55, hurt: 0.4, just: 0.3, parry: 0.3, slam: 0.5, bossDie: 0.25, ult: 0.3, burst: 0.6, death: 0.3, tell: 0.6 };
   // 무엇을 쳤는지에 따라 살·쇠·돌
   const METAL_BOSS = { 1: 1, 4: 1, 6: 1 };
   function matOf(e) {
@@ -249,17 +251,15 @@ const SND = (() => {
     burst(el, R) { play('burst', { el: el || 'none', k: Math.max(0.4, Math.min(3, (R || 80) / 110)) }); },
     tick,
     setVol() { if (!ac) return; out.gain.setTargetAtTime(vol() * 0.8, ac.currentTime, 0.05); if (!vol()) { SND.boss(false); } else if (ac.state === 'suspended') ac.resume(); },
-    // 보스방 음악 대신 낮은 울림 두 겹(2페이즈면 맥박이 빨라진다). 보스방에선 메아리를 조금 더 길게
+    // v8.0: 보스방의 낮은 울림은 배경음악(music.js 보스곡)이 맡는다. 여기선 보스방 표시와 메아리 길이만
     boss(start) {
-      if (!start) { if (wet) wet.gain.setTargetAtTime(0.26, ac.currentTime, 0.5); if (drone) { const d = drone; drone = null; try { d.g.gain.setTargetAtTime(0.0001, ac.currentTime, 0.4); setTimeout(() => d.o.forEach(o => o.stop()), 1500); } catch (e) {} } return; }
-      if (drone || !on()) return;
-      wet.gain.setTargetAtTime(0.36, ac.currentTime, 0.5);
-      const g2 = ac.createGain(); g2.gain.value = 0.0001; g2.gain.setTargetAtTime(0.075, ac.currentTime + 1.2, 1.5); g2.connect(out); g2.connect(verb);
-      const lfo = ac.createOscillator(), lg = ac.createGain(); lfo.frequency.value = 0.5; lg.gain.value = 0.03; lfo.connect(lg); lg.connect(g2.gain);
-      const o = [55, 55.7, 82.4].map(f => { const x = ac.createOscillator(); x.type = 'sawtooth'; x.frequency.value = f; const fl = ac.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = 200; x.connect(fl); fl.connect(g2); x.start(); return x; });
-      lfo.start(); o.push(lfo); drone = { g: g2, o, lfo };
+      if (!ac) return;
+      if (!start) { if (wet) wet.gain.setTargetAtTime(0.26, ac.currentTime, 0.5); drone = null; return; }
+      if (drone) return; wet.gain.setTargetAtTime(0.36, ac.currentTime, 0.5); drone = true;
     },
-    phase2() { if (drone) drone.lfo.frequency.setTargetAtTime(1.4, ac.currentTime, 0.5); },
+    phase2() {},
+    get ctx() { return ac; },
+    get bus() { return comp; },
     get ready() { return !!ac; },
     get plays() { return cnt; },   // 시험용
     get errors() { return errN ? errN + ' (' + lastErr + ')' : 0; },   // 시험용

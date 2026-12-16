@@ -410,7 +410,7 @@ function hitPlayer(dmg, dir, unblockable) {   // unblockable: 방어 깨기(내�
 
 // ---------------- 갱신 ----------------
 function update(rdt) {
-  S.t += rdt; SND.tick(rdt);
+  S.t += rdt; SND.tick(rdt); MUS.update();
   S.shake = Math.max(0, S.shake - rdt * 45); S.ultPulse -= rdt;
   if (S.edge && (S.edge.t -= rdt) <= 0) S.edge = null;
   if (S.hitstop > 0) { S.hitstop -= rdt; return; }   // 타격 정지: 잠깐 멈춰서 묵직하게
