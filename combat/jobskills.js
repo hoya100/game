@@ -129,7 +129,7 @@ function updateGolem(dt) {
   for (const b of S.shots) if (!b.dead && Math.hypot(b.x - G.x, b.y - G.y) < R + b.r) { b.dead = true; G.hp -= b.dmg * tk; }
   for (const en of S.enemies) if (en.state === 'dash' && en.golemHit !== en.timer && Math.hypot(en.x - G.x, en.y - G.y) < R + en.r) { en.golemHit = en.timer; G.hp -= 15 * tk; }
   for (const sl of S.slams) if (sl.t <= dt && Math.hypot(sl.x - G.x, sl.y - G.y) < sl.r + R) G.hp -= 20 * tk;
-  if (G.hp <= 0) { S.golem = null; S.golemRespawn = T('summoner', 10, 'a') ? 3 : SUMMON.respawn; S.fx.push({ type: 'nova', x: G.x, y: G.y, R: 40, color: '#888', t: 0.3, max: 0.3 }); }
+  if (G.hp <= 0) { S.golem = null; S.golemRespawn = Math.max(1.5, (T('summoner', 10, 'a') ? 3 : SUMMON.respawn) - (hasRelic('moss') ? 2 : 0)); S.fx.push({ type: 'nova', x: G.x, y: G.y, R: 40, color: '#888', t: 0.3, max: 0.3 }); }
 }
 // 소환사 기본 공격: 약한 정령 화살 + 맞힌 적에 표식
 function commandShot(A, dmg) {

@@ -2,7 +2,7 @@
 const FONT = '"Nanum Myeongjo", "Noto Serif KR", "Gowun Batang", serif';
 // 전투 시제품 수치 (여기만 고치면 손맛 조정)
 'use strict';
-const TILE = 48, ROOM_W = 20, ROOM_H = 11;   // 방 크기(칸)
+const TILE = 48; let ROOM_W = 20, ROOM_H = 11;   // 방 크기(칸). v6.2: 방마다 다르다(setMap이 지도 크기로 맞춤)
 // 방 지도: # 벽, P 기둥, T 횃불(벽 위), . 바닥
 const ROOM_MAP = [
   '####T####GT#####T###',
@@ -335,10 +335,35 @@ const JOB_CFG = { maxLv: 15, xpPer: lv => 25 * lv, killXp: { charger: 8, shooter
 let PROG = (() => { try { const v = JSON.parse(localStorage.getItem('combat_prog_v2')); if (v && v.xp) { v.train = v.train || {};
   for (const j in v.train) { const t = v.train[j]; if (!(SUBS[j] || []).some(o => o.id === t[5])) delete t[5]; for (const l of [10, 15]) if (t[l] === 'c') delete t[l]; }   // 옛 저장(단련 a/b·옛 전직 c) 정리
   return v; } } catch (e) {} return { job: null, xp: {}, train: {} }; })();
-PROG.scrolls = PROG.scrolls || []; PROG.chests = PROG.chests || []; PROG.lit = PROG.lit || []; PROG.flask = PROG.flask || 0; PROG.mix = PROG.mix || {}; PROG.frags = PROG.frags || []; PROG.alias = PROG.alias || {}; PROG.trueName = PROG.trueName || {};   // 가진 전직서(2단 직업 id), 직업별 섞은 상대   // 처음엔 직업 없음 → 시작할 때 고름
+PROG.mats = PROG.mats || {}; PROG.relics = PROG.relics || []; PROG.flaskLv = PROG.flaskLv || 0; PROG.scrolls = PROG.scrolls || []; PROG.chests = PROG.chests || []; PROG.lit = PROG.lit || []; PROG.flask = PROG.flask || 0; PROG.mix = PROG.mix || {}; PROG.frags = PROG.frags || []; PROG.alias = PROG.alias || {}; PROG.trueName = PROG.trueName || {};   // 가진 전직서(2단 직업 id), 직업별 섞은 상대   // 처음엔 직업 없음 → 시작할 때 고름
 function saveProg() { try { localStorage.setItem('combat_prog_v2', JSON.stringify(PROG)); } catch (e) {} }
 
 // 설정(소리·절전) — 일시정지 창에서 바꾼다
 let PREF = (() => { try { return Object.assign({ sound: true, low: false }, JSON.parse(localStorage.getItem('combat_pref_v1')) || {}); } catch (e) { return { sound: true, low: false }; } })();
 function savePref() { try { localStorage.setItem('combat_pref_v1', JSON.stringify(PREF)); } catch (e) {} }
 const potMax = () => CFG.potion.max + (PROG.flask || 0);   // 숨은 상자의 약병 조각으로 늘어난다
+
+// v6.2: 몹이 떨군 것 — 재료(쇳조각: 화톳불에서 약병을 데운다)와 유물(지니기만 해도 드는 작은 힘)
+const RELICS = {
+  // 공용(몹이 떨군다)
+  ring:   { name: '녹슨 고리', desc: '파수꾼의 사슬에서 떨어져 나온 고리. 쥐고 있으면 몸이 조금 무거워지고, 조금 단단해진다.', eff: '최대 체력 +10' },
+  button: { name: '갑옷 단추', desc: '누군가의 갑옷에서 뜯겨 나온 청동 단추. 숨이 조금 덜 가쁘다.', eff: '스태미너 회복 +10%' },
+  cloth:  { name: '잿빛 천 조각', desc: '잿가루가 밴 낡은 천. 이름이 수놓여 있었지만 실이 다 풀렸다.', eff: '받는 피해 -6%' },
+  tooth:  { name: '굶주린 이빨', desc: '동굴 짐승의 이빨. 아직 무언가를 씹고 싶어 한다.', eff: '적을 쓰러뜨리면 체력 +3' },
+  wick:   { name: '꺼진 심지', desc: '불이 꺼진 지 오래인데도 손끝이 따뜻하다. 칼끝을 피할 때 잠깐 타오른다.', eff: '저스트 회피하면 체력 +4' },
+  bead:   { name: '피 묻은 구슬', desc: '목걸이에서 빠진 붉은 구슬. 피를 흘릴수록 무겁게 빛난다.', eff: '체력이 절반 이하일 때 주는 피해 +10%' },
+  // 직업마다 하나(자기 길의 것만 떨어진다)
+  grip:   { job: 'knight', name: '금 간 방패 손잡이', desc: '방패는 사라지고 손잡이만 남았다. 쥐면 막아야 할 때를 몸이 먼저 안다.', eff: '저스트 회피 판정 +0.03초' },
+  tallow: { job: 'mage', name: '그을린 촛농', desc: '누군가 밤새 주문을 외던 초의 마지막 방울. 굳었는데도 일렁인다.', eff: '기술 쿨타임 -6%' },
+  sheath: { job: 'rogue', name: '닳은 칼집', desc: '칼보다 먼저 닳은 칼집. 굴러서 빠져나온 직후가 가장 날카롭다.', eff: '구른 직후 1초 동안 주는 피해 +12%' },
+  moss:   { job: 'summoner', name: '이끼 낀 계약석', desc: '이끼가 계약의 글자를 덮었지만, 골렘은 아직 이 돌을 기억한다.', eff: '골렘이 쓰러지면 더 빨리 돌아온다(-2초)' },
+  // 보스 보상(처음 쓰러뜨릴 때)
+  visor:  { boss: 1, name: '녹슨 면갑', desc: '이름을 묻던 갑옷의 얼굴. 안쪽에 아무 이름도 새겨져 있지 않다. 쓰면 큰 것 앞에서 덜 움츠러든다.', eff: '보스에게 받는 피해 -10%' },
+};
+const JOB_NAME = { knight: '기사', mage: '마법사', rogue: '도적', summoner: '소환사' };
+const hasRelic = id => (PROG.relics || []).includes(id) && (!RELICS[id].job || RELICS[id].job === PROG.job);   // 다른 길의 유물은 지녀도 힘이 없다
+const relicHp = () => hasRelic('ring') ? 10 : 0, relicRegen = () => hasRelic('button') ? 1.1 : 1;
+const relicTaken = () => (hasRelic('cloth') ? 0.94 : 1) * (hasRelic('visor') && S && S.enemies && S.enemies.some(e => e.kind === 'boss') ? 0.9 : 1);
+const relicDmg = () => (hasRelic('bead') && S.p.hp <= S.p.maxHp / 2 ? 1.1 : 1) * (hasRelic('sheath') && S.p.dodgeAge < 1 ? 1.12 : 1);
+const FLASK_COST = [3, 5, 8, 12, 16], FLASK_STEP = 8;   // 약병 데우기: 쇳조각 비용(단계별), 단계마다 회복량 +8
+const potHeal = () => CFG.potion.heal + FLASK_STEP * (PROG.flaskLv || 0);
