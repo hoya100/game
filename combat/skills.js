@@ -70,7 +70,7 @@ const slotCd = s => moveCd(s) + (s[3] ? moveCd(linkMove(s)) * SKILL_CFG.linkCd :
 // 섞은 상대(3단)의 기초 직업: 섞으면 그 직업의 고유 스킬 3개도 내 레벨에 맞춰 쓸 수 있다
 const partnerJob = () => { const m = mix(); if (!m) return null; const id = PROG.mix[PROG.job]; for (const j in SUBS) if (SUBS[j].some(o => o.id === id)) return j !== PROG.job ? j : null; return null; };
 const uniqueOpen = uid => { const [j, l] = uid.split(':'); return (j === PROG.job || j === partnerJob()) && curLv() >= +l; };   // 내 직업(+섞은 상대 직업)일 때만
-const slotName = s => (s[2] ? uniqueDef(s[2]).name : skillName(s[0], s[1])) + (s[3] ? ' + ' + moveName(linkMove(s)) : '');
+let slotName = s => (s[2] ? uniqueDef(s[2]).name : skillName(s[0], s[1])) + (s[3] ? ' + ' + moveName(linkMove(s)) : '');
 const slotMods = s => s[2] ? {} : {};
 const justWin = () => CFG.just.window + (PROG.job === 'knight' ? 0.05 : 0);
 const stamMax = () => CFG.dodge.staminaMax + (PROG.job === 'rogue' ? 1 : 0) + (awk('stam') ? 1 : 0);
@@ -206,8 +206,11 @@ function firePayload2(P, x, y, dir, ex) {
 }
 
 function fireShape(shape, els, mul, big, mods = {}) {
-  const p = S.p, sh = SHAPES[shape], dmg = sh.dmg * mul, dir = aimDir();
-  p.face = dir;
+  // mods.at = 다른 자리에서 시전(동사 합체), mods.dir = 방향 고정, mods.k = 위력 배율
+  const P0 = S.p, p = mods.at ? { x: mods.at.x, y: mods.at.y } : P0, sh = SHAPES[shape], dmg = sh.dmg * mul * (mods.k || 1);
+  const dir = mods.dir ?? (mods.at ? (t => t ? Math.atan2(t.y - p.y, t.x - p.x) : P0.face)(nearestFrom(p.x, p.y, 600)) : aimDir());
+  if (!mods.at) P0.face = dir;
+  if (shape === 'lance' && mods.at) { S.pshots.push({ x: p.x, y: p.y, vx: Math.cos(dir) * 900, vy: Math.sin(dir) * 900, r: 14, dmg, els, life: 0.25, pierce: true, hit: new Set(), dir }); return; }
   const shot = (a, r, speed, life, pierce) => S.pshots.push({ x: p.x, y: p.y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, r, dmg, els, life, pierce, hit: new Set(), dir: a, pl: FUSE });
   const n = mods.count, sz = mods.size || 1, PL = FUSE; let plN = 0;
   const onHit = e => { if (PL && plN < 3) { plN++; S.plQueue.push({ t: 0.08 * plN, pl: PL, x: e.x, y: e.y, dir, ex: e }); } };   // 범위 공격: 맞은 적마다 (최대 3)
@@ -220,8 +223,8 @@ function fireShape(shape, els, mul, big, mods = {}) {
   }
   if (shape === 'spirit' && false) { const c = big ? 4 : (n || 1), life = (big ? 8 : sh.life) * (T('summoner', 10, 'a') ? 2 : 1); for (let i = 0; i < c; i++) addSpirit(els, mul * sh.dmg / 6 * (T('summoner', 5, 'b') ? 1.5 : 1), life); }
   if (shape === 'cleave' || shape === 'spin') {   // 기사: 넓게 베기 / 제자리 회전
-    const R = shape === 'spin' ? (big ? 300 : sh.r) : (big ? 220 : sh.range), arc = shape === 'spin' || big ? 6.3 : 2.2;
-    S.fx.push({ type: 'slash', x: p.x, y: p.y, dir, t: 0.2, max: 0.2, power: true, range: R, arc });
+    const R = shape === 'spin' ? (big ? 300 : sh.r) : (big ? 220 : sh.range), arc = shape === 'spin' || big || mods.at ? 6.3 : 2.2;   // 다른 자리에서 터지는 베기는 한 바퀴
+    S.fx.push({ type: 'slash', x: p.x, y: p.y, dir, t: 0.26, max: 0.26, power: true, range: R, arc, skill: true, color: els[0] && els[0] !== 'none' ? ELEMENTS[els[0]].color : null });
     for (const e of S.enemies) if (e.state !== 'spawn' && Math.hypot(e.x - p.x, e.y - p.y) < R + e.r && (arc > 6 || Math.abs(angDiff(Math.atan2(e.y - p.y, e.x - p.x), dir)) < arc / 2)) { applyHit(e, dmg, Math.atan2(e.y - p.y, e.x - p.x), els); onHit(e); }
   }
   if (shape === 'dagger') { if (big) for (let i = 0; i < 16; i++) shot(dir + i * Math.PI / 8, 7, 800, 0.9, true); else for (let i = 0; i < 2; i++) shot(dir + (i - 0.5) * 0.08, 6, 800, 0.7, false); }
@@ -297,15 +300,16 @@ function updateSkills(dt) {
     if (moveBody(p, Math.cos(L.dir) * step, Math.sin(L.dir) * step, p.size / 2)) L.left = 0; else L.left -= step;
     if (L.pl) { L.plD += step; if (L.plD >= 55 && L.plN < 3) { L.plD = 0; L.plN++; firePayload(L.pl, p.x, p.y, L.dir); } }   // 돌진: 지나가는 길에 계속
     for (const e of S.enemies) if (e.state !== 'spawn' && !L.hit.has(e) && Math.hypot(e.x - p.x, e.y - p.y) < e.r + L.width) { L.hit.add(e); applyHit(e, L.dmg, L.dir, L.els); }
-    if (L.left <= 0) p.lunge = null;
+    if (L.left <= 0) { p.lunge = null; if (L.onEnd) L.onEnd(); }
   }
   for (const b of S.pshots) {
     if (b.homing) { const t = nearestFrom(b.x, b.y, 500); if (t) { const a = Math.atan2(t.y - b.y, t.x - b.x), sp = Math.hypot(b.vx, b.vy), cur = Math.atan2(b.vy, b.vx), na = cur + Math.max(-6 * dt, Math.min(6 * dt, angDiff(a, cur))); b.vx = Math.cos(na) * sp; b.vy = Math.sin(na) * sp; b.dir = na; } }
     b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
-    if (b.life <= 0 || hitsWall(b.x, b.y, 2)) { b.dead = true; if (b.pl && !b.plN) firePayload(b.pl, b.x - b.vx * dt, b.y - b.vy * dt, b.dir); continue; }
+    if (b.life <= 0 || hitsWall(b.x, b.y, 2)) { b.dead = true; if (b.onEnd) b.onEnd(b.x - b.vx * dt, b.y - b.vy * dt, b.dir, null); if (b.pl && !b.plN) firePayload(b.pl, b.x - b.vx * dt, b.y - b.vy * dt, b.dir); continue; }
     for (const e of S.enemies) if (e.state !== 'spawn' && !b.hit.has(e) && Math.hypot(e.x - b.x, e.y - b.y) < e.r + b.r) {
       b.hit.add(e); applyHit(e, b.dmg * (b.summon && marked(e) ? SUMMON.markMul : 1), b.dir, b.els);
       if (b.mark) S.mark = { e, t: SUMMON.markTime };
+      if (b.onEnd && !b.pierce) { b.onEnd(e.x, e.y, b.dir, e); b.onEnd = null; }
       if (b.pl && (b.plN || 0) < 2) { b.plN = (b.plN || 0) + 1; firePayload(b.pl, e.x, e.y, b.dir, e); }
       if (!b.pierce) { b.dead = true; break; }
     }
