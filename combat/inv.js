@@ -100,6 +100,7 @@ function invFlaskBind(M) {
 function openSettings(back) {
   const vol = PREF.sound ? (PREF.vol ?? 2) : 0, rows = [
     ['vol', '소리', ['끔', '작게', '보통', '크게'], vol],
+    ['music', '음악', ['끔', '작게', '보통'], PREF.music ?? 2],
     ['btn', '버튼 크기', BTN_SIZES.map(b => b[1]), Math.max(0, BTN_SIZES.findIndex(b => b[0] === (PREF.btn || 0.9)))],
     ['low', '절전(30fps)', ['끔', '켬'], PREF.low ? 1 : 0]];
   menuOpen('panel', `<div class="sm-panel inv"><div class="inv-top"><span class="sm-cap">설정</span><button class="sm-x inv-x" data-a="back">닫기</button></div>
@@ -107,6 +108,7 @@ function openSettings(back) {
     M.querySelector('[data-a=back]').onclick = () => back ? back() : menuClose();
     M.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { const k = b.dataset.k, v = +b.dataset.v;
       if (k === 'vol') { PREF.sound = v > 0; if (v) PREF.vol = v; SND.setVol(); if (!PREF.sound) SND.boss(false); }
+      if (k === 'music') { PREF.music = v; MUS.setLevel(); }
       if (k === 'btn') PREF.btn = BTN_SIZES[v][0];
       if (k === 'low') PREF.low = !!v;
       savePref(); openSettings(back); });

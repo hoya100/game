@@ -1,0 +1,177 @@
+// 배경음악 v8.0(v8.1 보스곡 빠르게): 파일 없이 Web Audio로 코드 합성(다른 게임의 음악·소리 파일은 쓰지 않음).
+// 마을 = 화톳불 곁의 잔잔하고 쓸쓸한 저음 패드 + 드문 선율 / 던전 = 아주 느린 저음 울림 + 긴 메아리 속에 가끔 떨어지는 음
+// 보스 = 느린 북 + 낮은 현이 쌓는 단조 반복(페이즈가 오르면 빨라지고 한 겹씩 더해짐).
+// 효과음을 가리지 않게 작게 깔고, 타격 같은 큰 소리가 나면 잠깐 더 낮춘다. 바뀔 때는 천천히 엇갈려 페이드, 죽음·결과 화면에선 잦아든다.
+// 일시정지 → 설정의 "음악"(끔/작게/보통, PREF.music 0~2, 저장).
+'use strict';
+const MUS = (() => {
+  const LV = { 0: 0, 1: 0.5, 2: 1 };   // PREF.music 단계
+  const BASE = 0.55;                    // 보통일 때 음악 전체 배율(아래 각 소리 크기에 곱함)
+  const level = () => (LV[PREF.music ?? 2] ?? 1) * BASE;
+  let ac = null, bus = null, duckG = null, rv = null, noiseBuf = null, timer = null;
+  let cur = null, curName = null, errN = 0, lastErr = '';
+  const mtof = n => 440 * Math.pow(2, (n - 69) / 12);
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+
+  // ---- 연결: 트랙 → (덕킹) → 어둡게 → SND 압축기. 잔향은 음악 전용 ----
+  function graph(ctx, dest) {
+    const saved = { ac, bus, duckG, rv, noiseBuf };
+    ac = ctx;
+    const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1800; lp.Q.value = 0.4; lp.connect(dest);
+    duckG = ac.createGain(); duckG.gain.value = 1; duckG.connect(lp);
+    bus = ac.createGain(); bus.gain.value = 1; bus.connect(duckG);
+    rv = ac.createConvolver(); const len = Math.floor(ac.sampleRate * 4), b = ac.createBuffer(2, len, ac.sampleRate);
+    for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); for (let i = 0; i < len; i++) { const k = i / len; d[i] = (Math.random() * 2 - 1) * Math.pow(1 - k, 3) * (i < 1200 ? i / 1200 : 1); } }
+    rv.buffer = b; const rg = ac.createGain(); rg.gain.value = 0.5; rv.connect(rg); rg.connect(bus);
+    const nl = ac.sampleRate; noiseBuf = ac.createBuffer(1, nl, ac.sampleRate); const nd = noiseBuf.getChannelData(0);
+    let l = 0; for (let i = 0; i < nl; i++) { l = (l + 0.04 * (Math.random() * 2 - 1)) / 1.04; nd[i] = l * 3; }
+    return saved;
+  }
+
+  // ---- 악기 ----
+  // 길게 부푸는 패드·현: 톱니/세모 두 개를 살짝 어긋나게 + 저역통과
+  function voice(dest, type, f, t, a, hold, r, peak, cut, det = 6) {
+    const g = ac.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak, t + a); g.gain.setValueAtTime(peak, t + a + hold); g.gain.linearRampToValueAtTime(0, t + a + hold + r);
+    const fl = ac.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = cut; fl.Q.value = 0.4; fl.connect(g); g.connect(dest);
+    for (const d of [-det, det]) { const o = ac.createOscillator(); o.type = type; o.frequency.value = f; o.detune.value = d; o.connect(fl); o.start(t); o.stop(t + a + hold + r + 0.05); }
+  }
+  // 떨어지는 한 음(종처럼 맑지 않게, 둥근 사인 + 옅은 배음)
+  function pluck(dest, f, t, peak, dec = 3) {
+    [[1, 1, dec], [2.01, 0.25, dec * 0.4], [3.98, 0.06, dec * 0.2]].forEach(([r, k, d]) => {
+      const o = ac.createOscillator(); o.type = 'sine'; o.frequency.value = f * r;
+      const g = ac.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak * k, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+      o.connect(g); g.connect(dest); o.start(t); o.stop(t + d + 0.05);
+    });
+  }
+  // 낮은 북: 몸통(폰 스피커에서도 들리게 110Hz대 겹) + 짧은 가죽 소리
+  function drum(dest, t, peak) {
+    [[68, 38, 0.7, 1], [128, 84, 0.22, 0.5]].forEach(([f0, f1, d, k]) => {
+      const o = ac.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + d);
+      const g = ac.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak * k, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+      o.connect(g); g.connect(dest); o.start(t); o.stop(t + d + 0.05);
+    });
+    const n = ac.createBufferSource(); n.buffer = noiseBuf; const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 380;
+    const g = ac.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak * 0.5, t + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
+    n.connect(f); f.connect(g); g.connect(dest); n.start(t, Math.random() * 0.7); n.stop(t + 0.25);
+  }
+
+  // ---- 트랙: 각자 음량 노드를 갖고, 이벤트를 조금씩 미리 예약한다 ----
+  function track(wet, cont) {
+    const g = ac.createGain(); g.gain.value = 0.0001; g.connect(bus);
+    const s = ac.createGain(); s.gain.value = wet; g.connect(s); s.connect(rv);
+    const T = { g, nodes: [], next: ac.currentTime + 0.1, step: 0, alive: true };
+    if (cont) cont(T);
+    return T;
+  }
+  function stopTrack(T, fade) {
+    T.alive = false; const t = ac.currentTime;
+    T.g.gain.cancelScheduledValues(t); T.g.gain.setValueAtTime(Math.max(0.0001, T.g.gain.value), t); T.g.gain.setTargetAtTime(0.0001, t, fade / 3);
+    const c = ac; setTimeout(() => { try { T.nodes.forEach(o => o.stop()); T.g.disconnect(); } catch (e) {} }, (fade + 4.5) * 1000);
+    void c;
+  }
+
+  // 마을: A 단조 i–VI–iv–v, 한 화음에 9초. 선율은 화음 둘에 한 번꼴로 2~3음
+  const TOWN_CH = [[45, 52, 57, 60], [41, 48, 57, 60], [38, 50, 53, 57], [40, 47, 52, 55]];
+  const TOWN_MEL = [57, 60, 62, 64, 67, 69];
+  function town() {
+    return track(0.55, T => { T.sched = (t0, t1) => {
+      while (T.next < t1) {
+        const t = T.next, ch = TOWN_CH[T.step % 4], D = 9;
+        ch.forEach((n, i) => voice(T.g, i ? 'triangle' : 'sawtooth', mtof(n), t, 3.2, D - 4.4, 4.2, i ? 0.022 : 0.016, i ? 700 : 380, 7));
+        if (T.step % 2 === 1 || Math.random() < 0.3) {   // 드문 선율: 위에서 아래로 흘러내림
+          let at = t + 1.5 + Math.random() * 2, n = pick(TOWN_MEL.slice(2));
+          for (let k = 0, m = 2 + (Math.random() < 0.4 ? 1 : 0); k < m; k++) { pluck(T.g, mtof(n), at, 0.05 - k * 0.008, 3.2); at += 1.1 + Math.random() * 1.2; n = TOWN_MEL[Math.max(0, TOWN_MEL.indexOf(n) - 1 - (Math.random() < 0.3 ? 1 : 0))] ?? 57; }
+        }
+        T.next += D; T.step++;
+      }
+    }; });
+  }
+  // 던전: D2 낮은 울림(천천히 숨 쉬는 필터) + 5도, 가끔 떨어지는 음, 아주 가끔 낮게 부푸는 화음
+  const DUN_FALL = [62, 65, 67, 69, 70, 74];
+  function dungeon() {
+    return track(0.75, T => {
+      const t = ac.currentTime;
+      [[38, 0.05, 'sawtooth'], [45, 0.018, 'triangle'], [26, 0.04, 'sine']].forEach(([n, pk, ty]) => {
+        const o = ac.createOscillator(); o.type = ty; o.frequency.value = mtof(n); o.detune.value = Math.random() * 6 - 3;
+        const fl = ac.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = 240; fl.Q.value = 0.6;
+        const lfo = ac.createOscillator(), lg = ac.createGain(); lfo.frequency.value = 0.045 + Math.random() * 0.03; lg.gain.value = 90; lfo.connect(lg); lg.connect(fl.frequency);
+        const g = ac.createGain(); g.gain.value = pk; o.connect(fl); fl.connect(g); g.connect(T.g); o.start(t); lfo.start(t); T.nodes.push(o, lfo);
+      });
+      T.next = t + 4 + Math.random() * 4;
+      T.sched = (t0, t1) => {
+        while (T.next < t1) {
+          const at = T.next;
+          if (T.step % 4 === 3) [50, 57].forEach(n => voice(T.g, 'triangle', mtof(n), at, 4, 2, 5, 0.014, 500, 5));   // 낮게 부풀었다 꺼지는 화음
+          else { let n = pick(DUN_FALL); pluck(T.g, mtof(n), at, 0.035, 4.5);
+            if (Math.random() < 0.45) { const n2 = DUN_FALL[Math.max(0, DUN_FALL.indexOf(n) - 1 - Math.floor(Math.random() * 2))]; pluck(T.g, mtof(n2 - (n2 === n ? 2 : 0)), at + 1.6 + Math.random(), 0.026, 4.5); } }
+          T.next += 7 + Math.random() * 8; T.step++;
+        }
+      };
+    });
+  }
+  // 보스: D 단조, 한 마디 = 8분음표 8개. 근음 i–i–VI–V 네 마디 반복. 낮은 현 반복음 D–D–F–Eb(프리지안 긴장)
+  const BPM = { 1: 88, 2: 100, 3: 114 };   // v8.1: 더 빠르게(사용자: 긴장감)
+  const ROOTS = [50, 50, 46, 45], OST = [0, 0, 12, 0, 3, 0, 1, 0];   // 8분음표마다 몰아치는 낮은 현(옥타브 튐 + 단3도·반음 긴장)
+  function boss() {
+    return track(0.35, T => { T.phase = 1; T.sched = (t0, t1) => {
+      while (T.next < t1) {
+        const t = T.next, P = T.phase, e8 = 30 / BPM[P], s = T.step % 8, bar = Math.floor(T.step / 8) % 4, r = ROOTS[bar];
+        // 북: 1페이즈 1·3박 / 2페이즈 + 약한 덧박 / 3페이즈 더 촘촘
+        const DR = P === 1 ? { 0: 1, 3: 0.45, 4: 0.85 } : P === 2 ? { 0: 1, 3: 0.5, 4: 0.9, 6: 0.45, 7: 0.4 } : { 0: 1, 1: 0.35, 2: 0.5, 3: 0.55, 4: 0.95, 5: 0.35, 6: 0.55, 7: 0.5 };
+        if (DR[s]) drum(T.g, t, 0.16 * DR[s]);
+        // 낮은 현 반복(4분음표마다, 짧게 끊어서)
+        voice(T.g, 'sawtooth', mtof(r + OST[s] - 12), t, 0.02, e8 * 0.55, 0.12, s % 4 === 0 ? 0.032 : 0.024, 560 + P * 90, 5);
+        // 마디 첫 박: 더 낮은 첼로가 마디 내내
+        if (s === 0) voice(T.g, 'sawtooth', mtof(r - 24), t, 0.4, e8 * 6.4, 1.2, 0.028, 300, 7);
+        // 2페이즈부터: 위에서 길게 우는 현(근음+단3도를 번갈아)
+        if (P >= 2 && s === 0) voice(T.g, 'sawtooth', mtof(r + 12 + (bar % 2 ? 3 : 0)), t, e8 * 2, e8 * 4.5, e8 * 2, 0.012, 1100, 9);
+        // 3페이즈: 떨리는 높은 현(16분음표 떨림)으로 긴장 한 겹 더
+        if (P >= 3) for (let k = 0; k < 2; k++) voice(T.g, 'sawtooth', mtof(r + 19), t + k * e8 / 2, 0.02, e8 / 2 - 0.06, 0.05, 0.007, 1300, 4);
+        T.next += e8; T.step++;
+      }
+    }; });
+  }
+  const MAKE = { town, dungeon, boss };
+
+  // ---- 지금 무엇을 틀지 ----
+  function want() {
+    if (typeof S === 'undefined' || !S || !S.p) return null;
+    if (S.dead || S.winT > 0) return null;   // 죽음·결과: 잦아든다
+    if (S.mode === 'town') return 'town';
+    const b = S.enemies && S.enemies.find(e => e.kind === 'boss');
+    if (S.bossSpawned && b) return 'boss';
+    return S.bossSpawned ? null : 'dungeon';
+  }
+  function fadeIn(T, name) { const t = ac.currentTime, v = level() * (name === 'dungeon' ? 0.9 : 1); T.g.gain.cancelScheduledValues(t); T.g.gain.setValueAtTime(0.0001, t); T.g.gain.setTargetAtTime(v, t + 0.3, name === 'boss' ? 0.9 : 1.6); }
+  function pump() {
+    try {
+      const w = level() > 0 ? want() : null;
+      if (w !== curName) {
+        if (cur) stopTrack(cur, w ? 2.4 : (S && S.dead ? 4 : 1.8));
+        cur = null; curName = w;
+        if (w) { cur = MAKE[w](); fadeIn(cur, w); }
+      }
+      if (cur && cur.phase != null) { const b = S.enemies.find(e => e.kind === 'boss'); if (b) cur.phase = Math.max(1, Math.min(3, b.phase || 1)); }
+      if (cur && cur.sched) cur.sched(ac.currentTime, ac.currentTime + 0.8);
+    } catch (e) { errN++; lastErr = e.message; }
+  }
+  function start() {
+    if (ac || !SND.ctx || !SND.bus) return;
+    graph(SND.ctx, SND.bus);
+    timer = setInterval(() => { if (ac.state === 'running') pump(); }, 200);
+  }
+  return {
+    update() { if (!ac) start(); },
+    setLevel() { if (!ac) return; if (cur) { if (level() <= 0) { stopTrack(cur, 0.6); cur = null; curName = null; } else cur.g.gain.setTargetAtTime(level() * (curName === 'dungeon' ? 0.9 : 1), ac.currentTime, 0.3); } },
+    // 큰 효과음이 날 때 음악을 잠깐 낮춘다(타격·저스트 회피가 묻히지 않게)
+    duck(k = 0.45) { if (!ac || !duckG) return; const t = ac.currentTime; duckG.gain.cancelScheduledValues(t); duckG.gain.setValueAtTime(Math.min(duckG.gain.value, k), t); duckG.gain.setTargetAtTime(1, t + 0.08, 0.3); },
+    // 시험용: 오프라인 컨텍스트에 트랙 하나를 미리 그려 본다
+    render(ctx, name, sec, phase = 1) {
+      const saved = graph(ctx, ctx.destination), T = MAKE[name]();
+      T.g.gain.value = level() * (name === 'dungeon' ? 0.9 : 1); if (T.phase != null) T.phase = phase;
+      T.next = 0.05; T.sched(0, sec); ({ ac, bus, duckG, rv, noiseBuf } = saved);
+    },
+    get now() { return curName; },
+    get errors() { return errN ? errN + ' (' + lastErr + ')' : 0; },
+  };
+})();
