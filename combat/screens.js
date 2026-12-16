@@ -265,14 +265,14 @@ function togglePause() {
   if (!S || S.dead) return;
   if (mnKind === 'pause') return menuClose();
   if (S.paused) return;   // 다른 창이 열려 있으면 그대로
-  const items = [['resume', '계속'], ['status', '상태'], ['bag', '가방'], ['sound', '소리: ' + (PREF.sound ? '켬' : '끔')], ['low', '절전(30fps): ' + (PREF.low ? '켬' : '끔')], ['btn', '버튼 크기: ' + (BTN_SIZES.find(b => b[0] === (PREF.btn || 0.9)) || BTN_SIZES[1])[1]]];
+  const items = [['resume', '계속'], ['status', '상태'], ['bag', '가방'], ['sound', '소리: ' + (PREF.sound ? ['끔', '작게', '보통', '크게'][PREF.vol ?? 2] || '보통' : '끔')], ['low', '절전(30fps): ' + (PREF.low ? '켬' : '끔')], ['btn', '버튼 크기: ' + (BTN_SIZES.find(b => b[0] === (PREF.btn || 0.9)) || BTN_SIZES[1])[1]]];
   if (S.mode === 'dungeon') items.push(['leave', '야영지로']);
   menuOpen('pause', `<div class="sm-list"><div class="sm-cap">일시정지</div>${items.map(([a, t]) => `<button class="sm-item" data-a="${a}">${t}</button>`).join('')}</div>
     <div class="sm-side">${S.mode === 'dungeon' ? `<div class="sm-sub">${STAGE_INFO[S.stage].name} · ${S.room + 1}번째 방</div>` : '<div class="sm-sub">이름 없는 야영지</div>'}<div class="sm-dim">지닌 경험치 ${S.held || 0}${S.mode === 'dungeon' ? ' · 돌아가면 레벨로 바뀐다' : ''}</div></div>`, M => {
     M.querySelector('[data-a=resume]').onclick = menuClose;
     M.querySelector('[data-a=status]').onclick = () => openStatus(() => { mnKind = null; S.paused = false; togglePause(); });
     M.querySelector('[data-a=bag]').onclick = () => openBag(() => { mnKind = null; S.paused = false; togglePause(); });
-    M.querySelector('[data-a=sound]').onclick = () => { PREF.sound = !PREF.sound; savePref(); if (!PREF.sound) SND.boss(false); mnKind = null; S.paused = false; togglePause(); };
+    M.querySelector('[data-a=sound]').onclick = () => { const v = PREF.sound ? (PREF.vol ?? 2) : 0, n = (v + 1) % 4; PREF.vol = n || 2; PREF.sound = n > 0; savePref(); SND.setVol(); if (!PREF.sound) SND.boss(false); mnKind = null; S.paused = false; togglePause(); };
     M.querySelector('[data-a=btn]').onclick = () => { const i = BTN_SIZES.findIndex(b => b[0] === (PREF.btn || 0.9)); PREF.btn = BTN_SIZES[(i + 1) % BTN_SIZES.length][0]; savePref(); mnKind = null; S.paused = false; togglePause(); };
     M.querySelector('[data-a=low]').onclick = () => { PREF.low = !PREF.low; savePref(); mnKind = null; S.paused = false; togglePause(); };
     const lv = M.querySelector('[data-a=leave]'); if (lv) lv.onclick = () => { bankXp(); SND.boss(false); menuClose(); reset('town'); };

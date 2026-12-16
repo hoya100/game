@@ -377,8 +377,8 @@ function damage(e, dmg, dir, kb = 1) {
   }
   // 등 뒤 치기(다크소울의 백스탭): 공격 준비·돌진·쉬는 중인 적의 등을 치면 ×1.6(보스 ×1.3)
   const face = (e.state === 'windup' || e.state === 'dash' || e.state === 'rest' || e.opening > 0) ? (e.aimF ?? e.aim) : null, back = face != null && Math.abs(angDiff(dir, face)) < 0.9;
-  if (back) { dmg *= e.kind === 'boss' ? 1.3 : 1.6; burstParts(e.x, e.y, e.r, 14, '#ffd88a', 1.4, dir); SND.play('block'); }
-  e.hp -= dmg; e.flash = 0.1; SND.play('hit');
+  if (back) { dmg *= e.kind === 'boss' ? 1.3 : 1.6; burstParts(e.x, e.y, e.r, 14, '#ffd88a', 1.4, dir); SND.play('kill'); }
+  e.hp -= dmg; e.flash = 0.1; SND.hit(e);
   burstParts(e.x, e.y, e.r, 7 + Math.min(10, dmg / 4), e.kind === 'boss' ? '#ffb07a' : '#ffe2c0', 1, dir);   // 타격 불꽃
   if (e.hp <= 0) deathParts(e);
   if (e.kind === 'boss') { kb *= 0.12; bossCheckPhase(e); }
@@ -407,7 +407,7 @@ function hitPlayer(dmg, dir, unblockable) {   // unblockable: 방어 깨기(내�
 
 // ---------------- 갱신 ----------------
 function update(rdt) {
-  S.t += rdt;
+  S.t += rdt; SND.tick(rdt);
   S.shake = Math.max(0, S.shake - rdt * 45); S.ultPulse -= rdt;
   if (S.edge && (S.edge.t -= rdt) <= 0) S.edge = null;
   if (S.hitstop > 0) { S.hitstop -= rdt; return; }   // 타격 정지: 잠깐 멈춰서 묵직하게

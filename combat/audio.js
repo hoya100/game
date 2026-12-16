@@ -1,72 +1,193 @@
-// 소리: 파일 없이 코드로 만드는 효과음(쇠·돌·메아리 느낌) + 보스방 낮은 울림.
-// 소리만으로 정보를 주지 않는다(눈에 보이는 것에 덧붙이기만). 일시정지 창에서 끌 수 있다.
+// 소리 v7.4: 파일 없이 Web Audio로 합성하는 효과음. 다른 게임의 소리 파일은 쓰지 않고, 소울류 소리의 "성격"만 참고했다
+// (묵직하고 짧은 타격, 살·쇠·돌 구분, 둔탁한 막기, 맑은 쇳소리 한 번, 낮은 종, 돌바닥 걸음, 아주 약한 동굴 바람·물방울).
+// 소리만으로 정보를 주지 않는다(눈에 보이는 것에 덧붙이기만). 일시정지 창에서 끔/작게/보통/크게.
 'use strict';
 const SND = (() => {
-  let ac = null, out = null, verb = null, drone = null, last = {};
+  let ac = null, out = null, comp = null, verb = null, wet = null, drone = null, bed = null, white = null, brown = null;
+  const last = {}, rep = {}, ends = []; let errN = 0, lastErr = '';
+  const VOL = { 0: 0, 1: 0.4, 2: 0.7, 3: 1 };   // PREF.vol 단계
+  const vol = () => PREF.sound ? (VOL[PREF.vol ?? 2] ?? 0.7) : 0;
+  function mkNoise(sec, brownish) {
+    const len = Math.ceil(ac.sampleRate * sec), b = ac.createBuffer(1, len, ac.sampleRate), d = b.getChannelData(0);
+    let l = 0; for (let i = 0; i < len; i++) { const w = Math.random() * 2 - 1; if (brownish) { l = (l + 0.02 * w) / 1.02; d[i] = l * 3.5; } else d[i] = w; }
+    return b;
+  }
   function init() {
     if (ac) return true;
     try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return false; }
-    out = ac.createGain(); out.gain.value = 0.55; out.connect(ac.destination);
-    // 메아리: 짧게 만든 잔향(동굴)
-    verb = ac.createConvolver(); const len = ac.sampleRate * 1.6, buf = ac.createBuffer(2, len, ac.sampleRate);
-    for (let c = 0; c < 2; c++) { const d = buf.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3); }
-    verb.buffer = buf; const vg = ac.createGain(); vg.gain.value = 0.28; verb.connect(vg); vg.connect(out);
+    // 마지막 단: 압축기로 여러 소리가 겹쳐도 귀가 아프지 않게
+    comp = ac.createDynamicsCompressor(); comp.threshold.value = -18; comp.knee.value = 12; comp.ratio.value = 4; comp.attack.value = 0.004; comp.release.value = 0.25; comp.connect(ac.destination);
+    out = ac.createGain(); out.gain.value = vol() * 0.8; out.connect(comp);
+    // 동굴 잔향: 앞은 짙고 뒤로 길게 꺼지는 메아리
+    verb = ac.createConvolver(); const len = Math.floor(ac.sampleRate * 2.2), buf = ac.createBuffer(2, len, ac.sampleRate);
+    for (let c = 0; c < 2; c++) { const d = buf.getChannelData(c); for (let i = 0; i < len; i++) { const k = i / len; d[i] = (Math.random() * 2 - 1) * Math.pow(1 - k, 2.6) * (i < 600 ? i / 600 : 1); } }
+    verb.buffer = buf; wet = ac.createGain(); wet.gain.value = 0.26; verb.connect(wet); wet.connect(out);
+    white = mkNoise(2.5, false); brown = mkNoise(4, true);
+    document.addEventListener('visibilitychange', () => { try { if (document.hidden) ac.suspend(); else if (PREF.sound) ac.resume(); } catch (e) {} });
     return true;
   }
-  const on = () => PREF.sound && ac && ac.state === 'running';
-  function env(node, t0, a, d, peak) { const gn = ac.createGain(); gn.gain.setValueAtTime(0.0001, t0); gn.gain.exponentialRampToValueAtTime(peak, t0 + a); gn.gain.exponentialRampToValueAtTime(0.0001, t0 + a + d); node.connect(gn); gn.connect(out); gn.connect(verb); return gn; }
-  function tone(type, f0, f1, dur, peak = 0.3, delay = 0) {
+  const on = () => vol() > 0 && ac && ac.state === 'running';
+  const rv = (x, k = 0.06) => x * (1 + (Math.random() * 2 - 1) * k);   // 같은 소리도 매번 조금씩 다르게(반복 피로 줄이기)
+  let G = 1;   // 지금 재생 중인 소리의 음량 배율(연속 재생이면 줄어듦)
+  // ---- 재료 ----
+  function env(node, t0, a, d, peak, w = 1) {
+    const gn = ac.createGain(); peak = Math.max(0.0002, peak * G);
+    gn.gain.setValueAtTime(0.0001, t0); gn.gain.exponentialRampToValueAtTime(peak, t0 + a); gn.gain.exponentialRampToValueAtTime(0.0001, t0 + a + d);
+    node.connect(gn); gn.connect(out); if (w > 0) { const s = ac.createGain(); s.gain.value = w; gn.connect(s); s.connect(verb); } return gn;
+  }
+  function tone(type, f0, f1, dur, peak = 0.3, delay = 0, w = 1, a = 0.004) {
     const t0 = ac.currentTime + delay, o = ac.createOscillator(); o.type = type; o.frequency.setValueAtTime(f0, t0); if (f1) o.frequency.exponentialRampToValueAtTime(f1, t0 + dur);
-    env(o, t0, 0.005, dur, peak); o.start(t0); o.stop(t0 + dur + 0.05);
+    env(o, t0, a, dur, peak, w); o.start(t0); o.stop(t0 + a + dur + 0.05);
   }
-  function noise(dur, fType, f0, f1, peak = 0.3, q = 1, delay = 0) {
-    const t0 = ac.currentTime + delay, n = ac.createBufferSource(), len = Math.ceil(ac.sampleRate * dur), b = ac.createBuffer(1, len, ac.sampleRate), d = b.getChannelData(0);
-    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1; n.buffer = b;
+  function noise(dur, fType, f0, f1, peak = 0.3, q = 1, delay = 0, w = 1, a = 0.003, src = white) {
+    const t0 = ac.currentTime + delay, n = ac.createBufferSource(); n.buffer = src;
     const f = ac.createBiquadFilter(); f.type = fType; f.Q.value = q; f.frequency.setValueAtTime(f0, t0); if (f1) f.frequency.exponentialRampToValueAtTime(f1, t0 + dur);
-    n.connect(f); env(f, t0, 0.004, dur, peak); n.start(t0); n.stop(t0 + dur + 0.05);
+    n.connect(f); env(f, t0, a, dur, peak, w); n.start(t0, Math.random() * Math.max(0, src.duration - dur - 0.1)); n.stop(t0 + a + dur + 0.05);
   }
+  // 쇠·종: 배음이 정수배가 아닌 사인파 여러 개(높은 배음일수록 빨리 꺼짐)
+  function partials(f, ratios, amps, dur, peak, delay = 0, w = 1) {
+    ratios.forEach((r, i) => tone('sine', f * r, 0, dur / (1 + i * 0.55), peak * (amps[i] ?? 0.3), delay, w, 0.002));
+  }
+  function thud(f, dur, peak, delay = 0) { tone('sine', f, f * 0.38, dur, peak, delay, 0.4, 0.002); }
+  // 잔향 길이에 따라 무게를 덜거나 더하기 위한 짧은 지그재그 음량(돌 끄는 소리)
+  function grind(dur, peak, delay = 0) {
+    const t0 = ac.currentTime + delay, n = ac.createBufferSource(); n.buffer = brown; n.loop = true;
+    const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 260; f.Q.value = 0.7;
+    const f2 = ac.createBiquadFilter(); f2.type = 'peaking'; f2.frequency.value = 520; f2.gain.value = 8; f2.Q.value = 2;
+    const gn = ac.createGain(), steps = 48, curve = new Float32Array(steps);
+    for (let i = 0; i < steps; i++) { const k = i / (steps - 1); curve[i] = Math.max(0.0001, peak * G * Math.min(1, k * 6) * Math.min(1, (1 - k) * 4) * (0.55 + Math.random() * 0.45)); }
+    gn.gain.setValueAtTime(0.0001, t0); gn.gain.setValueCurveAtTime(curve, t0 + 0.01, dur);
+    n.connect(f); f.connect(f2); f2.connect(gn); gn.connect(out); const s = ac.createGain(); s.gain.value = 1.2; gn.connect(s); s.connect(verb);
+    n.start(t0, Math.random() * 2); n.stop(t0 + dur + 0.1);
+  }
+  function crackle(n, span, peak, delay = 0) {
+    for (let i = 0; i < n; i++) noise(rv(0.012, 0.4), 'highpass', rv(2400, 0.4), 0, peak * (0.4 + Math.random() * 0.6), 0.7, delay + Math.random() * span, 0.3, 0.001);
+  }
+  // ---- 소리 목록 ----
   const SFX = {
-    swing() { noise(0.12, 'bandpass', 900, 2600, 0.12, 1.2); },
-    cast() { tone('sine', 520, 880, 0.12, 0.08); },
-    skill() { noise(0.18, 'bandpass', 600, 1800, 0.14, 1); tone('triangle', 300, 600, 0.15, 0.06); },
-    hit() { noise(0.08, 'lowpass', 1400, 300, 0.22); tone('square', 140, 70, 0.07, 0.06); },
-    block() { tone('square', 900, 760, 0.18, 0.09); tone('square', 1350, 1200, 0.22, 0.05); noise(0.05, 'highpass', 3000, 0, 0.12); },   // 쇳소리
-    hurt() { noise(0.14, 'lowpass', 900, 200, 0.3); tone('sawtooth', 110, 55, 0.18, 0.1); },
-    dodge() { noise(0.16, 'bandpass', 400, 1200, 0.1, 0.8); },
-    just() { tone('sine', 1320, 0, 0.6, 0.14); tone('sine', 1980, 0, 0.5, 0.07, 0.02); },   // 맑은 종소리
-    bell() { tone('sine', 392, 0, 1.4, 0.12); tone('sine', 587, 0, 1.0, 0.06, 0.01); tone('sine', 1175, 0, 0.5, 0.03, 0.01); },   // 물밑의 종
-    parry() { tone('square', 1600, 1500, 0.25, 0.05); tone('sine', 2400, 0, 0.4, 0.05); },   // 칼날이 번뜩인다
-    summon() { tone('sawtooth', 60, 120, 0.6, 0.05); noise(0.6, 'bandpass', 300, 900, 0.06, 2); },
-    tell() { tone('sawtooth', 80, 60, 0.4, 0.07); noise(0.35, 'lowpass', 300, 120, 0.1); },
-    slam() { noise(0.3, 'lowpass', 500, 60, 0.35); tone('sine', 70, 35, 0.35, 0.25); },
-    kill() { noise(0.2, 'lowpass', 700, 150, 0.15); },
-    bossDie() { tone('sine', 110, 40, 2.2, 0.3); noise(1.2, 'lowpass', 600, 60, 0.25); },
-    victory() { [392, 494, 587].forEach((f, i) => tone('triangle', f, 0, 2.2, 0.06, i * 0.18)); },
-    death() { tone('sine', 98, 0, 2.6, 0.22); tone('sine', 147, 0, 2.2, 0.1, 0.05); },   // 낮은 종
-    fire() { noise(0.9, 'bandpass', 1800, 600, 0.06, 0.6); [262, 330, 392].forEach((f, i) => tone('sine', f, 0, 1.6, 0.05, 0.05 + i * 0.08)); },
-    potion() { tone('sine', 300, 500, 0.12, 0.08); tone('sine', 360, 600, 0.12, 0.06, 0.18); },
-    pickup() { tone('triangle', 660, 990, 0.3, 0.08); },
-    level() { [523, 659, 784].forEach((f, i) => tone('sine', f, 0, 0.8, 0.06, i * 0.1)); },
-    door() { noise(0.5, 'lowpass', 400, 90, 0.2); },
-    fog() { noise(1.0, 'bandpass', 500, 1500, 0.06, 0.5); },
-    lock() { tone('sine', 880, 0, 0.08, 0.05); },
-    ultCharge() { tone('sawtooth', 120, 480, 0.8, 0.06); },
-    ult() { noise(0.6, 'lowpass', 2000, 100, 0.35); tone('sine', 90, 40, 0.6, 0.3); },
-    ui() { tone('sine', 700, 0, 0.06, 0.04); },
+    // 휘두르기: 바람을 가르는 짧은 쉭
+    swing() { noise(rv(0.15), 'bandpass', rv(500), rv(1700), 0.11, 1.4, 0, 0.3, 0.02); noise(0.1, 'bandpass', 1300, 700, 0.04, 2, 0.05, 0.3); },
+    cast() { noise(0.18, 'highpass', 2500, 5000, 0.035, 0.7, 0, 0.6, 0.03); tone('sine', rv(520), rv(760), 0.16, 0.05, 0, 0.8); },
+    skill() { noise(0.2, 'bandpass', rv(450), rv(1500), 0.12, 1.1, 0, 0.5, 0.02); thud(rv(120), 0.12, 0.12, 0.04); },
+    // 살·뼈: 낮은 퍽 + 짧은 눌림
+    hit() { thud(rv(135), 0.12, 0.34); noise(0.09, 'lowpass', 1300, 220, 0.26); noise(0.03, 'bandpass', rv(2600), 0, 0.06, 2.5, 0.005, 0.2); },
+    // 쇠(갑옷·방패·보스 갑옷): 퍽 + 짧게 울리는 쇳소리
+    hitMetal() { thud(rv(120), 0.1, 0.24); partials(rv(560, 0.08), [1, 1.47, 2.09, 2.56, 3.42], [1, 0.7, 0.5, 0.35, 0.2], 0.28, 0.08); noise(0.04, 'highpass', 4200, 0, 0.1, 0.8); },
+    // 돌(묘비·골렘): 퍽 + 부서지는 자갈
+    hitStone() { thud(rv(105), 0.12, 0.28); noise(0.12, 'bandpass', rv(1600), 900, 0.12, 1.8); crackle(4, 0.08, 0.05, 0.02); },
+    // 막기: 둔탁한 쇠(높은 배음을 덜어 낸 '텅')
+    block() { thud(rv(95), 0.14, 0.3); partials(rv(190, 0.05), [1, 1.58, 2.24, 2.9], [1, 0.55, 0.3, 0.15], 0.42, 0.09, 0, 1.2); noise(0.08, 'lowpass', 900, 300, 0.16); },
+    // 피격: 몸에 무겁게 박히는 소리 + 짧게 새는 숨
+    hurt() { thud(rv(92), 0.2, 0.4); noise(0.18, 'lowpass', 700, 150, 0.3); noise(0.16, 'bandpass', rv(620), 420, 0.05, 3, 0.03, 0.2, 0.02); },
+    // 구르기: 천·가죽이 스치는 사락 + 바닥에 닿는 쿵
+    dodge() { [0, 0.06, 0.13, 0.2].forEach((d, i) => noise(0.07, 'bandpass', rv(2600, 0.15), rv(1800, 0.15), 0.05 * (1 - i * 0.18), 0.8, d, 0.2, 0.015)); thud(rv(110), 0.09, 0.12, 0.24); noise(0.1, 'lowpass', 420, 120, 0.08, 1, 0.24); },
+    // 저스트 회피·받아치기 성공: 맑은 쇳소리 한 번(길게 울리고 사라짐)
+    just() { noise(0.015, 'highpass', 6000, 0, 0.08, 0.7, 0, 0.5, 0.001); partials(rv(1480, 0.03), [1, 2.32, 3.86], [1, 0.32, 0.12], 1.2, 0.13, 0, 1.5); },
+    // 보스 받아치기 자세: 칼날을 세워 긁는 쇳소리
+    parry() { noise(0.28, 'bandpass', 3200, 5200, 0.06, 9, 0, 0.8, 0.02); partials(980, [1, 2.71], [1, 0.3], 0.5, 0.05, 0.05, 1.2); },
+    // 물밑의 종(3단계 보스 기믹)
+    bell() { partials(392, [0.5, 1, 1.19, 1.5, 2, 2.74], [0.6, 1, 0.35, 0.4, 0.3, 0.12], 1.6, 0.1, 0, 1.4); },
+    summon() { tone('sawtooth', 60, 110, 0.6, 0.04, 0, 1, 0.15); noise(0.6, 'bandpass', 300, 900, 0.05, 2, 0, 1, 0.2); },
+    // 보스 큰 기술 예고: 갑옷이 무겁게 움직이는 숨
+    tell() { noise(0.35, 'lowpass', 320, 120, 0.1, 1, 0, 0.6, 0.06, brown); partials(rv(150), [1, 1.6], [1, 0.4], 0.25, 0.03, 0.05); },
+    // 내려찍기: 바닥이 울리는 쿵 + 튀는 돌
+    slam() { thud(rv(68), 0.45, 0.4); noise(0.4, 'lowpass', 600, 60, 0.3, 1, 0, 1.2); noise(0.14, 'bandpass', 1300, 700, 0.06, 1.5, 0.02); crackle(5, 0.2, 0.04, 0.05); },
+    // 몹 쓰러짐: 털썩
+    kill() { thud(rv(78), 0.22, 0.2, 0.03); noise(0.25, 'lowpass', 500, 100, 0.14, 1, 0.03); },
+    // 보스 처치: 낮은 종이 천천히 꺼진다 + 아래로 깔리는 울림
+    bossDie() { noise(0.3, 'lowpass', 600, 80, 0.2, 1, 0, 1.4); partials(98, [0.5, 1, 1.19, 1.5, 2, 2.52, 3.01], [0.7, 1, 0.4, 0.45, 0.35, 0.2, 0.1], 5.5, 0.16, 0.05, 1.8); tone('sine', 49, 41, 4.5, 0.12, 0.1, 0.8, 0.3); },
+    // 이름을 삼킨 뒤: 아주 조용한 낮은 숨(종을 덮지 않게)
+    victory() { tone('sine', 147, 0, 3, 0.04, 0, 1.2, 0.8); tone('sine', 220, 0, 2.6, 0.025, 0.2, 1.2, 0.8); },
+    // 죽음: 종 대신 먹먹하게 가라앉는 소리(보스 처치와 구분)
+    death() { thud(80, 0.5, 0.35); noise(2.2, 'lowpass', 400, 60, 0.12, 1, 0.1, 1.2, 0.4, brown); tone('sine', 110, 55, 2.6, 0.14, 0.1, 1, 0.2); },
+    // 화톳불에 앉기: 불이 확 붙는 소리 + 낮은 타닥임
+    fire() { noise(0.55, 'lowpass', 200, 1400, 0.12, 0.8, 0, 0.8, 0.15, brown); noise(1.6, 'lowpass', 300, 160, 0.07, 0.7, 0.2, 0.5, 0.2, brown); crackle(14, 1.6, 0.06, 0.15); },
+    crackle() { crackle(1 + Math.floor(Math.random() * 3), 0.25, 0.05); },
+    // 회복약: 병 닿는 소리 → 꿀꺽 두 번
+    potion() { partials(2600, [1, 1.9], [1, 0.4], 0.12, 0.025); [0.22, 0.55].forEach(d => { tone('sine', rv(420), rv(150), 0.09, 0.12, d, 0.2, 0.006); noise(0.08, 'lowpass', 520, 160, 0.09, 1, d + 0.01, 0.2); }); },
+    pickup() { tone('sine', 880, 0, 0.7, 0.05, 0, 1.4, 0.01); tone('sine', 1320, 0, 0.5, 0.025, 0.04, 1.4, 0.01); },
+    level() { [196, 294, 392].forEach((f, i) => tone('sine', f, 0, 1.4, 0.05, i * 0.12, 1.4, 0.05)); },
+    // 문: 무거운 돌을 끄는 소리 + 닫히는 쿵 + 긴 울림
+    door() { grind(1.3, 0.28); thud(58, 0.7, 0.34, 1.25); noise(0.6, 'lowpass', 300, 50, 0.16, 1, 1.25, 2); },
+    // 보스방 안개 문: 안개를 지나는 숨 + 돌문이 닫히며 길게 울림
+    fog() { noise(0.9, 'bandpass', 400, 900, 0.05, 0.6, 0, 0.8, 0.3); grind(0.9, 0.2, 0.3); thud(52, 1.2, 0.36, 1.15); noise(1.4, 'lowpass', 260, 40, 0.18, 1, 1.15, 2.4, 0.01, brown); },
+    lock() { partials(1200, [1, 2.4], [1, 0.3], 0.08, 0.03); },
+    ultCharge() { tone('sawtooth', 110, 420, 0.8, 0.04, 0, 1, 0.3); noise(0.8, 'bandpass', 300, 1800, 0.05, 1.2, 0, 1, 0.5); },
+    ult() { thud(70, 0.6, 0.42); noise(0.7, 'lowpass', 2200, 90, 0.32, 1, 0, 1.6); crackle(8, 0.4, 0.05, 0.05); },
+    ui() { tone('sine', 640, 0, 0.05, 0.03, 0, 0.3); },
+    // 걸음: 돌바닥에 가죽 신이 닿는 짧은 탁
+    step() { noise(0.035, 'bandpass', rv(1500, 0.15), 0, 0.03, 1.4, 0, 0.35, 0.002); thud(rv(150, 0.1), 0.04, 0.025); },
+    // 스태미너 고갈: 낮게 가쁜 숨 두 번
+    winded() { noise(0.32, 'bandpass', 760, 560, 0.05, 1.2, 0, 0.2, 0.1); noise(0.4, 'bandpass', 600, 380, 0.04, 1.2, 0.5, 0.2, 0.12); },
+    drip() { tone('sine', rv(900, 0.2), rv(1700, 0.2), 0.05, 0.016, 0, 2.5, 0.002); },
   };
+  // 소리별 최소 간격(초)과 연속 재생 시 줄어드는 정도
+  const GAP = { step: 0.12, winded: 1.8, crackle: 0, drip: 0, hit: 0.06, hitMetal: 0.06, hitStone: 0.06, block: 0.08, swing: 0.06, hurt: 0.15, kill: 0.08, tell: 0.2, slam: 0.1, pickup: 0.15, potion: 0.6, fire: 1, door: 0.8, fog: 1, bossDie: 1.5, death: 2, just: 0.15 };
+  const LOW = { step: 1, crackle: 1, drip: 1, ui: 1, lock: 1 };   // 동시에 많이 날 때 먼저 빠지는 소리
+  function play(k) {
+    if (!on() || !SFX[k]) return;
+    const t = ac.currentTime; if (t - (last[k] ?? -9) < (GAP[k] ?? 0.045)) return;
+    for (let i = ends.length - 1; i >= 0; i--) if (ends[i] < t) ends.splice(i, 1);
+    if (ends.length >= (LOW[k] ? 10 : 22)) return;   // 동시 재생 제한
+    rep[k] = t - (last[k] ?? -9) < 0.35 ? Math.min((rep[k] || 0) + 1, 4) : 0;   // 짧게 연달아 나면 점점 작게
+    last[k] = t; ends.push(t + 0.4); G = Math.pow(0.8, rep[k]);
+    try { SFX[k](); } catch (e) { errN++; lastErr = k + ': ' + e.message; } G = 1;
+  }
+  // 무엇을 쳤는지에 따라 살·쇠·돌
+  const METAL_BOSS = { 1: 1, 4: 1, 6: 1 };
+  function matOf(e) {
+    if (!e) return 'hit';
+    if (e.kind === 'shield' || (e.kind === 'boss' && METAL_BOSS[e.stage])) return 'hitMetal';
+    if (e.kind === 'tomb' || e.kind === 'golem') return 'hitStone';
+    return 'hit';
+  }
+  // ---- 환경음: 아주 약한 동굴 바람 + 가끔 물방울, 화톳불 곁에선 타닥임 ----
+  function bedOn(level) {
+    if (!bed) {
+      const n = ac.createBufferSource(); n.buffer = brown; n.loop = true;
+      const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 170;
+      const g = ac.createGain(); g.gain.value = 0.0001; n.connect(f); f.connect(g); g.connect(out); n.start();
+      const lfo = ac.createOscillator(), lg = ac.createGain(); lfo.frequency.value = 0.07; lg.gain.value = 60; lfo.connect(lg); lg.connect(f.frequency); lfo.start();
+      bed = { n, g, lfo, lv: -1 };
+    }
+    if (bed.lv !== level) { bed.lv = level; bed.g.gain.setTargetAtTime(Math.max(0.0001, level), ac.currentTime, 1.5); }
+  }
+  let stepD = 0, px = null, py = null, dripT = 3, crT = 0, wasWinded = false;
+  function tick(dt) {
+    if (!on() || typeof S === 'undefined' || !S || !S.p) return;
+    const p = S.p, dun = S.mode === 'dungeon';
+    bedOn(S.dead ? 0.006 : dun ? (drone ? 0.03 : 0.045) : 0.02);
+    // 걸음: 움직인 거리만큼(구르는 중엔 없음)
+    if (px != null) { const d = Math.hypot(p.x - px, p.y - py); if (d < 40 && !(p.dodging > 0) && !S.dead) { stepD += d; if (stepD > 46) { stepD = 0; play('step'); } } else stepD = 20; }
+    px = p.x; py = p.y;
+    // 숨이 찼을 때 한 번
+    const w = (p.winded || 0) > 0; if (w && !wasWinded) play('winded'); wasWinded = w;
+    // 동굴 물방울(던전, 보스방 아님)
+    if (dun && !drone && (dripT -= dt) <= 0) { dripT = 2.5 + Math.random() * 5; play('drip'); }
+    // 화톳불 곁 타닥임(가까울수록 자주)
+    if (typeof spots !== 'undefined') {
+      let near = 1e9; for (const s of spots) if (s.id === 'fire') near = Math.min(near, Math.hypot(s.x - p.x, s.y - p.y));
+      if (near < 320 && (crT -= dt) <= 0) { crT = 0.25 + Math.random() * 0.6 + near / 200; G = Math.max(0.15, 1 - near / 320); try { SFX.crackle(); } catch (e) { errN++; lastErr = 'crackle: ' + e.message; } G = 1; }
+    }
+  }
   return {
     unlock() { if (!init()) return; if (ac.state === 'suspended') ac.resume(); },
-    play(k) { if (!on() || !SFX[k]) return; const t = performance.now(); if (t - (last[k] || 0) < 45) return; last[k] = t; try { SFX[k](); } catch (e) {} },
-    // 보스방 음악 대신 낮은 울림 두 겹(2페이즈면 맥박이 빨라진다)
+    play,
+    hit(e) { play(matOf(e)); },
+    tick,
+    setVol() { if (!ac) return; out.gain.setTargetAtTime(vol() * 0.8, ac.currentTime, 0.05); if (!vol()) { SND.boss(false); } else if (ac.state === 'suspended') ac.resume(); },
+    // 보스방 음악 대신 낮은 울림 두 겹(2페이즈면 맥박이 빨라진다). 보스방에선 메아리를 조금 더 길게
     boss(start) {
-      if (!start) { if (drone) { const d = drone; drone = null; try { d.g.gain.setTargetAtTime(0.0001, ac.currentTime, 0.4); setTimeout(() => d.o.forEach(o => o.stop()), 1500); } catch (e) {} } return; }
+      if (!start) { if (wet) wet.gain.setTargetAtTime(0.26, ac.currentTime, 0.5); if (drone) { const d = drone; drone = null; try { d.g.gain.setTargetAtTime(0.0001, ac.currentTime, 0.4); setTimeout(() => d.o.forEach(o => o.stop()), 1500); } catch (e) {} } return; }
       if (drone || !on()) return;
-      const g2 = ac.createGain(); g2.gain.value = 0.0001; g2.gain.setTargetAtTime(0.09, ac.currentTime, 1.2); g2.connect(out); g2.connect(verb);
-      const lfo = ac.createOscillator(), lg = ac.createGain(); lfo.frequency.value = 0.5; lg.gain.value = 0.04; lfo.connect(lg); lg.connect(g2.gain);
-      const o = [55, 55.7, 82.4].map(f => { const x = ac.createOscillator(); x.type = 'sawtooth'; x.frequency.value = f; const fl = ac.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = 220; x.connect(fl); fl.connect(g2); x.start(); return x; });
+      wet.gain.setTargetAtTime(0.36, ac.currentTime, 0.5);
+      const g2 = ac.createGain(); g2.gain.value = 0.0001; g2.gain.setTargetAtTime(0.075, ac.currentTime + 1.2, 1.5); g2.connect(out); g2.connect(verb);
+      const lfo = ac.createOscillator(), lg = ac.createGain(); lfo.frequency.value = 0.5; lg.gain.value = 0.03; lfo.connect(lg); lg.connect(g2.gain);
+      const o = [55, 55.7, 82.4].map(f => { const x = ac.createOscillator(); x.type = 'sawtooth'; x.frequency.value = f; const fl = ac.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = 200; x.connect(fl); fl.connect(g2); x.start(); return x; });
       lfo.start(); o.push(lfo); drone = { g: g2, o, lfo };
     },
     phase2() { if (drone) drone.lfo.frequency.setTargetAtTime(1.4, ac.currentTime, 0.5); },
     get ready() { return !!ac; },
+    get errors() { return errN ? errN + ' (' + lastErr + ')' : 0; },   // 시험용
   };
 })();
