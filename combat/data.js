@@ -276,7 +276,7 @@ const JOBS = {
 // v8.5 소환수 수치(summon.js). 무적 봇으로 1단계 보스 30초 피해를 재서 맞춤(다른 직업 ≈ 410~650).
 // 소환사는 구르는 동안에도 소환수가 싸우는 대신, 소환수가 죽으면 다시 불러야 하고 본인은 거의 못 친다.
 const SUMMON = { markTime: 4, markMul: 1.3, rockMul: 1.5, fistHeal: 0.3, bigPact: 1.4, taunt: 260,
-  engage: 330, tpDist: 440, stuckDist: 160, tpCd: 2.5,   // 소환사 곁 330 안의 적만 쫓는다. 440 넘게 멀어지거나 막히면 순간이동(소환수마다 2.5초 쿨)
+  engage: 330, tpDist: 440, tpMargin: 24, stuckDist: 220, volley: 0.7, tpCd: 2.5,   // 소환사 곁 330 안의 적만 쫓는다. 화면 밖(가장자리+tpMargin)으로 나가거나 싸움 없이 막히면 순간이동(소환수마다 2.5초 쿨). volley=정령 부르기 때 세 발 위력
   bossTaken: 0.35,   // 보스방에선 소환수가 받는 피해 절반(보스 광역기에 금방 녹지 않게)
   raiseLife: 60, legionMul: 0.45, twinBack: 8, namedBack: 10, namedMul: 1.6,   // 망자 군단: 60초, 계약 칸과 따로(2 + 칸×2)
   hapsinT: 10, hapsinPer: 0.22, marchT: 6,   // 궁극기 합신(곁 소환수 하나당 +22%) / 장송 행진
