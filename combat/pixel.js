@@ -389,7 +389,7 @@ const PIX = (() => {
     const css = `
       #menu.sm-panel, #shrine, #loadout { background: radial-gradient(ellipse at 50% 35%, rgba(0,0,0,0.45), rgba(0,0,0,0.88)), url(${ST}) repeat !important; background-size: auto, 144px !important; image-rendering: pixelated; }
       .sm-body, .sh-info, .ds-right { border: 8px solid transparent !important; border-image: url(${F}) 4 fill / 8px stretch !important; background: none !important; image-rendering: pixelated; box-shadow: 0 10px 30px rgba(0,0,0,0.6); }
-      .sm-x, .sh-x, .sh-close, .lo-wrap .lo-back, .lo-wrap .lo-go, .lo-wrap .lo-rec, .ds-btn { border: 6px solid transparent !important; border-image: url(${F}) 4 fill / 6px stretch !important; background: none !important; image-rendering: pixelated; }
+      .sm-x, .sh-x, .sh-close, .lo-wrap .lo-back, .lo-wrap .lo-go, .lo-wrap .lo-rec, .ds-btn, .wk-btn { border: 6px solid transparent !important; border-image: url(${F}) 4 fill / 6px stretch !important; background: none !important; image-rendering: pixelated; }
       .sm-item.t-go, .sh-go { border: 6px solid transparent !important; border-image: url(${FG}) 4 fill / 6px stretch !important; background: none !important; color: #f2e6c4 !important; image-rendering: pixelated; }
       .sm-item:not(.t-go) { background: linear-gradient(90deg, rgba(30,26,20,0.55), rgba(0,0,0,0)) !important; border: 0 !important; border-left: 2px solid #1e1a14 !important; }
       .sm-item.on:not(.t-go), .sm-item:not(.t-go):active { color: #efe3c2 !important; border-left-color: #a8884a !important; background: linear-gradient(90deg, rgba(80,62,34,0.45), rgba(0,0,0,0)) !important; }

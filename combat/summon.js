@@ -148,7 +148,7 @@ function updateGolem(dt) {
 function addSummon(kind, els, mul, pos, extra) {
   const C = SUMMON.kinds[kind], cap = summonCap(); let cost = extra && extra.cost != null ? extra.cost : C.cost ?? 1;
   if (cost > cap) cost = cap;   // v8.7b 칸이 모자라면(Lv1~4의 섞인 소환수) 칸을 전부 차지하고 나온다
-  while (capUsed() + cost > cap) { const i = S.summons.findIndex(s => (s.cost ?? 1) > 0); if (i < 0) break; const o = S.summons.splice(i, 1)[0]; S.fx.push({ type: 'nova', x: o.x, y: o.y, R: 24, color: '#c8a0c0', t: 0.25, max: 0.25 }); }
+  while (capUsed() + cost > cap) { const i = S.summons.findIndex(s => (s.cost ?? 1) > 0); if (i < 0) break; const o = S.summons.splice(i, 1)[0]; S.fx.push({ type: 'nova', x: o.x, y: o.y, R: 24, color: '#c8a0c0', t: 0.25, max: 0.25 }); S.capFlash = S.t; }   // v8.9 칸이 넘쳐 돌아갔다: HUD 칸이 번쩍인다
   const slot = [0, 1, 2, 3, 4, 5, 6, 7, 8].find(i => !S.summons.some(s => s.slot === i)) ?? 0, at = pos || summonSpot(slot + 1);
   const s = Object.assign({ kind, x: at.x, y: at.y, hp: C.hp * tierMul('hp'), maxHp: C.hp * tierMul('hp'), cd: 0, els, mul: mul * sumPow() * unitK() * ((C.cost ?? 1) >= 2 ? bigPact() : 1), slot, t: 1, cost, face: S.p.face, pl: FUSE, plN: 0 }, extra || {});
   S.summons.push(s); if (!extra || !extra.raised) summonPoof(s); return s;
