@@ -6,11 +6,22 @@ const BASE_W = 20 * TILE, BASE_H = 11 * TILE;   // 화면 배율은 기본 방 �
 let scale = 1, vw = 0, vh = 0, dpr = 1;
 // 카메라: 살짝 비스듬히 내려다보는 3/4 시점. 바닥은 세로로 눌러(K) 그리고, 서 있는 것(사람·기둥·벽)은 눌리지 않게 세워 그린다.
 const cam = { x: W / 2, y: H / 2, z: 1, shx: 0, shy: 0 };
+// v9.1 화면 크기 고정(사용자: 줌되거나 밀리지 않게). 처음 정한 크기를 계속 쓰고, 가로·세로가 바뀌거나 15% 넘게 달라질 때만 다시 정한다.
+// 주소창·상태바·키보드 때문에 생기는 작은 크기 변화는 무시한다. 캔버스는 그 크기 그대로 왼쪽 위에 붙는다.
 function resize() {
-  dpr = Math.min(2, devicePixelRatio || 1); vw = cv.clientWidth || innerWidth; vh = cv.clientHeight || innerHeight;   // v9.0 캔버스 실제 크기(100vh는 폰 주소창 때문에 화면보다 클 수 있다)
+  const iw = innerWidth, ih = innerHeight, land = iw >= ih;
+  const big = !resize.w || land !== resize.land || Math.abs(iw - resize.w) > resize.w * 0.15 || Math.abs(ih - resize.h) > resize.h * 0.15;
+  if (!big && resize.w) return;
+  resize.w = iw; resize.h = ih; resize.land = land;
+  dpr = Math.min(2, devicePixelRatio || 1); vw = iw; vh = ih;
+  cv.style.width = vw + 'px'; cv.style.height = vh + 'px';
   cv.width = Math.ceil(vw * dpr); cv.height = Math.ceil(vh * dpr);
   scale = Math.min(vw / BASE_W, vh / (BASE_H * VIEW.K + VIEW.wallH)) * VIEW.zoom; cam.z = scale;
 }
+// 확대·축소 막기: 두 손가락 벌리기, 두 번 눌러 확대, Ctrl+휠
+document.addEventListener('touchstart', e => { if (e.touches.length > 1 && e.target !== cv) e.preventDefault(); }, { passive: false });
+for (const t of ['gesturestart', 'gesturechange', 'dblclick']) document.addEventListener(t, e => e.preventDefault(), { passive: false });
+addEventListener('wheel', e => { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
 const scrX = x => vw / 2 + (x - cam.x) * cam.z + cam.shx, scrY = y => vh / 2 + (y - cam.y) * cam.z * VIEW.K + cam.shy;
 const V = { sx: scrX, sy: scrY, get z() { return cam.z; }, K: VIEW.K };
 function floorT() { const z = cam.z; g.setTransform(dpr * z, 0, 0, dpr * z * VIEW.K, dpr * scrX(0), dpr * scrY(0)); }
