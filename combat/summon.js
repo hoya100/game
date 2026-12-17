@@ -60,12 +60,15 @@ function summonSpot(i) {   // 소환사 곁 빈자리(벽 피함)
     if (!hitsWall(x, y, 12)) return { x, y }; }
   return { x: p.x, y: p.y };
 }
+// v8.7 화면 밖으로 나가야 순간이동(사용자: 조금만 떨어져도 번쩍인다). 화면 크기를 모를 땐 거리로
+function offView(s) { if (!(vw > 0) || typeof scrX !== 'function') return Math.hypot(S.p.x - s.x, S.p.y - s.y) > SUMMON.tpDist;
+  const x = scrX(s.x), y = scrY(s.y), m = SUMMON.tpMargin; return x < -m || x > vw + m || y < -m || y > vh + m; }
 // 멀어지면(또는 벽에 막혀 못 오면) 소환사 곁으로 순간이동. 소환수마다 쿨다운, 여럿이면 조금씩 엇갈리게
 function summonLeash(s, dt) {
   const p = S.p, d = Math.hypot(p.x - s.x, p.y - s.y);
   s.tpCd = Math.max(0, (s.tpCd || 0) - dt);
-  s.stuckT = (s.stuckT || 0) + dt; if (s.stuckT > 0.8) { s.stuck = d > SUMMON.stuckDist && (s.lastD || 0) - d < 12; s.lastD = d; s.stuckT = 0; }
-  if (!(d > SUMMON.tpDist || s.stuck)) { s.tpWait = 0; return false; }
+  s.stuckT = (s.stuckT || 0) + dt; if (s.stuckT > 0.8) { s.stuck = d > SUMMON.stuckDist && (s.lastD || 0) - d < 12 && !sumTarget(); s.lastD = d; s.stuckT = 0; }   // 싸우는 중엔 '막힘'으로 치지 않는다
+  if (!(offView(s) || s.stuck)) { s.tpWait = 0; return false; }
   if (s.tpCd > 0) return false;
   if (s.tpWait == null || s.tpWait <= 0) { s.tpWait = 0.05 + ((s.slot || 0) % 6) * 0.07; }   // 한꺼번에 번쩍이지 않게
   s.tpWait -= dt; if (s.tpWait > 0) return false;
@@ -151,7 +154,19 @@ function addSummon(kind, els, mul, pos, extra) {
   S.summons.push(s); if (!extra || !extra.raised) summonPoof(s); return s;
 }
 // 스킬: 정령 부르기 / 짐승 정령 / 골렘 주먹(수호수 명령) — skills.js fireShape가 부른다
-function castSummonSprite(els, mul) { if (isNecro()) { const s = addSummon('soul', els, mul); if (s) s.cd = 0; return; } const w = addSummon('wisp', els, mul); if (w) w.cd = 0; }
+// v8.7 정령 부르기: 칸이 차 있으면 같은 정령을 새로 다지고(체력 채움), 부를 때마다 모든 정령이 곧바로 세 발씩 쏜다(누른 게 보이게)
+function castSummonSprite(els, mul) {
+  const kind = isNecro() ? 'soul' : 'wisp', mine = S.summons.filter(o => o.kind === kind && !o.named);
+  let s = null;
+  if (capUsed() + 1 > summonCap() && mine.length) { s = mine[0]; Object.assign(s, { hp: s.maxHp, els, mul: mul * sumPow() * unitK() }); S.summons.push(S.summons.splice(S.summons.indexOf(s), 1)[0]); summonPoof(s); }
+  else s = addSummon(kind, els, mul);
+  if (!s) return;
+  const C = SUMMON.kinds[kind], e = sumTarget() || nearest(600), base = e ? null : aimDir();
+  for (const o of S.summons.filter(o => o.kind === kind)) { const a0 = e ? Math.atan2(e.y - o.y, e.x - o.x) : base;
+    [-0.18, 0, 0.18].forEach((da, i) => vq(i * 0.09, () => { const a = a0 + da; S.pshots.push({ x: o.x, y: o.y, vx: Math.cos(a) * 520, vy: Math.sin(a) * 520, r: 5, dmg: C.dmg * o.mul * SUMMON.volley, els: o.els, life: 0.9, pierce: false, hit: new Set(), dir: a, summon: true }); }));
+    o.cd = C.cd; o.face = a0; }
+  SND.play('spiritShot', { el: els[0] || 'none', n: 3 });
+}
 function castSummonCharge(els, mul, dmg, dir) {
   const p = S.p;
   if (isNecro()) {   // 해골 창병: 앞쪽 땅에서 일어나 바로 찌른다
