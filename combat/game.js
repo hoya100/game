@@ -7,8 +7,8 @@ let scale = 1, vw = 0, vh = 0, dpr = 1;
 // 카메라: 살짝 비스듬히 내려다보는 3/4 시점. 바닥은 세로로 눌러(K) 그리고, 서 있는 것(사람·기둥·벽)은 눌리지 않게 세워 그린다.
 const cam = { x: W / 2, y: H / 2, z: 1, shx: 0, shy: 0 };
 function resize() {
-  dpr = Math.min(2, devicePixelRatio || 1); vw = innerWidth; vh = innerHeight;
-  cv.width = vw * dpr; cv.height = vh * dpr;
+  dpr = Math.min(2, devicePixelRatio || 1); vw = cv.clientWidth || innerWidth; vh = cv.clientHeight || innerHeight;   // v9.0 캔버스 실제 크기(100vh는 폰 주소창 때문에 화면보다 클 수 있다)
+  cv.width = Math.ceil(vw * dpr); cv.height = Math.ceil(vh * dpr);
   // v9.0 화면 고정(사용자: 줌되거나 한쪽으로 몰리지 않게): 배율은 화면의 긴 변·짧은 변으로 한 번 정하고,
   // 주소창·키보드 때문에 높이가 조금 바뀌는 정도로는 다시 정하지 않는다(가로·세로가 바뀔 때만)
   const L = Math.max(vw, vh), Sh = Math.min(vw, vh), key = L + 'x' + Sh;
@@ -26,7 +26,7 @@ function updateCam(dt) {   // v9.0 카메라는 늘 캐릭터 한가운데(줌 �
   cam.z = scale;
   const k = dt > 0 ? Math.min(1, dt * 12) : 1; cam.x += (S.p.x - cam.x) * k; cam.y += (S.p.y - cam.y) * k;
 }
-addEventListener('resize', resize); resize();
+addEventListener('resize', resize); if (window.visualViewport) visualViewport.addEventListener('resize', resize); addEventListener('orientationchange', () => setTimeout(resize, 200)); resize();
 
 let MAP = TOWN_MAP, torches = [], spots = [];
 function setMap(m) {
@@ -205,6 +205,7 @@ function updateTomb(t, dt) {
 }
 
 // ---------------- 입력 ----------------
+document.addEventListener('touchmove', e => { if (!(e.target.closest && e.target.closest('#loadout, #shrine, #menu'))) e.preventDefault(); }, { passive: false });   // v9.0 창 밖에서 끌면 페이지가 밀리지 않게
 const keys = {}, stick = { id: null, sx: 0, sy: 0, dx: 0, dy: 0 };
 addEventListener('keydown', e => {
   if (e.target && e.target.tagName === 'INPUT') return;   // 이름 쓰는 중에는 조작하지 않는다
