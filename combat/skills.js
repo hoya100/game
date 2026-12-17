@@ -48,12 +48,12 @@ const trueSuggest = () => { const m = mix(); return [...new Set(PROG.frags.slice
 const isSub = id => { const u = PROG.job ? subOf(PROG.job) : null; return !!u && (u.id === id || PROG.mix[PROG.job] === id && !!mix()); };
 const jobTitle = () => (sub() || curJob()).name;
 // 진화 배율: tierMul('hp') 처럼. 4단·5단이 겹쳐 곱해진다
-const tierMul = k => (aliasOn() ? NAME_CFG.tier4[k] : 1) * (trueOn() ? NAME_CFG.tier5[k] : 1);
+const tierMul = k => PROG.job === 'summoner' && (k === 'atk' || k === 'skill') ? 1 : (aliasOn() ? NAME_CFG.tier4[k] : 1) * (trueOn() ? NAME_CFG.tier5[k] : 1);   // v8.5 소환사는 4·5단에 공격 배율 대신 계약 칸이 는다
 const awaken = () => aliasOn() ? AWAKEN_OF[mix()[2]] : null, awk = k => awaken() === k;
 const ultMulNow = () => SKILL_CFG.ultMul * tierMul('ult');
 const T = (job, lv, opt) => PROG.job === job && (PROG.train[job] || {})[lv] === opt && jobLv(job) >= lv;
 const nextHitMul = () => CFG.just.nextHit, atkDmgMul = () => tierMul('atk');
-const maxHp = () => Math.round(CFG.player.hp * (curJob().hpMul || 1) * tierMul('hp')) + (T('knight', 10, 'a') ? 30 : 0) + (T(PROG.job, 15, 'a') ? 40 : 0) + relicHp(), ultCut = () => T('knight', 10, 'b') ? 30 : CFG.just.ultCut;
+const maxHp = () => Math.round(CFG.player.hp * (curJob().hpMul || 1) * tierMul('hp')) + (T('knight', 10, 'a') ? 30 : 0) + (T(PROG.job, 15, 'a') && PROG.job !== 'summoner' ? 40 : 0) + relicHp(), ultCut = () => T('knight', 10, 'b') ? 30 : CFG.just.ultCut;
 const rangedMul = () => 1, skillDmgMul = () => (PROG.job === 'mage' ? 1 : 1.2) * (mix() ? MIX_CFG.skillMul : 1) * tierMul('skill');   // 성질 없는 직업은 스킬 위력 +20%
 const ultCast = () => T('mage', 10, 'a') ? 0.4 : CFG.ult.cast, rangedCount = () => T('mage', 10, 'b') ? 2 : 1;
 const critChance = A => (A.crit || 0) + (isSub('blade') ? SUB_CFG.bladeCrit : 0), moveMul = () => tierMul('move');
@@ -75,11 +75,12 @@ let slotName = s => (s[2] ? uniqueDef(s[2]).name : skillName(s[0], s[1])) + (s[3
 const slotMods = s => s[2] ? {} : {};
 const justWin = () => CFG.just.window + (PROG.job === 'knight' ? 0.05 : 0) + (hasRelic('grip') ? 0.03 : 0);
 const stamMax = () => CFG.dodge.staminaMax + (PROG.job === 'rogue' ? 1 : 0) + (awk('stam') ? 1 : 0);
-const cdMul = () => (hasRelic('tallow') ? 0.94 : 1) * (PROG.job === 'mage' ? 0.9 : 1) * (T(PROG.job, 15, 'b') ? 0.85 : 1) * tierMul('cd');
+const cdMul = () => (hasRelic('tallow') ? 0.94 : 1) * (PROG.job === 'mage' ? 0.9 : 1) * (T(PROG.job, 15, 'b') && PROG.job !== 'summoner' ? 0.85 : 1) * tierMul('cd');
 function gainXp(kind) {
   if (awk('killHeal')) S.p.hp = Math.min(S.p.maxHp, S.p.hp + AWAKEN.killHeal.heal);
   if (awk('killBurst') && S.lastKill) burst(S.lastKill.x, S.lastKill.y, AWAKEN.killBurst.r, AWAKEN.killBurst.dmg * skillDmgMul(), [sub().el]);
-  if (isSub('necro')) addSpirit(['death'], 1.2 * sumPow(), SUB_CFG.necroLife);   // 네크로맨서: 쓰러진 적에서 망령
+  if (PROG.job === 'summoner' && isSub('necro')) necroRaise(S.lastKill);   // v8.5 네크로맨서(소환사): 쓰러진 적이 해골로 일어난다
+  else if (isSub('necro')) addSpirit(['death'], 1.2 * sumPow(), SUB_CFG.necroLife);   // 다른 직업이 섞은 네크로: 망령
   S.held += JOB_CFG.killXp[kind] || 0; S.runXp += JOB_CFG.killXp[kind] || 0;   // 아직 새기지 않은 숙련: 화톳불·보스 처치·마을로 돌아갈 때 새긴다
   if (kind === 'boss') { dropScroll(); const n = S.stage || 1; if (!PROG.frags.includes(n)) { PROG.frags.push(n); S.runNew.push(BOSSES[n].name + '의 이름 조각'); } }   // 그 단계 보스의 이름 조각
   saveProg();
@@ -244,13 +245,20 @@ function fireShape(shape, els, mul, big, mods = {}) {
     for (const e of S.enemies) if (e.state !== 'spawn' && Math.hypot(e.x - p.x, e.y - p.y) < R + e.r && (arc > 6 || Math.abs(angDiff(Math.atan2(e.y - p.y, e.x - p.x), dir)) < arc / 2)) { applyHit(e, dmg, Math.atan2(e.y - p.y, e.x - p.x), els); onHit(e); }
   }
   if (shape === 'dagger') { if (big) for (let i = 0; i < 16; i++) shot(dir + i * Math.PI / 8, 7, 800, 0.9, true); else for (let i = 0; i < 2; i++) shot(dir + (i - 0.5) * 0.08, 6, 800, 0.7, false); }
-  if (shape === 'sprite') for (let i = 0; i < (big ? 5 : 1) + sumExtra(); i++) addSpirit(els, dmg / 6 * sumPow(), big ? 5 : 2.4);   // 0.8초마다 1발 → 3발
-  if (shape === 'fist') {   // 골렘 주먹: 적 발밑에서 솟구침
+  if (shape === 'sprite' && big) for (let i = 0; i < 5 + sumExtra(); i++) addSpirit(els, dmg / 6 * sumPow(), 5);   // 궁극기: 잠깐 정령 무리
+  if (shape === 'sprite' && !big) {   // v8.4 정령 부르기: 계속 남는 정령 하나(멀리서 쏜다) / 네크로는 혼불
+    if (PROG.job === 'summoner') castSummonSprite(els, mul);
+    else addSpirit(els, dmg / 6 * sumPow(), 2.4); }
+  if (shape === 'fist' && !big && PROG.job === 'summoner') {   // v8.5 수호수 명령(골렘 주먹·뿌리 일격·성채의 돌·짐승왕의 돌진·처형)
+    castSummonFist(els, mul, dmg, dir, sh.r);
+  } else if (shape === 'fist') {   // 골렘 주먹: 적 발밑에서 솟구침
     const ts = S.enemies.filter(e => e.state !== 'spawn').sort((a, b) => (marked(b) - marked(a)) || Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y)).slice(0, big ? 5 : 1);
     if (!ts.length) ts.push({ x: p.x + Math.cos(dir) * 120, y: p.y + Math.sin(dir) * 120 });
     for (const e of ts) S.runes.push({ x: e.x, y: e.y, t: 0.35, max: 0.35, r: big ? 110 : sh.r, dmg: dmg * sumPow(), els, fist: true, pl: FUSE });
   }
-  if (shape === 'charge') {   // 정령 돌진: 짐승 모양 정령이 꿰뚫고 달림
+  if (shape === 'charge' && !big && PROG.job === 'summoner') {   // v8.5 짐승 정령 / 네크로는 해골 창병
+    castSummonCharge(els, mul, dmg, dir);
+  } else if (shape === 'charge') {   // 정령 돌진: 짐승 모양 정령이 꿰뚫고 달림
     const c = big ? 6 : 1; for (let i = 0; i < c; i++) { const a = big ? dir + i * Math.PI / 3 : dir;
       S.pshots.push({ x: p.x, y: p.y, vx: Math.cos(a) * 600, vy: Math.sin(a) * 600, r: big ? 20 : 15, dmg: dmg * sumPow(), els, life: 0.55, pierce: true, hit: new Set(), dir: a, beast: true, summon: true, pl: FUSE }); }
   }

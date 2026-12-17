@@ -86,9 +86,12 @@ function enterRoom(i) {   // 방 옮기기: 숙련·체력·쿨은 그대로, �
   spots.forEach(s => { if (s.id === 'gate') { s.name = fog ? '안개 문' : '다음 방'; s.act = fog ? '안개 속으로' : '나아가기'; s.fog = fog; } });
   S.chest = R.chest && !PROG.chests.includes(S.stage) ? { x: R.chest[0] * TILE + TILE / 2, y: R.chest[1] * TILE + TILE / 2 } : null;
   S.msgs = S.stage === 1 && i === 0 && !PROG.frags.length ? FLOOR_MSGS : []; S.fadeIn = 0.6; S.parts = []; S.roomWaves = R.waves || []; S.wave = 0; S.bossSpawned = false; S.cleared = !!R.rest;
+  const keepSum = S.summons || [];   // v8.4 계약 소환수는 방을 옮겨도 따라온다
   Object.assign(S, { enemies: [], shots: [], pshots: [], runes: [], summons: [], spirits: [], plQueue: [], ultQueue: [], slams: [], rings: [], fx: [], trails: [], mark: null, clone: null, king: null, pools: [], lock: null, buf: null, winT: 0, traps: [], orbs: null, vq: [] });
   const p = S.p; p.x = W / 2; p.y = H - TILE * 2.5; p.lunge = null; p.leap = null; if (S.golem) { S.golem.x = p.x + 40; S.golem.y = p.y; }
   stageEnter(R);
+  S.summons = keepSum; keepSum.forEach(s => { const at = summonSpot(s.slot + 1); Object.assign(s, at, { tpCd: 0, lastD: 0, stuck: false }); });
+  if (S.golem) Object.assign(S.golem, summonSpot(0), { tpCd: 0, lastD: 0, stuck: false });
   if (R.boss) { S.bossSpawned = true; if (S.stage >= 3) spawnBossN(S.stage); else if (S.stage === 2) spawnBoss2(); else spawnBoss(); S.lock = S.enemies.find(e => e.kind === 'boss'); SND.boss(true); SND.play('fog'); }
   else { SND.boss(false); if (!R.rest) nextWave(); }
 }
@@ -104,7 +107,7 @@ function dropStain() {
 }
 let townDark = () => 0.42, HUD_A = 1;   // HUD_A: 버튼 투명도(적이 뒤에 있으면 흐리게)   // 마을 어둠(lore.js가 이야기에 따라 바꾼다)
 function afterEnd() {   // 끝 화면 다음: 화톳불에서 쉬었으면 거기서 다시, 아니면 마을로
-  if (S.over === 'dead' && S.checkpoint != null) { const p = S.p; Object.assign(S, { dead: false, over: null, endT: 0 }); p.hp = p.maxHp; p.hurt = 0; p.invuln = 1; S.potions = potMax(); enterRoom(S.checkpoint); }
+  if (S.over === 'dead' && S.checkpoint != null) { const p = S.p; Object.assign(S, { dead: false, over: null, endT: 0 }); p.hp = p.maxHp; p.hurt = 0; p.invuln = 1; S.potions = potMax(); S.summons = []; enterRoom(S.checkpoint); }
   else reset('town');
 }
 function endLines() {   // 끝 화면: 숙련 결과 (큰 글씨는 '이름을 삼켰다' / '쓰러졌다')
@@ -722,7 +725,7 @@ function draw() {
   // 마법진은 FX2 도트 층에서 그린다(v5.9)
   for (const e of S.enemies) if (!e.hidden && castsShadow(e)) ART.shadow(g, e.x, e.y, e.r * (e.kind === 'tomb' ? 0.9 : 1));
   if (!(S.over === 'dead')) ART.shadow(g, S.p.x, S.p.y, S.p.size * 0.55);
-  if (S.golem) ART.shadow(g, S.golem.x, S.golem.y, 18);
+  if (S.golem && !S.colossus && !S.march) ART.shadow(g, S.golem.x, S.golem.y, guardR(S.golem));
   for (const b of S.shots) ART.shadow(g, b.x, b.y, b.r * 0.8, 0.25);
   for (const b of S.pshots) ART.shadow(g, b.x, b.y, b.r * 0.8, 0.2);
   if (S.p.guard) ART.guard(g, S.p, S.p.guard);
@@ -740,8 +743,12 @@ function draw() {
   for (const r of S.runes) if (r.fist) list.push({ y: r.y, f: () => { standT(r.x, r.y, 0); ART.rune(g, r); } });
   list.push({ y: S.p.y, f: () => { const p = S.p; standT(p.x, p.y, p.size / 2 + (p.leap ? 30 * Math.sin(Math.PI * Math.min(1, p.leap.t / p.leap.max || 0)) : 0));
     if (S.over === 'dead') ART.shatter(g, p, S.endT); else { if (S.stealth > 0) g.globalAlpha = 0.35; ART.player(g, p, VIEW.K); g.globalAlpha = 1; } } });
-  if (S.golem) list.push({ y: S.golem.y, f: () => { standT(S.golem.x, S.golem.y, S.golem.giant > 0 ? 26 : 18); ART.summon(g, S.golem, S.golemTaunt > 0); } });
-  for (const s of S.summons) list.push({ y: s.y, f: () => { standT(s.x, s.y, 12); ART.summon(g, s); } });
+  if (S.colossus) { const C = S.colossus; list.push({ y: C.y, f: () => { standT(C.x, C.y, 0); ART.colossus(g, C); } }); }
+  if (S.march) for (const r of S.march.ranks) list.push({ y: r.y, f: () => { standT(r.x, r.y, 0); ART.marchRank(g, r); } });
+  if (S.golem && !S.colossus && !S.march) list.push({ y: S.golem.y, f: () => { standT(S.golem.x, S.golem.y, guardR(S.golem)); ART.summon(g, S.golem, S.golemTaunt > 0); } });
+  if (S.tomb && !S.golem) list.push({ y: S.tomb.y, f: () => { standT(S.tomb.x, S.tomb.y, 14); ART.tomb(g, S.tomb, S.golemRespawn); } });
+  for (const r of S.rises || []) list.push({ y: r.y - 1, f: () => { standT(r.x, r.y, 0); ART.rise(g, r); } });
+  if (!S.colossus && !S.march) for (const s of S.summons) list.push({ y: s.y, f: () => { standT(s.x, s.y, SUMMON.kinds[s.kind].R * (s.big || 1) + 1); ART.summon(g, s); } });
   if (S.clone) list.push({ y: S.clone.y, f: () => { standT(S.clone.x, S.clone.y, S.p.size / 2); ART.clone(g, S.clone, S.p.size); } });
   for (const t of S.totems) list.push({ y: t.y, f: () => { standT(t.x, t.y, 4); ART.totem(g, t); } });
   list.sort((a, b) => a.y - b.y).forEach(o => o.f());

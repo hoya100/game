@@ -437,13 +437,139 @@ const ART = (() => {
     g.fillStyle = c; g.globalAlpha = 0.35; g.beginPath(); g.arc(s.x, s.y, 10, 0, 7); g.fill(); g.globalAlpha = 1;
     g.beginPath(); g.arc(s.x, s.y, 5, 0, 7); g.fill();
   }
-  function summon(g, s, taunt) {   // 늑대: 작은 세모, 골렘: 큰 회색 네모 (+체력)
-    const c = ELEMENTS[s.els[0]].color;
-    if (s.kind === 'wolf') { g.fillStyle = '#c9c2b0'; g.beginPath(); g.moveTo(s.x + 11, s.y); g.lineTo(s.x - 8, s.y - 8); g.lineTo(s.x - 8, s.y + 8); g.fill(); g.strokeStyle = c; g.lineWidth = 2; g.stroke(); return; }
-    const R = s.giant > 0 ? 26 : 18;
-    if (taunt) { g.strokeStyle = 'rgba(255,200,120,0.6)'; g.lineWidth = 2; g.beginPath(); g.arc(s.x, s.y, R + 10 + Math.sin(performance.now() / 90) * 3, 0, 7); g.stroke(); }
-    g.fillStyle = '#6d6a74'; g.fillRect(s.x - R, s.y - R, R * 2, R * 2); g.strokeStyle = c; g.lineWidth = 3; g.strokeRect(s.x - R, s.y - R, R * 2, R * 2);
-    g.fillStyle = '#000'; g.fillRect(s.x - R, s.y - R - 8, R * 2, 4); g.fillStyle = '#9ad'; g.fillRect(s.x - R, s.y - R - 8, R * 2 * Math.max(0, s.hp) / s.maxHp, 4);
+  // v8.6 섞인 소환수·이름 붙인 소환수: 바탕 모습을 키우고 덧그림. 네크로는 뼈 모습
+  const FA = { bigwisp: ['wisp', 'soul', 1.6], alpha: ['beast', 'skel', 1.35, 'mane'], griffin: ['beast', 'skel', 1.15, 'wing'], boar: ['beast', 'skelBrute', 1.3, 'tusk'], twin: ['golem', 'wraith2', 0.8] };
+  function summon(g, s, taunt) {
+    const fa = FA[s.kind], nec = typeof isNecro === 'function' && isNecro();
+    if (s.kind === 'ward') {   // 수호석: 떠 있는 육각 돌판 + 룬 빛
+      const tw = performance.now() / 1000, y = Math.sin(tw * 3) * 2 - 8, c = nec ? '#7fe0d0' : '#d8d0ff';
+      g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(s.x - 6, s.y + 8, 12, 3);
+      g.fillStyle = nec ? '#4a4852' : '#5a5868'; g.fillRect(s.x - 8, s.y + y - 10, 16, 20); g.fillRect(s.x - 11, s.y + y - 6, 22, 12);
+      g.fillStyle = c; g.fillRect(s.x - 1, s.y + y - 6, 2, 12); g.fillRect(s.x - 5, s.y + y - 1, 10, 2);
+      g.globalAlpha = 0.25; g.strokeStyle = c; g.lineWidth = 1; g.beginPath(); g.arc(S.p.x - (S.p.x - s.x), s.y + y, 14 + Math.sin(tw * 6) * 2, 0, 7); g.stroke(); g.globalAlpha = 1;
+      g.fillStyle = '#000'; g.fillRect(s.x - 9, s.y + y - 18, 18, 3); g.fillStyle = c; g.fillRect(s.x - 9, s.y + y - 18, 18 * Math.max(0, s.hp) / s.maxHp, 3); return; }
+    if (fa || s.big) {
+      const k = (fa ? fa[2] : 1) * (s.big || 1), base = fa ? (nec ? fa[1] : fa[0]) : s.kind;
+      g.save(); g.translate(s.x, s.y); g.scale(k, k); g.translate(-s.x, -s.y); summon0(g, Object.assign({}, s, { kind: base }), taunt); g.restore();
+      const d = Math.cos(s.face || 0) >= 0 ? 1 : -1, F = (c, x, y, w, h) => { g.fillStyle = c; g.fillRect(s.x + x * d - (d < 0 ? w : 0), s.y + y, w, h); };
+      if (fa && fa[3] === 'wing') { const f = Math.sin(performance.now() / 70) > 0 ? 4 : 0; F(nec ? '#d8d4c4' : '#f0ecff', -8, -22 - f, 12, 4); F(nec ? '#d8d4c4' : '#f0ecff', -12, -18 - f, 8, 3); }
+      if (fa && fa[3] === 'tusk' && !nec) { F('#8a8478', -14, -14, 26, 6); F('#f4ecd8', 16, -6, 5, 2); }
+      if (fa && fa[3] === 'mane') F(nec ? '#7fe0d0' : '#e8c070', -6, -16, 12, 3);
+      if (s.named && typeof PROG !== 'undefined') { const nm = (PROG.trueName || {}).summoner || ''; g.font = '9px "Nanum Myeongjo", serif'; g.textAlign = 'center'; g.fillStyle = '#000'; g.fillText(nm, s.x + 1, s.y - 34 * k + 1); g.fillStyle = '#f0d890'; g.fillText(nm, s.x, s.y - 34 * k); }
+      return; }
+    summon0(g, s, taunt);
+  }
+  function summon0(g, s, taunt) {   // v8.5 소환수·수호수 도트(네모 조각): 골렘·고목 정령·성채 골렘·짐승왕·망령기사 / 정령·짐승 정령·혼불·해골
+    const c = ELEMENTS[(s.els && s.els[0]) || 'none'].color, tw = performance.now() / 1000, ph = (s.slot || 0) * 1.7;
+    const R = (k, x, y, w, h) => { g.fillStyle = k; g.fillRect(Math.round(s.x + x), Math.round(s.y + y), w, h); };
+    const bar = (w, y, col) => { g.fillStyle = '#000'; g.fillRect(s.x - w, s.y + y, w * 2, 3); g.fillStyle = col || '#e8a0d0'; g.fillRect(s.x - w, s.y + y, w * 2 * Math.max(0, s.hp) / s.maxHp, 3); };
+    const fade = s.life != null && s.life < 3 ? 0.45 + 0.55 * (s.life / 3) : 1;   // 해골: 부서질 때가 되면 흐려진다
+    const flip = (fn) => { const d = Math.cos(s.face || 0) >= 0 ? 1 : -1; g.save(); g.translate(s.x, s.y); g.scale(d, 1); g.translate(-s.x, -s.y); fn(); g.restore(); };
+    const giant = s.giant > 0 ? 1.45 : 1;
+    if (giant > 1) { g.save(); g.translate(s.x, s.y); g.scale(giant, giant); g.translate(-s.x, -s.y); }
+    if (taunt) { g.strokeStyle = 'rgba(255,200,120,0.6)'; g.lineWidth = 2; g.beginPath(); g.arc(s.x, s.y, 30 + Math.sin(tw * 11) * 3, 0, 7); g.stroke(); }
+    const sw = (s.swing || 0) > 0 ? 3 : 0;
+    switch (s.kind) {
+      case 'golem': {   // 돌덩이 몸 + 빛나는 눈
+        R('#4a4752', -18, -14, 36, 32); R('#6d6a74', -16, -16, 32, 28); R('#85828c', -16, -16, 32, 4); R('#5a5762', -22, -6, 6, 16); R('#5a5762', 16, -6, 6, 16);
+        R('#3c3a44', -12, 12, 9, 6); R('#3c3a44', 3, 12, 9, 6); R(c, -9, -8, 5, 3); R(c, 4, -8, 5, 3); R('#2a2830', -4, 2, 8, 2);
+        bar(18, -24, '#9ad'); break; }
+      case 'treant': {   // 걸어 다니는 늙은 나무: 줄기·껍질·잎 덩이·초록 눈·뿌리 발
+        const sway = Math.sin(tw * 1.6 + ph) * 1.5;
+        R('#3a2a1c', -9, -12, 18, 32); R('#5a4028', -7, -12, 14, 30); R('#3a2a1c', -2, -6, 2, 10); R('#3a2a1c', 3, 4, 2, 8);
+        R('#5a4028', -18, -6, 9, 4); R('#5a4028', 9, -10, 10, 4); R('#4a3420', -12, 18, 7, 3); R('#4a3420', 5, 18, 8, 3);
+        for (const [x, y, w] of [[-20, -32, 18], [-6, -38, 20], [6, -30, 16], [-14, -24, 30]]) { R('#1f3a22', x + sway, y, w, 10); R('#2f5a30', x + 2 + sway, y, w - 4, 4); }
+        R('#b8ff90', -5, -4, 3, 3); R('#b8ff90', 3, -4, 3, 3); R(c, -9, -13, 18, 2);
+        bar(18, -44, '#8fd080'); break; }
+      case 'fortress': {   // 성채 골렘: 성가퀴 머리·어깨의 돌·호박색 눈구멍
+        R('#3e3c44', -25, -18, 50, 42); R('#5e5c66', -23, -20, 46, 38); R('#7a7882', -23, -20, 46, 4);
+        for (let i = 0; i < 4; i++) R('#5e5c66', -23 + i * 13, -27, 8, 7);
+        R('#6e6c76', -34, -16, 12, 12); R('#6e6c76', 22, -16, 12, 12); R('#85838c', -32, -16, 8, 3); R('#85838c', 24, -16, 8, 3);
+        R('#1a1820', -12, -8, 24, 5); R('#ffb050', -10, -7, 20, 3); R('#3e3c44', -18, 22, 14, 6); R('#3e3c44', 4, 22, 14, 6); R(c, -23, 16, 46, 2);
+        bar(24, -36, '#c0a070'); break; }
+      case 'stag': flip(() => {   // 뿔 달린 짐승왕: 큰 네발 몸 + 갈래 뿔
+        const run = Math.sin(tw * 12 + ph) > 0 ? 1 : 0, L = (s.dash ? 4 : 0);
+        R('rgba(0,0,0,0.3)', -16, 14, 32, 4);
+        R('#e8dcc0', -16 + L, -8, 26, 12); R('#d0c0a0', -16 + L, 0, 26, 4); R('#e8dcc0', 8 + L, -18, 10, 12); R('#20201a', 14 + L, -14, 2, 2);
+        R('#c8b890', 10 + L, -30, 2, 12); R('#c8b890', 15 + L, -30, 2, 12); R('#c8b890', 6 + L, -28, 5, 2); R('#c8b890', 16 + L, -26, 6, 2); R('#c8b890', 4 + L, -34, 2, 6); R('#c8b890', 20 + L, -32, 2, 6);
+        for (const [x, k] of [[-14, run], [-8, 1 - run], [2, run], [7, 1 - run]]) R('#d8c8a8', x + L, 4, 3, 8 - k * 3);
+        R('#e8c070', -16 + L, -9, 26, 2); R(c, 8 + L, -19, 10, 2); }), bar(16, -38, '#e8c070'); break;
+      case 'wraith': case 'wraith2': {   // 망령기사: 빈 투구의 푸른 혼불, 녹슨 대검, 해진 망토
+        const k = s.kind === 'wraith2' ? 0.85 : 1; g.save(); g.translate(s.x, s.y); g.scale(k, k); g.translate(-s.x, -s.y);
+        flip(() => {
+          const fl = Math.sin(tw * 9 + ph);
+          R('#1a1c22', -12, -6, 22, 26); for (let i = 0; i < 5; i++) R('#1a1c22', -13 + i * 5, 18 + ((i + Math.floor(tw * 6)) % 2) * 2, 3, 4);   // 망토
+          R('#3a3e48', -9, -8, 18, 18); R('#545a66', -9, -8, 18, 3); R('#2a2e38', -10, -22, 16, 14); R('#545a66', -10, -22, 16, 3);
+          R('#0a0c10', -6, -16, 10, 4); R('#7fe0d0', -5, -15 + (fl > 0 ? 0 : 1), 3, 2); R('#7fe0d0', 0, -15, 3, 2);   // 투구 틈의 혼불
+          g.globalAlpha = 0.5; R('#7fe0d0', -4, -26 - (fl + 1) * 2, 6, 5); g.globalAlpha = 1;
+          const up = sw ? -14 : 0; R('#6a5a48', 9, -2 + up, 3, 8); R('#8a8a90', 10, -30 + up, 4, 28); R('#b0b0b8', 10, -30 + up, 2, 28); R('#6a5a48', 6, -2 + up, 10, 3);   // 대검
+          R('#2a2e38', -8, 10, 6, 10); R('#2a2e38', 2, 10, 6, 10); });
+        g.restore(); bar(14, -34, '#7fe0d0'); break; }
+      case 'wisp': {   // 정령: 떠 있는 작은 빛 + 날개 두 장
+        const y = Math.sin(tw * 4 + ph) * 3 - 6, f = Math.sin(tw * 14 + ph) > 0 ? 1 : 0;
+        g.globalAlpha = 0.3; g.fillStyle = c === '#c9cfdc' ? '#ffd0ec' : c; g.beginPath(); g.arc(s.x, s.y + y, 12, 0, 7); g.fill(); g.globalAlpha = 1;
+        R('#f4e6ff', -10, y - 4 - f * 2, 6, 4); R('#f4e6ff', 4, y - 4 - f * 2, 6, 4); R(c, -4, y - 4, 8, 8); R('#fff', -2, y - 2, 4, 4);
+        R('rgba(0,0,0,0.25)', -5, 8, 10, 3); bar(8, y - 14); break; }
+      case 'soul': {   // 혼불: 위로 갈라지는 푸른 불꽃 + 검은 눈
+        const y = Math.sin(tw * 4 + ph) * 3 - 6, fl = Math.floor(tw * 10 + ph) % 2;
+        g.globalAlpha = 0.3; g.fillStyle = '#5fc8b8'; g.beginPath(); g.arc(s.x, s.y + y, 12, 0, 7); g.fill(); g.globalAlpha = 1;
+        R('#2a8a80', -6, y - 2, 12, 9); R('#5fd8c8', -5, y - 6, 10, 10); R('#a8fff0', -3, y - 10 - fl * 2, 6, 6); R('#a8fff0', -1, y - 14 + fl, 3, 4);
+        R('#0a1a18', -3, y, 2, 2); R('#0a1a18', 1, y, 2, 2); R('rgba(0,0,0,0.25)', -5, 8, 10, 3); bar(8, y - 18, '#7fe0d0'); break; }
+      case 'beast': flip(() => {   // 짐승 정령: 반투명한 네발짐승 실루엣
+        const run = Math.sin(tw * 16 + ph) > 0 ? 1 : 0, ln = (s.bite || 0) > 0 ? 4 : 0;
+        R('rgba(0,0,0,0.3)', -11 + ln, 8, 22, 4);
+        g.globalAlpha = 0.9; R('#cfe8d8', -11 + ln, -6, 18, 9); R('#cfe8d8', 5 + ln, -11, 8, 8); R('#cfe8d8', 7 + ln, -15, 2, 4); R('#cfe8d8', 11 + ln, -15, 2, 4); R('#cfe8d8', -15 + ln, -8, 5, 3);
+        for (const [x, k] of [[-10, run], [-3, 1 - run], [1, run], [4, 1 - run]]) R('#cfe8d8', x + ln, 3, 3, 5 - k * 2);
+        g.globalAlpha = 1; R(c, -11 + ln, -6, 18, 2); R(c, 5 + ln, -11, 8, 2); R('#20302a', 10 + ln, -8, 2, 2); }), bar(10, -24); break;
+      case 'skel': case 'skelArcher': case 'skelBrute': {   // 해골: 두개골·갈비·다리 + 창/활/몽둥이
+        g.globalAlpha = fade; const big = s.kind === 'skelBrute' ? 1.35 : 1;
+        g.save(); g.translate(s.x, s.y); g.scale(big, big); g.translate(-s.x, -s.y);
+        flip(() => { const st = Math.sin(tw * 10 + ph) > 0 ? 1 : 0, B = '#d8d4c4', D = '#8a8676', ln = (s.bite || 0) > 0 ? 5 : 0;
+          R('rgba(0,0,0,0.3)', -7, 10, 14, 3);
+          R(B, -5, -18, 10, 8); R('#1a1a1a', -3, -15, 2, 2); R('#1a1a1a', 1, -15, 2, 2); R(D, -4, -11, 8, 2); R('#5fd8c8', -3, -15, 1, 1);
+          R(B, -1, -9, 2, 11); for (let i = 0; i < 3; i++) R(B, -5, -8 + i * 3, 10, 1); R(B, -4, 1, 8, 2);
+          R(B, -4, 3, 2, 8 - st * 2); R(B, 2, 3, 2, 6 + st * 2); R(B, -6, -8, 2, 8); R(B, 4, -8, 2, 7);
+          if (s.kind === 'skel') { R('#6a5a48', -2 + ln, -4, 22, 2); R('#a8a8b0', 18 + ln, -5, 5, 4); }
+          else if (s.kind === 'skelArcher') { R('#6a5a48', 6, -14, 2, 18); R('#6a5a48', 8, -16, 2, 3); R('#6a5a48', 8, 3, 2, 3); R('#c8c0a8', 7, -13, 1, 16); }
+          else { R('#5a4a38', 5, -16 + (s.bite > 0 ? 6 : 0), 5, 18); R('#4a3a28', 4, -18 + (s.bite > 0 ? 6 : 0), 7, 5); } });
+        g.restore(); g.globalAlpha = 1; bar(8 * big, -26 * big, '#c8c4b0'); break; }
+    }
+    if (giant > 1) g.restore();
+  }
+  function colossus(g, C, nec) {   // 합신 수호령: 소환수들이 합쳐진 큰 빛의 거인(반투명, 분홍 테두리)
+    const tw = performance.now() / 1000, R = C.R, d = Math.cos(C.face || 0) >= 0 ? 1 : -1, up = (C.swing || 0) > 0 ? -8 : 0, col = '#ff9ad0';
+    g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(C.x - R, C.y + R - 2, R * 2, 6);
+    g.globalAlpha = 0.12 + 0.06 * Math.sin(tw * 5); g.fillStyle = col; g.beginPath(); g.arc(C.x, C.y - R * 0.5, R * 1.2, 0, 7); g.fill(); g.globalAlpha = 1;
+    g.fillStyle = '#5a4a68'; g.fillRect(C.x - R * 0.7, C.y - R * 0.9, R * 1.4, R * 1.8); g.fillStyle = '#7a6a8e'; g.fillRect(C.x - R * 0.7, C.y - R * 0.9, R * 1.4, 4);
+    g.fillStyle = '#6a5a7e'; g.fillRect(C.x - R * 0.45, C.y - R * 1.6, R * 0.9, R * 0.75);
+    g.fillStyle = '#fff0fa'; g.fillRect(C.x - R * 0.25 + d * 3, C.y - R * 1.35, 4, 3); g.fillRect(C.x + R * 0.1 + d * 3, C.y - R * 1.35, 4, 3);
+    g.fillStyle = '#5a4a68'; g.fillRect(C.x - R * 1.15, C.y - R * 0.8 + up * (d < 0 ? 1 : 0), R * 0.45, R * 1.3); g.fillRect(C.x + R * 0.7, C.y - R * 0.8 + up * (d > 0 ? 1 : 0), R * 0.45, R * 1.3);
+    g.fillStyle = '#4a3a58'; g.fillRect(C.x - R * 0.6, C.y + R * 0.9, R * 0.5, R * 0.4); g.fillRect(C.x + R * 0.1, C.y + R * 0.9, R * 0.5, R * 0.4);
+    g.strokeStyle = col; g.lineWidth = 2; g.strokeRect(C.x - R * 0.7, C.y - R * 0.9, R * 1.4, R * 1.8);
+    g.fillStyle = '#000'; g.fillRect(C.x - R, C.y - R * 2.1, R * 2, 3); g.fillStyle = col; g.fillRect(C.x - R, C.y - R * 2.1, R * 2 * Math.max(0, C.t) / 10, 3);
+  }
+  function marchRank(g, r) {   // 장송 행진 한 줄: 반투명한 망자들이 어깨를 맞대고 나아간다
+    const k = Math.min(1, r.t / 0.4), tw = performance.now() / 1000;
+    for (let i = 0; i < r.w; i++) { const o = (i - (r.w - 1) / 2) * 28, x = r.x + r.nx * o, y = r.y + r.ny * o, st = Math.sin(tw * 14 + i) > 0 ? 1 : 0;
+      g.globalAlpha = 0.85 * k; g.fillStyle = 'rgba(127,224,208,0.25)'; g.fillRect(x - 10, y - 32, 20, 42);
+      g.fillStyle = '#2e4e4a'; g.fillRect(x - 7, y - 18, 14, 20); g.fillStyle = '#4a7a72'; g.fillRect(x - 7, y - 18, 14, 3);
+      g.fillStyle = '#e8e4d4'; g.fillRect(x - 5, y - 27, 10, 9); g.fillStyle = '#0a1a18'; g.fillRect(x - 3, y - 24, 2, 2); g.fillRect(x + 1, y - 24, 2, 2); g.fillStyle = '#7fe0d0'; g.fillRect(x - 3, y - 24, 1, 1); g.fillRect(x + 2, y - 24, 1, 1);
+      g.fillStyle = '#e8e4d4'; g.fillRect(x - 4, y + 2, 2, 7 - st * 2); g.fillRect(x + 2, y + 2, 2, 5 + st * 2); g.fillStyle = '#b0b0b8'; g.fillRect(x + 8, y - 34, 3, 30); g.fillStyle = '#6a5a48'; g.fillRect(x + 6, y - 6, 7, 2); }
+    g.globalAlpha = 1;
+  }
+  function tomb(g, t, left) {   // 망령기사가 돌아간 묘비: 다시 일어날 때가 가까우면 혼불이 짙어진다
+    const k = Math.max(0, Math.min(1, 1 - (left || 0) / 5));
+    g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(t.x - 12, t.y + 12, 24, 4);
+    g.fillStyle = '#4a4852'; g.fillRect(t.x - 9, t.y - 10, 18, 24); g.fillRect(t.x - 7, t.y - 14, 14, 4);
+    g.fillStyle = '#6a6872'; g.fillRect(t.x - 9, t.y - 10, 18, 3); g.fillStyle = '#2a2830'; g.fillRect(t.x - 1, t.y - 6, 2, 10); g.fillRect(t.x - 5, t.y - 3, 10, 2);
+    g.globalAlpha = 0.25 + 0.6 * k; g.fillStyle = '#7fe0d0'; g.fillRect(t.x - 3, t.y - 22 - k * 6, 6, 6); g.globalAlpha = 1;
+  }
+  function rise(g, r) {   // 땅에서 뼈 손이 뻗어 오르고 흙이 튄다
+    const k = 1 - r.t / r.max, h = Math.sin(Math.min(1, k * 1.6) * Math.PI) * 14;
+    g.globalAlpha = 1 - k * 0.6; g.fillStyle = '#2a2420'; g.fillRect(r.x - 14, r.y - 2, 28, 5);
+    g.fillStyle = '#d8d4c4'; for (const [x, s] of [[-8, 1], [6, 0.8]]) { g.fillRect(r.x + x, r.y - h * s, 3, h * s); g.fillRect(r.x + x - 2, r.y - h * s - 3, 2, 4); g.fillRect(r.x + x + 3, r.y - h * s - 3, 2, 4); }
+    g.fillStyle = '#5a4a3a'; for (let i = 0; i < 5; i++) g.fillRect(r.x - 12 + i * 6, r.y - 4 - k * 12 * ((i % 3) + 1) * 0.6, 3, 3);
+    g.globalAlpha = 1;
   }
   function king(g, K) {   // 정령왕: 내 뒤에 뜬 큰 빛
     const c = ELEMENTS[K.els[0]].color; g.globalAlpha = 0.3; g.fillStyle = c; g.beginPath(); g.arc(K.x, K.y, 22, 0, 7); g.fill(); g.globalAlpha = 1;
@@ -623,5 +749,5 @@ const ART = (() => {
     g.strokeStyle = '#8a6a48'; g.lineWidth = 9; g.beginPath(); g.arc(b.x, b.y, b.r + 8, b.aim - CFG.boss.shield.arc * 0.75, b.aim + CFG.boss.shield.arc * 0.75); g.stroke();
     g.strokeStyle = '#c49a62'; g.lineWidth = 2; g.beginPath(); g.arc(b.x, b.y, b.r + 12, b.aim - CFG.boss.shield.arc * 0.7, b.aim + CFG.boss.shield.arc * 0.7); g.stroke();
   }
-  return { RUNES, ultPreview, grade, seal, fogSpill, floor, walls, propList, prop, chest, shadow, lockRing, floorMsg, stain, rim, offArrow, subtitle, bossShield, fusePreview, torch, darkness, player, shatter, spotLabel, spirit, summon, mark, king, totem, clone, guard, rune, cooldown, enemy, telegraph, shot, slash, wave, skillIcon, pshot, nova, zap, charge, slam, hazRing, ringTell, bossBar, ending, ring, spark, edge, dodgeTrail, popText };
+  return { RUNES, ultPreview, grade, seal, fogSpill, floor, walls, propList, prop, chest, shadow, lockRing, floorMsg, stain, rim, offArrow, subtitle, bossShield, fusePreview, torch, darkness, player, shatter, spotLabel, spirit, summon, tomb, rise, colossus, marchRank, mark, king, totem, clone, guard, rune, cooldown, enemy, telegraph, shot, slash, wave, skillIcon, pshot, nova, zap, charge, slam, hazRing, ringTell, bossBar, ending, ring, spark, edge, dodgeTrail, popText };
 })();

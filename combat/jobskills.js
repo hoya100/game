@@ -1,12 +1,9 @@
 // 직업 고유 동작 스킬 (기사·마법사·도적·소환사). 공방에서 고른 성질(els)이 붙는다.
 'use strict';
-const sumPow = () => isSub('elemnt') || isSub('golemer') ? 1.3 : isSub('tamer') ? 1.15 : 1, sumExtra = () => isSub('tamer') ? 1 : 0;
-const golemMaxHp = () => SUMMON.golemHp * (T('summoner', 10, 'b') ? 2 : 1) * (isSub('golemer') ? 2 : 1);
 const marked = e => S.mark && S.mark.e === e && S.mark.t > 0;
 const summonTarget = (x, y, r) => (S.mark && S.mark.t > 0 && S.mark.e.hp > 0 && S.enemies.includes(S.mark.e)) ? S.mark.e : nearestFrom(x, y, r);
 // 합체: 오래 가는 직업 스킬은 ②를 최대 max번까지만
 function plFire(o, x, y, dir, ex, max = 3) { if (o && o.pl && (o.plN || 0) < max) { o.plN = (o.plN || 0) + 1; firePayload(o.pl, x, y, dir, ex); } }
-function spawnGolem() { const p = S.p; S.golem = { kind: 'golem', x: p.x + 40, y: p.y, hp: golemMaxHp(), maxHp: golemMaxHp(), cd: 0.5, giant: 0, els: [LOADOUT.skills[0][1]] }; }
 
 // big = 궁극기 재료로 쓰였을 때의 큰 버전
 function doAction(act, els, mul, big) {
@@ -87,25 +84,7 @@ function updateJobSkills(dt) {
   if (S.king) { const K = S.king; K.t -= dt; K.cd -= dt; K.x = p.x - 30; K.y = p.y - 46;   // 정령왕: 내 뒤에 떠서 표식(없으면 가까운) 적 자리를 터뜨림
     if (K.cd <= 0) { const e = summonTarget(K.x, K.y, 600); if (e) { burst(e.x, e.y, K.r, K.dmg * (marked(e) ? SUMMON.markMul : 1), K.els); plFire(K, e.x, e.y, p.face, e); S.fx.push({ type: 'zap', x: K.x, y: K.y, x2: e.x, y2: e.y, t: 0.2, max: 0.2 }); } K.cd = 0.8; }
     if (K.t <= 0) S.king = null; }
-  for (const s of S.summons) {
-    s.t -= dt; s.cd -= dt;
-    const e = nearestFrom(s.x, s.y, 700);
-    if (s.kind === 'wolf') {
-      if (e) { const d = Math.hypot(e.x - s.x, e.y - s.y), a = Math.atan2(e.y - s.y, e.x - s.x);
-        if (d > e.r + 12) moveBody(s, Math.cos(a) * 300 * dt, Math.sin(a) * 300 * dt, 8);
-        else if (s.cd <= 0) { applyHit(e, s.dmg, a, s.els); s.cd = 0.6; SND.play('bite'); } }
-      else { const d = Math.hypot(p.x - s.x, p.y - s.y); if (d > 50) { const a = Math.atan2(p.y - s.y, p.x - s.x); moveBody(s, Math.cos(a) * 260 * dt, Math.sin(a) * 260 * dt, 8); } }
-    } else {   // 골렘: 느리게 다가가 주먹, 적의 공격을 대신 맞음
-      if (e) { const d = Math.hypot(e.x - s.x, e.y - s.y), a = Math.atan2(e.y - s.y, e.x - s.x);
-        if (d > e.r + 22) moveBody(s, Math.cos(a) * 45 * dt, Math.sin(a) * 45 * dt, 16);
-        else if (s.cd <= 0) { applyHit(e, s.dmg, a, s.els); s.cd = 1; SND.play('golemPunch'); } }
-      for (const b of S.shots) if (!b.dead && Math.hypot(b.x - s.x, b.y - s.y) < 22 + b.r) { b.dead = true; s.hp -= b.dmg; }
-      for (const en of S.enemies) if (en.state === 'dash' && en.golemHit !== en.timer && Math.hypot(en.x - s.x, en.y - s.y) < 22 + en.r) { en.golemHit = en.timer; s.hp -= 15; }
-      for (const sl of S.slams) if (sl.t <= dt && Math.hypot(sl.x - s.x, sl.y - s.y) < sl.r + 20) s.hp -= 20;
-      if (s.hp <= 0) s.t = 0;
-    }
-  }
-  S.summons = S.summons.filter(s => s.t > 0);
+  updateSummons(dt);
 }
 // 분신: 내 근접 기본 공격을 분신 자리에서 똑같이
 function cloneAttack(A, dmg) {
@@ -116,24 +95,6 @@ function cloneAttack(A, dmg) {
     if (d < A.range + e.r && Math.abs(angDiff(Math.atan2(e.y - c.y, e.x - c.x), dir)) < A.arc / 2) { damage(e, dmg * 0.7, dir); plFire(c, e.x, e.y, dir, e); } }
 }
 
-// 계약 골렘: 소환사일 때 늘 곁에. 표식 찍힌 적을 먼저 노리고, 적의 공격을 대신 맞는다.
-function updateGolem(dt) {
-  if (PROG.job !== 'summoner') { S.golem = null; return; }
-  const p = S.p;
-  if (!S.golem) { S.golemRespawn = (S.golemRespawn || 0) - dt; if (S.golemRespawn <= 0) spawnGolem(); return; }
-  const G = S.golem; G.cd -= dt; G.giant -= dt;
-  const big = G.giant > 0, R = big ? 26 : 18, mul = (big ? G.giantMul : 1) * sumPow();
-  const e = summonTarget(G.x, G.y, 420);
-  if (e) { const d = Math.hypot(e.x - G.x, e.y - G.y), a = Math.atan2(e.y - G.y, e.x - G.x);
-    if (d > e.r + R + 4) moveBody(G, Math.cos(a) * SUMMON.golemSpeed * dt, Math.sin(a) * SUMMON.golemSpeed * dt, R - 2);
-    else if (G.cd <= 0) { SND.play('golemPunch'); applyHit(e, SUMMON.golemDmg * mul * (marked(e) ? SUMMON.markMul : 1), a, G.els); if (G.giant > 0) plFire(G, e.x, e.y, a, e); G.cd = SUMMON.golemCd; } }
-  else if (Math.hypot(p.x - G.x, p.y - G.y) > 70) { const a = Math.atan2(p.y - G.y, p.x - G.x); moveBody(G, Math.cos(a) * 120 * dt, Math.sin(a) * 120 * dt, R - 2); }
-  const tk = S.golemTaunt > 0 ? 0.5 : 1;   // 도발 중엔 받는 피해 절반
-  for (const b of S.shots) if (!b.dead && Math.hypot(b.x - G.x, b.y - G.y) < R + b.r) { b.dead = true; G.hp -= b.dmg * tk; }
-  for (const en of S.enemies) if (en.state === 'dash' && en.golemHit !== en.timer && Math.hypot(en.x - G.x, en.y - G.y) < R + en.r) { en.golemHit = en.timer; G.hp -= 15 * tk; }
-  for (const sl of S.slams) if (sl.t <= dt && Math.hypot(sl.x - G.x, sl.y - G.y) < sl.r + R) G.hp -= 20 * tk;
-  if (G.hp <= 0) { S.golem = null; S.golemRespawn = Math.max(1.5, (T('summoner', 10, 'a') ? 3 : SUMMON.respawn) - (hasRelic('moss') ? 2 : 0)); S.fx.push({ type: 'nova', x: G.x, y: G.y, R: 40, color: '#888', t: 0.3, max: 0.3 }); }
-}
 // 소환사 기본 공격: 약한 정령 화살 + 맞힌 적에 표식
 function commandShot(A, dmg) {
   const p = S.p, t = nearest(600), a = t ? Math.atan2(t.y - p.y, t.x - p.x) : p.face;

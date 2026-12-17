@@ -56,7 +56,7 @@ const FX2 = (() => {
     const n0 = S.pshots.length; _cast(i);
     const s = LOADOUT.skills[i], L = linkMove(s); if (!L) return;
     const look = L[2] ? (PREV_JOB[actOf(L)] || [])[1] || 'bolt' : L[0], inner = s[2] ? 'job' : s[0];
-    for (let j = n0; j < S.pshots.length; j++) { const b = S.pshots[j]; if (b.onEnd) { b.look = look === 'charge' ? 'charge' : look === 'dagger' ? 'dagger' : look === 'sprite' ? 'wisp' : 'orb'; b.inner = inner; } }
+    for (let j = n0; j < S.pshots.length; j++) { const b = S.pshots[j]; if (b.onEnd && !b.keepLook) { b.look = look === 'charge' ? 'charge' : look === 'dagger' ? 'dagger' : look === 'sprite' ? 'wisp' : 'orb'; b.inner = inner; } }
   };
 
   // ---------- 매 장면 ----------

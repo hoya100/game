@@ -140,7 +140,7 @@ function shrineNodes() {
   Object.keys(J.shapes).forEach(l => add('sh' + l, { icon: J.shapes[l], els: [el], lv: +l, title: SHAPES[J.shapes[l]].name, cap: '기초 기술', got: lv >= l, desc: SHAPES[J.shapes[l]].desc + '.', need: needLv(l) }));
   Object.keys(J.skills).forEach(l => { const k = J.skills[l]; add('sk' + l, { icon: 'J:' + k.act, els: [el], lv: +l, title: k.name, cap: `직업 기술 · 쿨 ${k.cd}초`, got: lv >= l, desc: k.desc + '.', need: needLv(l) }); });
   add('pa', { icon: 'passive', els: ['none'], title: '타고난 힘', cap: '패시브', got: true, desc: J.passive + '.' });
-  [10, 15].forEach(l => { const opts = l === 10 ? J.train[10] : TRAIN15, o = opts.find(x => x.id === tr[l]);
+  [10, 15].forEach(l => { const opts = l === 10 ? J.train[10] : J.train[15] || TRAIN15, o = opts.find(x => x.id === tr[l]);
     add('tr' + l, { icon: 'train', els: ['none'], lv: l, title: o ? '단련: ' + o.name : '단련', cap: `Lv${l} 단련 · 언제든 고쳐 익힐 수 있다`, got: lv >= l && !!o, open: lv >= l && !o,
       desc: o ? o.desc + '.' : '둘 가운데 하나를 몸에 익힌다.', need: needLv(l), train: l, opts }); });
   // 전직(2단 → 3단 섞임 → 4단 별칭 → 5단 진명)
@@ -182,6 +182,7 @@ function renderShrine() {
     + (shPend && n.pick.some(p => p.key === shPend) ? `<button class="sh-go" data-go>${n.id === 'sub' ? '이 길을 걷는다' : '피를 섞는다'} · 되돌릴 수 없다</button>` : '');
   if (n && n.train && lv >= n.train) act = n.opts.map(o => `<button class="sh-opt${(PROG.train[j] || {})[n.train] === o.id ? ' on' : ''}" data-tr="${n.train},${o.id}"><b>${o.name}</b><small>${o.desc}</small></button>`).join('');
   if (n && n.alias) act = `<button class="sh-go" data-alias>별칭을 얻는다</button>`;
+  if (n && n.id === 'tn' && trueOn() && PROG.job === 'summoner') act = `<p class="sh-need" style="color:#d8c08a">이름을 나눠 줄 소환수: 칸을 쓰지 않고, 크고 강하며, 쓰러져도 물러났다가 돌아온다.</p>` + NAMED_OPTS().map(k => `<button class="sh-opt${namedKind() === k ? ' on' : ''}" data-nm="${k}"><b>${kindName(k)}</b></button>`).join('');
   if (n && n.name) act = `<div class="sh-sug">${trueSuggest().map(w => `<button class="sh-opt" data-sug="${esc(w)}"><b>${esc(w)}</b></button>`).join('')}</div>
     <div class="sh-in"><input class="sh-name-in" maxlength="${NAME_CFG.maxLen}" placeholder="직접 짓는다"><button class="sh-go" data-true>${mix()[2]} 앞에 새긴다</button></div>`;
   SH.innerHTML = `<div class="sh-head"><b class="sh-t">사원</b><span class="sh-lv">${esc(PROG.name || '이름 없는 자')} · ${jobTitle()} · Lv ${lv}</span>
@@ -199,12 +200,13 @@ function renderShrine() {
     if (k === 'mix') { if (mix()) return; PROG.mix[j] = id; }
     saveProg(); useJobLoadout(); saveLoadout(); SND.play('level'); shPend = null; shSel = k === 'sub' ? 'sub' : 'mate'; renderShrine(); };
   SH.querySelectorAll('[data-tr]').forEach(b => b.onclick = () => { const [l, o] = b.dataset.tr.split(','); (PROG.train[j] = PROG.train[j] || {})[l] = o; saveProg(); SND.play('ui'); renderShrine(); });
+  SH.querySelectorAll('[data-nm]').forEach(b => b.onclick = () => { (PROG.named = PROG.named || {}).summoner = b.dataset.nm; saveProg(); SND.play('ui'); renderShrine(); });
   const al = SH.querySelector('[data-alias]'); if (al) al.onclick = () => { if (!canAlias()) return; PROG.alias[j] = true; saveProg(); SND.play('level'); renderShrine(); };
   const inp = SH.querySelector('.sh-name-in');
   if (inp) { SH.querySelectorAll('[data-sug]').forEach(b => b.onclick = () => { inp.value = b.dataset.sug; });
     SH.querySelector('[data-true]').onclick = () => { const v = inp.value.trim().slice(0, NAME_CFG.maxLen); if (!v || !aliasOn()) return; PROG.trueName[j] = v; saveProg(); SND.play('level'); renderShrine(); }; }
 }
-const tierDesc = t => `체력 +${Math.round((t.hp - 1) * 100)}%, 공격 +${Math.round((t.atk - 1) * 100)}%, 기술 +${Math.round((t.skill - 1) * 100)}%, 궁극기 +${Math.round((t.ult - 1) * 100)}%, 쿨 -${Math.round((1 - t.cd) * 100)}%, 이동 +${Math.round((t.move - 1) * 100)}%`;
+const tierDesc = t => PROG.job === 'summoner' ? `계약 칸 +1, 체력(소환수도) +${Math.round((t.hp - 1) * 100)}%, 궁극기 +${Math.round((t.ult - 1) * 100)}%, 쿨 -${Math.round((1 - t.cd) * 100)}%, 이동 +${Math.round((t.move - 1) * 100)}%` : `체력 +${Math.round((t.hp - 1) * 100)}%, 공격 +${Math.round((t.atk - 1) * 100)}%, 기술 +${Math.round((t.skill - 1) * 100)}%, 궁극기 +${Math.round((t.ult - 1) * 100)}%, 쿨 -${Math.round((1 - t.cd) * 100)}%, 이동 +${Math.round((t.move - 1) * 100)}%`;
 const esc = t => String(t).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 function openShrine() { if (!PROG.job) return openCreate(); S.paused = true; shSel = null; shPend = null; renderShrine(); SH.style.display = 'flex'; }
 
