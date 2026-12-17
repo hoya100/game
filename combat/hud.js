@@ -229,7 +229,10 @@ const HUD = (() => {
       const cap = summonCap(), used = Math.min(cap, capUsed()), col = isNecro() ? '#7fe0d0' : '#ff9ad0', x0 = X + 62, y0 = 72;
       for (let i = 0; i < cap; i++) { const x = x0 + i * 13; g.fillStyle = '#060608'; g.fillRect(x - 1, y0 - 1, 10, 10);
         g.fillStyle = i < used ? col : '#3a3440'; g.fillRect(x + 3, y0, 2, 8); g.fillRect(x, y0 + 3, 8, 2); g.fillRect(x + 1, y0 + 1, 6, 6);
-        if (i >= used) { g.fillStyle = '#060608'; g.fillRect(x + 2, y0 + 2, 4, 4); } } }
+        if (i >= used) { g.fillStyle = '#060608'; g.fillRect(x + 2, y0 + 2, 4, 4); } }
+      if (isNecro()) { const x = x0 + cap * 13 + 6;   // 망자 군단 수: 작은 두개골 + 숫자
+        g.fillStyle = '#d8d4c4'; g.fillRect(x, y0, 8, 6); g.fillRect(x + 2, y0 + 6, 4, 2); g.fillStyle = '#060608'; g.fillRect(x + 1, y0 + 2, 2, 2); g.fillRect(x + 5, y0 + 2, 2, 2);
+        num(g, legionN() + '/' + legionCap(), x + 12, y0, 2, legionN() ? 'white' : 'dim', 'left'); } }
   }
   function pause(g, b) {
     const c = memo('pause', () => art(['.mmmmm.', 'm.....d', 'm.l.l.d', 'm.l.l.d', 'm.l.l.d', 'm.....d', '.ddddd.'].map(r => r.replace(/\./g, (m, i) => 'k')).map((r, j) => (j === 0 || j === 6) ? r.replace(/^k|k$/g, '.') : r), SP));

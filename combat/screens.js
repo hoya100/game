@@ -182,6 +182,7 @@ function renderShrine() {
     + (shPend && n.pick.some(p => p.key === shPend) ? `<button class="sh-go" data-go>${n.id === 'sub' ? '이 길을 걷는다' : '피를 섞는다'} · 되돌릴 수 없다</button>` : '');
   if (n && n.train && lv >= n.train) act = n.opts.map(o => `<button class="sh-opt${(PROG.train[j] || {})[n.train] === o.id ? ' on' : ''}" data-tr="${n.train},${o.id}"><b>${o.name}</b><small>${o.desc}</small></button>`).join('');
   if (n && n.alias) act = `<button class="sh-go" data-alias>별칭을 얻는다</button>`;
+  if (n && n.id === 'tn' && trueOn() && PROG.job === 'summoner') act = `<p class="sh-need" style="color:#d8c08a">이름을 나눠 줄 소환수: 칸을 쓰지 않고, 크고 강하며, 쓰러져도 물러났다가 돌아온다.</p>` + NAMED_OPTS().map(k => `<button class="sh-opt${namedKind() === k ? ' on' : ''}" data-nm="${k}"><b>${kindName(k)}</b></button>`).join('');
   if (n && n.name) act = `<div class="sh-sug">${trueSuggest().map(w => `<button class="sh-opt" data-sug="${esc(w)}"><b>${esc(w)}</b></button>`).join('')}</div>
     <div class="sh-in"><input class="sh-name-in" maxlength="${NAME_CFG.maxLen}" placeholder="직접 짓는다"><button class="sh-go" data-true>${mix()[2]} 앞에 새긴다</button></div>`;
   SH.innerHTML = `<div class="sh-head"><b class="sh-t">사원</b><span class="sh-lv">${esc(PROG.name || '이름 없는 자')} · ${jobTitle()} · Lv ${lv}</span>
@@ -199,6 +200,7 @@ function renderShrine() {
     if (k === 'mix') { if (mix()) return; PROG.mix[j] = id; }
     saveProg(); useJobLoadout(); saveLoadout(); SND.play('level'); shPend = null; shSel = k === 'sub' ? 'sub' : 'mate'; renderShrine(); };
   SH.querySelectorAll('[data-tr]').forEach(b => b.onclick = () => { const [l, o] = b.dataset.tr.split(','); (PROG.train[j] = PROG.train[j] || {})[l] = o; saveProg(); SND.play('ui'); renderShrine(); });
+  SH.querySelectorAll('[data-nm]').forEach(b => b.onclick = () => { (PROG.named = PROG.named || {}).summoner = b.dataset.nm; saveProg(); SND.play('ui'); renderShrine(); });
   const al = SH.querySelector('[data-alias]'); if (al) al.onclick = () => { if (!canAlias()) return; PROG.alias[j] = true; saveProg(); SND.play('level'); renderShrine(); };
   const inp = SH.querySelector('.sh-name-in');
   if (inp) { SH.querySelectorAll('[data-sug]').forEach(b => b.onclick = () => { inp.value = b.dataset.sug; });

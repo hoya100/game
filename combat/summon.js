@@ -143,11 +143,11 @@ function updateGolem(dt) {
 
 // ---------- 계약 소환수 ----------
 function addSummon(kind, els, mul, pos, extra) {
-  const C = SUMMON.kinds[kind], cost = C.cost ?? 1, cap = summonCap();
+  const C = SUMMON.kinds[kind], cost = extra && extra.cost != null ? extra.cost : C.cost ?? 1, cap = summonCap();
   if (cost > cap) return null;
   while (capUsed() + cost > cap) { const i = S.summons.findIndex(s => (s.cost ?? 1) > 0); if (i < 0) break; const o = S.summons.splice(i, 1)[0]; S.fx.push({ type: 'nova', x: o.x, y: o.y, R: 24, color: '#c8a0c0', t: 0.25, max: 0.25 }); }
   const slot = [0, 1, 2, 3, 4, 5, 6, 7, 8].find(i => !S.summons.some(s => s.slot === i)) ?? 0, at = pos || summonSpot(slot + 1);
-  const s = Object.assign({ kind, x: at.x, y: at.y, hp: C.hp * tierMul('hp'), maxHp: C.hp * tierMul('hp'), cd: 0, els, mul: mul * sumPow() * unitK() * bigPact(), slot, t: 1, cost, face: S.p.face, pl: FUSE, plN: 0 }, extra || {});
+  const s = Object.assign({ kind, x: at.x, y: at.y, hp: C.hp * tierMul('hp'), maxHp: C.hp * tierMul('hp'), cd: 0, els, mul: mul * sumPow() * unitK() * ((C.cost ?? 1) >= 2 ? bigPact() : 1), slot, t: 1, cost, face: S.p.face, pl: FUSE, plN: 0 }, extra || {});
   S.summons.push(s); if (!extra || !extra.raised) summonPoof(s); return s;
 }
 // 스킬: 정령 부르기 / 짐승 정령 / 골렘 주먹(수호수 명령) — skills.js fireShape가 부른다
@@ -181,7 +181,7 @@ function necroRaise(e) {
   const kind = RAISE_OF[e.kind] || 'skel', C = SUMMON.kinds[kind], forced = e.doomed > 0;
   if (capUsed() + (C.cost ?? 1) > summonCap()) { if (!forced) return; const i = S.summons.findIndex(s => s.raised); if (i >= 0) S.summons.splice(i, 1); }
   if (hitsWall(e.x, e.y, 10)) return;
-  const s = addSummon(kind, [sub() ? sub().el : 'death'], skillDmgMul(), { x: e.x, y: e.y }, { raised: true, life: SUMMON.raiseLife });
+  const s = addSummon(kind, [sub() ? sub().el : 'death'], skillDmgMul(), { x: e.x, y: e.y }, { raised: true, life: SUMMON.raiseLife, cost: 0 });
   if (s) { riseFx(e.x, e.y); s.cd = 0.6; }
 }
 function updateSummons(dt) {
@@ -192,7 +192,8 @@ function updateSummons(dt) {
     const C = SUMMON.kinds[s.kind]; s.cd -= dt; s.haste = Math.max(0, (s.haste || 0) - dt); s.bite = Math.max(0, (s.bite || 0) - dt);
     if (s.life != null) { s.life -= dt; if (s.life <= 0) { s.t = 0; crumble(s); continue; } }
     if (summonLeash(s, dt)) continue;
-    const e = sumTarget(), R = C.R, hs = s.haste > 0 ? 1.5 : 1;
+    const e = sumTarget(), R = C.R, hs = s.haste > 0 ? 1.35 : 1;
+    if (FUSED_NAME[s.kind] && fusedTick(s, C, e, dt)) { summonTakeHits(s, R); if (s.hp <= 0) s.t = 0; continue; }
     if (C.hover) {   // 정령·혼불: 소환사 곁을 맴돌며 쏜다
       s.a = (s.a ?? s.slot * 2) + dt * 1.6; const hx = p.x + Math.cos(s.a) * 46, hy = p.y - 20 + Math.sin(s.a) * 30;
       const dx = hx - s.x, dy = hy - s.y, dd = Math.hypot(dx, dy); if (dd > 2) moveBody(s, dx / dd * Math.min(dd, C.speed * dt), dy / dd * Math.min(dd, C.speed * dt), 6);
@@ -201,7 +202,7 @@ function updateSummons(dt) {
       if (dd > 14) { const a = Math.atan2(hy - s.y, hx - s.x); s.face = a; moveBody(s, Math.cos(a) * C.speed * dt, Math.sin(a) * C.speed * dt, R - 2); }
     }
     if (C.range) { if (e && s.cd <= 0 && Math.hypot(e.x - s.x, e.y - s.y) < C.range) { const a = Math.atan2(e.y - s.y, e.x - s.x); s.face = a; SND.play(C.hover ? 'spiritShot' : 'launch', { el: 'none', n: 1 });
-        S.pshots.push({ x: s.x, y: s.y - (C.hover ? 0 : 8), vx: Math.cos(a) * 480, vy: Math.sin(a) * 480, r: C.hover ? 5 : 4, dmg: C.dmg * s.mul, els: s.els, life: 0.9, pierce: false, hit: new Set(), dir: a, summon: true, pl: s.pl && s.plN < 3 ? (s.plN++, s.pl) : null }); s.cd = C.cd; } }
+        S.pshots.push({ x: s.x, y: s.y - (C.hover ? 0 : 8), vx: Math.cos(a) * (C.beam ? 900 : 480), vy: Math.sin(a) * (C.beam ? 900 : 480), r: C.beam ? 8 : C.hover ? 5 : 4, dmg: C.dmg * s.mul, els: s.els, life: C.beam ? 0.5 : 0.9, pierce: !!C.beam, hit: new Set(), dir: a, summon: true, pl: s.pl && s.plN < 3 ? (s.plN++, s.pl) : null }); s.cd = C.cd; } }
     else {   // 짐승 정령·해골: 달려가 문다/찌른다. 적이 없으면 곁으로
       if (e) { const d = Math.hypot(e.x - s.x, e.y - s.y), a = Math.atan2(e.y - s.y, e.x - s.x); s.face = a;
         if (d > e.r + R + (C.reach || 2)) moveBody(s, Math.cos(a) * C.speed * hs * dt, Math.sin(a) * C.speed * hs * dt, R - 2);
@@ -209,7 +210,7 @@ function updateSummons(dt) {
       else { const d = Math.hypot(p.x - s.x, p.y - s.y); if (d > 60) { const a = Math.atan2(p.y - s.y, p.x - s.x); s.face = a; moveBody(s, Math.cos(a) * C.speed * 0.8 * dt, Math.sin(a) * C.speed * 0.8 * dt, R - 2); } }
     }
     summonTakeHits(s, R);
-    if (s.hp <= 0) { s.t = 0; if (s.raised || C.undead) crumble(s); else S.fx.push({ type: 'nova', x: s.x, y: s.y, R: 26, color: '#c8a0c0', t: 0.3, max: 0.3 }); }
+    if (s.hp <= 0) { s.t = 0; if (s.named) { summonPoof(s); S.namedAt = S.t; } else if (s.raised || C.undead) crumble(s); else S.fx.push({ type: 'nova', x: s.x, y: s.y, R: 26, color: '#c8a0c0', t: 0.3, max: 0.3 }); }
   }
   S.summons = S.summons.filter(s => s.t > 0);
 }
@@ -225,3 +226,122 @@ function wraithTwin() {
 }
 const _updSum = updateSummons;
 updateSummons = function (dt) { if (PROG.job === 'summoner' && S.mode === 'dungeon') wraithTwin(); _updSum(dt); };
+
+// =====================================================================
+// v8.6 소환수 섞기 · 망자 군단 · 궁극기 합신/장송 행진 · 진명 이름 붙인 소환수
+// =====================================================================
+// ---------- 소환수 섞기: 공방에서 ①②에 소환 기술 둘을 이으면 섞인 소환수(2칸)를 부른다 ----------
+const SUM_SHAPES = ['sprite', 'charge', 'fist'];
+const FUSED = { 'sprite+sprite': 'bigwisp', 'charge+charge': 'alpha', 'charge+sprite': 'griffin', 'fist+sprite': 'ward', 'charge+fist': 'boar', 'fist+fist': 'twin' };
+const FUSED_NAME = { bigwisp: ['큰 정령', '큰 혼불'], alpha: ['무리 우두머리', '해골 백부장'], griffin: ['날개 짐승', '뼈 날개'], ward: ['수호석', '묘비 수호석'], boar: ['바위 멧돼지', '뼈 멧돼지'], twin: ['쌍둥이 골렘', '망령 방패병'] };
+const FUSED_DESC = { bigwisp: '꿰뚫는 빛줄기를 멀리 쏜다. 느리지만 줄지어 선 적을 한꺼번에 뚫는다', alpha: '앞장서 물어뜯고, 곁의 짐승·해골을 빠르게 한다',
+  griffin: '날아다니며 쏘다가, 틈틈이 내리꽂혀 문다', ward: '소환사 곁을 떠다니며 날아오는 적 탄을 부순다', boar: '들이받아 적을 넘어뜨리고, 틈틈이 길게 돌진한다', twin: '골렘 하나가 더 곁에 선다. 막고 친다' };
+const fusedOf = s => { if (PROG.job !== 'summoner' || !s || s[2] || !s[3] || s[3][0] !== 's') return null; const a = s[0], b = s[3].slice(2);
+  if (!SUM_SHAPES.includes(a) || !SUM_SHAPES.includes(b)) return null; return FUSED[[a, b].sort().join('+')] || null; };
+const fusedName = k => FUSED_NAME[k][isNecro() ? 1 : 0];
+const _slotName = slotName; slotName = s => { const k = fusedOf(s); return k ? fusedName(k) : _slotName(s); };
+const _fuseDesc = fuseDesc; fuseDesc = function (s) { const k = fusedOf(s); if (!k) return _fuseDesc(s); const n = fusedName(k); return `섞인 소환수 「${n}」${vjosa(n, '을', '를').slice(n.length)} 부른다(2칸). ${FUSED_DESC[k]}`; };
+const _castSkill = castSkill;
+castSkill = function (i) {
+  const p = S.p, s = LOADOUT.skills[i], k = fusedOf(s);
+  if (!k) return _castSkill(i);
+  if (S.skillCd[i] > 0 || p.casting > 0 || p.lunge || p.leap || S.colossus || S.march) return;
+  S.skillCd[i] = slotCd(s); FUSE = null;
+  const n = addSummon(k, [s[1]], skillDmgMul()); if (n) { n.cd = 0; SND.play('summon'); }
+};
+function fusedTick(s, C, e, dt) {   // 섞인 소환수만의 특기. true면 평소 행동을 건너뛴다
+  const p = S.p;
+  if (s.kind === 'alpha') { for (const o of S.summons) if (o !== s && (o.kind === 'beast' || o.kind === 'skel' || o.raised) && Math.hypot(o.x - s.x, o.y - s.y) < 150) o.haste = Math.max(o.haste || 0, 0.3); }
+  if (s.kind === 'ward') {   // 수호석: 소환사 곁을 돌며 날아오는 탄을 부순다
+    s.a = (s.a ?? 0) + dt * 2.4; const hx = p.x + Math.cos(s.a) * 34, hy = p.y - 16 + Math.sin(s.a) * 22; s.x += (hx - s.x) * Math.min(1, dt * 8); s.y += (hy - s.y) * Math.min(1, dt * 8);
+    if (s.cd <= 0) for (const b of S.shots) if (!b.dead && Math.hypot(b.x - p.x, b.y - p.y) < 80) { b.dead = true; s.cd = C.cd; S.fx.push({ type: 'nova', x: b.x, y: b.y, R: 22, color: '#d8d0ff', t: 0.2, max: 0.2 }); SND.play('block'); break; }
+    return true; }
+  if ((s.kind === 'boar' || s.kind === 'griffin') && e) { s.sp = (s.sp ?? 2) - dt;   // 멧돼지 돌진 / 날개 짐승 내리꽂기
+    if (s.dash) { const D = s.dash; D.t -= dt; moveBody(s, Math.cos(D.a) * 520 * dt, Math.sin(D.a) * 520 * dt, C.R - 2);
+      for (const o of S.enemies) if (o.state !== 'spawn' && !D.hit.has(o) && Math.hypot(o.x - s.x, o.y - s.y) < C.R + o.r) { D.hit.add(o); applyHit(o, C.dashDmg * s.mul, D.a, s.els); if (o.kind !== 'boss') o.slow = Math.max(o.slow || 0, 1.2); }
+      if (D.t <= 0) s.dash = null; return true; }
+    if (s.sp <= 0 && Math.hypot(e.x - s.x, e.y - s.y) > 60) { s.sp = C.spCd; s.dash = { a: Math.atan2(e.y - s.y, e.x - s.x), t: 0.3, hit: new Set() }; SND.play('beast'); return true; } }
+  return false;
+}
+
+// ---------- 망자 군단: 일어난 해골은 계약 칸과 따로 센다(군단 칸 = 2 + 계약 칸×2), 60초, 방을 옮겨도 따라온다 ----------
+const legionCap = () => isNecro() ? 2 + summonCap() * 2 : 0;
+const legionN = () => S.summons.filter(s => s.raised && s.kind !== 'wraith2' && !s.named).length;
+necroRaise = function (e) {
+  if (!isNecro() || !e || e.kind === 'boss' || e.kind === 'illusion' || e.kind === 'eye' || e.kind === 'furnace') return;
+  const kind = RAISE_OF[e.kind] || 'skel', forced = e.doomed > 0;
+  if (legionN() >= legionCap()) { if (!forced) return; const i = S.summons.findIndex(s => s.raised && s.kind !== 'wraith2' && !s.named); if (i >= 0) { crumble(S.summons[i]); S.summons.splice(i, 1); } }
+  if (hitsWall(e.x, e.y, 10)) return;
+  const s = addSummon(kind, [sub() ? sub().el : 'death'], skillDmgMul() * SUMMON.legionMul, { x: e.x, y: e.y }, { raised: true, life: SUMMON.raiseLife, cost: 0 });
+  if (s) { riseFx(e.x, e.y); s.cd = 0.6; }
+};
+
+// ---------- 진명: 이름 붙인 소환수(칸 안 씀, 크고 강함, 쓰러지면 물러났다가 돌아온다) ----------
+const NAMED_OPTS = () => isNecro() ? ['soul', 'skel', 'bigwisp', 'alpha', 'griffin', 'ward', 'boar', 'twin'] : ['wisp', 'beast', 'bigwisp', 'alpha', 'griffin', 'ward', 'boar', 'twin'];
+const kindName = k => FUSED_NAME[k] ? fusedName(k) : { wisp: '정령', beast: '짐승 정령', soul: '혼불', skel: '해골 창병' }[k] || k;
+const namedKind = () => { const k = (PROG.named || {}).summoner; return NAMED_OPTS().includes(k) ? k : NAMED_OPTS()[1]; };
+function namedTick() {
+  const want = PROG.job === 'summoner' && trueOn() && S.mode === 'dungeon';
+  const cur = S.summons.find(s => s.named);
+  if (!want || (cur && cur.kind !== namedKind())) { if (cur) S.summons.splice(S.summons.indexOf(cur), 1); if (!want) return; }
+  if (S.summons.some(s => s.named)) { S.namedAt = S.t; return; }
+  if (S.t - (S.namedAt ?? -99) > SUMMON.namedBack) { const s = addSummon(namedKind(), [sub().el], skillDmgMul() * SUMMON.namedMul, null, { named: true, cost: 0, big: 1.3 }); if (s) { s.hp = s.maxHp = s.maxHp * 2; } }
+}
+
+// ---------- 궁극기: 합신(곁의 소환수가 하나로 합쳐 10초 수호령) / 네크로는 장송 행진 ----------
+const ULT_ATK = { sprite: 'beam', charge: 'dash', fist: 'slam', taunt: 'roar', golemUp: 'slam', king: 'beam' };
+const _releaseUlt = releaseUlt;
+releaseUlt = function () {
+  if (PROG.job !== 'summoner') return _releaseUlt();
+  const p = S.p, n = S.summons.length + (S.golem ? 1 : 0), pow = ultMulNow() * (1 + SUMMON.hapsinPer * n) * (isSub('necro') ? 1 : 1);
+  const atks = LOADOUT.ult.map(m => ULT_ATK[m[2] ? uniqueDef(m[2]).act : m[0]] || 'slam'), els = LOADOUT.ult.map(m => m[1]);
+  S.stash = { n }; for (const s of S.summons) summonPoof(s); if (S.golem) summonPoof(S.golem);
+  if (isNecro()) { S.march = { t: SUMMON.marchT, cd: 0, dir: aimDir(), n: Math.max(3, n), pow, els, ranks: [] }; SND.play('bell'); return; }
+  const d0 = aimDir(); let at = { x: p.x + Math.cos(d0) * 70, y: p.y + Math.sin(d0) * 50 }; if (hitsWall(at.x, at.y, 20)) at = summonSpot(0);
+  S.colossus = { x: at.x, y: at.y, t: SUMMON.hapsinT, cd: 0.4, i: 0, n, R: 24 + Math.min(16, n * 2.5), pow, atks, els, face: p.face };
+  S.shake = Math.max(S.shake, 8); S.fx.push({ type: 'nova', x: at.x, y: at.y, R: 120, color: '#ff9ad0', t: 0.5, max: 0.5 });
+};
+const ultHit = (e, d, a, els) => applyHit(e, d * (e.kind === 'boss' ? 0.5 : 1), a, els);   // 궁극기는 보스에게 절반
+function updateColossus(dt) {
+  const C = S.colossus, p = S.p; if (!C) return;
+  C.t -= dt; C.cd -= dt;
+  if (C.dash) { const D = C.dash; D.t -= dt; moveBody(C, Math.cos(D.a) * 620 * dt, Math.sin(D.a) * 620 * dt, C.R - 4);
+    for (const e of S.enemies) if (e.state !== 'spawn' && !D.hit.has(e) && Math.hypot(e.x - C.x, e.y - C.y) < C.R + e.r) { D.hit.add(e); ultHit(e, 11 * C.pow, D.a, C.els); }
+    if (D.t <= 0) C.dash = null; }
+  else { const d = Math.hypot(p.x - C.x, p.y - C.y); if (d > 120) { const a = Math.atan2(p.y - C.y, p.x - C.x); moveBody(C, Math.cos(a) * 200 * dt, Math.sin(a) * 200 * dt, C.R - 4); } if (d > SUMMON.tpDist) Object.assign(C, summonSpot(0)); }
+  const e = sumTarget() || nearestFrom(C.x, C.y, 420);
+  if (e && C.cd <= 0 && !C.dash) { const a = Math.atan2(e.y - C.y, e.x - C.x), k = C.atks[C.i++ % C.atks.length]; C.face = a; C.cd = 1.1; C.swing = 0.3;
+    if (k === 'slam') { S.runes.push({ x: e.x, y: e.y, t: 0.4, max: 0.4, r: 110, dmg: 0, els: C.els, fist: true }); vq(0.4, () => { for (const o of S.enemies) if (o.state !== 'spawn' && Math.hypot(o.x - e.x, o.y - e.y) < 110 + o.r) ultHit(o, 14 * C.pow, a, C.els); S.shake = Math.max(S.shake, 9); SND.play('erupt'); }); }
+    if (k === 'dash') { C.dash = { a, t: 0.4, hit: new Set() }; SND.play('beast'); }
+    if (k === 'beam') { SND.play('launch', { el: 'none', n: 3 }); for (const o of [-0.12, 0, 0.12]) S.pshots.push({ x: C.x, y: C.y - C.R, vx: Math.cos(a + o) * 900, vy: Math.sin(a + o) * 900, r: 12, dmg: 6 * C.pow * (e.kind === 'boss' ? 0.5 : 1), els: C.els, life: 0.6, pierce: true, hit: new Set(), dir: a + o, summon: true }); }
+    if (k === 'roar') { S.golemTaunt = Math.max(S.golemTaunt || 0, 2); S.fx.push({ type: 'nova', x: C.x, y: C.y, R: 170, color: '#ffd0a0', t: 0.4, max: 0.4 }); for (const o of S.enemies) if (o.state !== 'spawn' && Math.hypot(o.x - C.x, o.y - C.y) < 170 + o.r) ultHit(o, 8 * C.pow, a, C.els); SND.play('golemRoar'); } }
+  C.swing = Math.max(0, (C.swing || 0) - dt);
+  if (C.t <= 0) endFusion();
+}
+function updateMarch(dt) {   // 장송 행진: 망자들이 줄지어 앞으로 나아가며 지나는 길을 벤다
+  const M = S.march, p = S.p; if (!M) return;
+  M.t -= dt; M.cd -= dt;
+  if (M.cd <= 0 && M.t > 1) { M.cd = 0.55; const w = Math.min(7, M.n), a = M.dir, nx = -Math.sin(a), ny = Math.cos(a);
+    const t = sumTarget(); if (t) M.dir = Math.atan2(t.y - p.y, t.x - p.x);
+    M.ranks.push({ x: p.x - Math.cos(a) * 40, y: p.y - Math.sin(a) * 40, a, w, nx, ny, t: 1.5, hit: new Set() }); SND.play('swingHeavy'); }
+  for (const r of M.ranks) { r.t -= dt; r.x += Math.cos(r.a) * 360 * dt; r.y += Math.sin(r.a) * 360 * dt;
+    for (const e of S.enemies) if (e.state !== 'spawn' && !r.hit.has(e)) { const dx = e.x - r.x, dy = e.y - r.y, along = dx * Math.cos(r.a) + dy * Math.sin(r.a), side = dx * r.nx + dy * r.ny;
+      if (Math.abs(along) < 18 + e.r && Math.abs(side) < r.w * 14 + e.r) { r.hit.add(e); ultHit(e, 12 * M.pow, r.a, M.els); } } }
+  M.ranks = M.ranks.filter(r => r.t > 0);
+  if (M.t <= 0) endFusion();
+}
+function endFusion() {   // 합신·행진이 끝나면 소환수가 체력 가득 돌아온다
+  S.colossus = null; S.march = null; S.stash = null;
+  for (const s of S.summons) { s.hp = s.maxHp; Object.assign(s, summonSpot((s.slot || 0) + 1)); summonPoof(s); }
+  if (S.golem) { S.golem.hp = S.golem.maxHp; Object.assign(S.golem, summonSpot(0)); summonPoof(S.golem); }
+}
+
+// 업데이트 순서: 합신·행진 중에는 소환수가 그 안에 들어가 있다(움직이지도 맞지도 않음)
+const _updGolem = updateGolem;
+updateGolem = function (dt) { if (S.colossus || S.march) { S.dtNow = dt; updateColossus(dt); updateMarch(dt); return; } _updGolem(dt); };
+const _updSum2 = updateSummons;
+updateSummons = function (dt) {
+  if (S.colossus || S.march) return;
+  if (PROG.job === 'summoner') namedTick();
+  _updSum2(dt);
+};

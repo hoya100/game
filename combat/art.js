@@ -437,7 +437,29 @@ const ART = (() => {
     g.fillStyle = c; g.globalAlpha = 0.35; g.beginPath(); g.arc(s.x, s.y, 10, 0, 7); g.fill(); g.globalAlpha = 1;
     g.beginPath(); g.arc(s.x, s.y, 5, 0, 7); g.fill();
   }
-  function summon(g, s, taunt) {   // v8.5 소환수·수호수 도트(네모 조각): 골렘·고목 정령·성채 골렘·짐승왕·망령기사 / 정령·짐승 정령·혼불·해골
+  // v8.6 섞인 소환수·이름 붙인 소환수: 바탕 모습을 키우고 덧그림. 네크로는 뼈 모습
+  const FA = { bigwisp: ['wisp', 'soul', 1.6], alpha: ['beast', 'skel', 1.35, 'mane'], griffin: ['beast', 'skel', 1.15, 'wing'], boar: ['beast', 'skelBrute', 1.3, 'tusk'], twin: ['golem', 'wraith2', 0.8] };
+  function summon(g, s, taunt) {
+    const fa = FA[s.kind], nec = typeof isNecro === 'function' && isNecro();
+    if (s.kind === 'ward') {   // 수호석: 떠 있는 육각 돌판 + 룬 빛
+      const tw = performance.now() / 1000, y = Math.sin(tw * 3) * 2 - 8, c = nec ? '#7fe0d0' : '#d8d0ff';
+      g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(s.x - 6, s.y + 8, 12, 3);
+      g.fillStyle = nec ? '#4a4852' : '#5a5868'; g.fillRect(s.x - 8, s.y + y - 10, 16, 20); g.fillRect(s.x - 11, s.y + y - 6, 22, 12);
+      g.fillStyle = c; g.fillRect(s.x - 1, s.y + y - 6, 2, 12); g.fillRect(s.x - 5, s.y + y - 1, 10, 2);
+      g.globalAlpha = 0.25; g.strokeStyle = c; g.lineWidth = 1; g.beginPath(); g.arc(S.p.x - (S.p.x - s.x), s.y + y, 14 + Math.sin(tw * 6) * 2, 0, 7); g.stroke(); g.globalAlpha = 1;
+      g.fillStyle = '#000'; g.fillRect(s.x - 9, s.y + y - 18, 18, 3); g.fillStyle = c; g.fillRect(s.x - 9, s.y + y - 18, 18 * Math.max(0, s.hp) / s.maxHp, 3); return; }
+    if (fa || s.big) {
+      const k = (fa ? fa[2] : 1) * (s.big || 1), base = fa ? (nec ? fa[1] : fa[0]) : s.kind;
+      g.save(); g.translate(s.x, s.y); g.scale(k, k); g.translate(-s.x, -s.y); summon0(g, Object.assign({}, s, { kind: base }), taunt); g.restore();
+      const d = Math.cos(s.face || 0) >= 0 ? 1 : -1, F = (c, x, y, w, h) => { g.fillStyle = c; g.fillRect(s.x + x * d - (d < 0 ? w : 0), s.y + y, w, h); };
+      if (fa && fa[3] === 'wing') { const f = Math.sin(performance.now() / 70) > 0 ? 4 : 0; F(nec ? '#d8d4c4' : '#f0ecff', -8, -22 - f, 12, 4); F(nec ? '#d8d4c4' : '#f0ecff', -12, -18 - f, 8, 3); }
+      if (fa && fa[3] === 'tusk' && !nec) { F('#8a8478', -14, -14, 26, 6); F('#f4ecd8', 16, -6, 5, 2); }
+      if (fa && fa[3] === 'mane') F(nec ? '#7fe0d0' : '#e8c070', -6, -16, 12, 3);
+      if (s.named && typeof PROG !== 'undefined') { const nm = (PROG.trueName || {}).summoner || ''; g.font = '9px "Nanum Myeongjo", serif'; g.textAlign = 'center'; g.fillStyle = '#000'; g.fillText(nm, s.x + 1, s.y - 34 * k + 1); g.fillStyle = '#f0d890'; g.fillText(nm, s.x, s.y - 34 * k); }
+      return; }
+    summon0(g, s, taunt);
+  }
+  function summon0(g, s, taunt) {   // v8.5 소환수·수호수 도트(네모 조각): 골렘·고목 정령·성채 골렘·짐승왕·망령기사 / 정령·짐승 정령·혼불·해골
     const c = ELEMENTS[(s.els && s.els[0]) || 'none'].color, tw = performance.now() / 1000, ph = (s.slot || 0) * 1.7;
     const R = (k, x, y, w, h) => { g.fillStyle = k; g.fillRect(Math.round(s.x + x), Math.round(s.y + y), w, h); };
     const bar = (w, y, col) => { g.fillStyle = '#000'; g.fillRect(s.x - w, s.y + y, w * 2, 3); g.fillStyle = col || '#e8a0d0'; g.fillRect(s.x - w, s.y + y, w * 2 * Math.max(0, s.hp) / s.maxHp, 3); };
@@ -513,6 +535,27 @@ const ART = (() => {
         g.restore(); g.globalAlpha = 1; bar(8 * big, -26 * big, '#c8c4b0'); break; }
     }
     if (giant > 1) g.restore();
+  }
+  function colossus(g, C, nec) {   // 합신 수호령: 소환수들이 합쳐진 큰 빛의 거인(반투명, 분홍 테두리)
+    const tw = performance.now() / 1000, R = C.R, d = Math.cos(C.face || 0) >= 0 ? 1 : -1, up = (C.swing || 0) > 0 ? -8 : 0, col = '#ff9ad0';
+    g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(C.x - R, C.y + R - 2, R * 2, 6);
+    g.globalAlpha = 0.12 + 0.06 * Math.sin(tw * 5); g.fillStyle = col; g.beginPath(); g.arc(C.x, C.y - R * 0.5, R * 1.2, 0, 7); g.fill(); g.globalAlpha = 1;
+    g.fillStyle = '#5a4a68'; g.fillRect(C.x - R * 0.7, C.y - R * 0.9, R * 1.4, R * 1.8); g.fillStyle = '#7a6a8e'; g.fillRect(C.x - R * 0.7, C.y - R * 0.9, R * 1.4, 4);
+    g.fillStyle = '#6a5a7e'; g.fillRect(C.x - R * 0.45, C.y - R * 1.6, R * 0.9, R * 0.75);
+    g.fillStyle = '#fff0fa'; g.fillRect(C.x - R * 0.25 + d * 3, C.y - R * 1.35, 4, 3); g.fillRect(C.x + R * 0.1 + d * 3, C.y - R * 1.35, 4, 3);
+    g.fillStyle = '#5a4a68'; g.fillRect(C.x - R * 1.15, C.y - R * 0.8 + up * (d < 0 ? 1 : 0), R * 0.45, R * 1.3); g.fillRect(C.x + R * 0.7, C.y - R * 0.8 + up * (d > 0 ? 1 : 0), R * 0.45, R * 1.3);
+    g.fillStyle = '#4a3a58'; g.fillRect(C.x - R * 0.6, C.y + R * 0.9, R * 0.5, R * 0.4); g.fillRect(C.x + R * 0.1, C.y + R * 0.9, R * 0.5, R * 0.4);
+    g.strokeStyle = col; g.lineWidth = 2; g.strokeRect(C.x - R * 0.7, C.y - R * 0.9, R * 1.4, R * 1.8);
+    g.fillStyle = '#000'; g.fillRect(C.x - R, C.y - R * 2.1, R * 2, 3); g.fillStyle = col; g.fillRect(C.x - R, C.y - R * 2.1, R * 2 * Math.max(0, C.t) / 10, 3);
+  }
+  function marchRank(g, r) {   // 장송 행진 한 줄: 반투명한 망자들이 어깨를 맞대고 나아간다
+    const k = Math.min(1, r.t / 0.4), tw = performance.now() / 1000;
+    for (let i = 0; i < r.w; i++) { const o = (i - (r.w - 1) / 2) * 28, x = r.x + r.nx * o, y = r.y + r.ny * o, st = Math.sin(tw * 14 + i) > 0 ? 1 : 0;
+      g.globalAlpha = 0.85 * k; g.fillStyle = 'rgba(127,224,208,0.25)'; g.fillRect(x - 10, y - 32, 20, 42);
+      g.fillStyle = '#2e4e4a'; g.fillRect(x - 7, y - 18, 14, 20); g.fillStyle = '#4a7a72'; g.fillRect(x - 7, y - 18, 14, 3);
+      g.fillStyle = '#e8e4d4'; g.fillRect(x - 5, y - 27, 10, 9); g.fillStyle = '#0a1a18'; g.fillRect(x - 3, y - 24, 2, 2); g.fillRect(x + 1, y - 24, 2, 2); g.fillStyle = '#7fe0d0'; g.fillRect(x - 3, y - 24, 1, 1); g.fillRect(x + 2, y - 24, 1, 1);
+      g.fillStyle = '#e8e4d4'; g.fillRect(x - 4, y + 2, 2, 7 - st * 2); g.fillRect(x + 2, y + 2, 2, 5 + st * 2); g.fillStyle = '#b0b0b8'; g.fillRect(x + 8, y - 34, 3, 30); g.fillStyle = '#6a5a48'; g.fillRect(x + 6, y - 6, 7, 2); }
+    g.globalAlpha = 1;
   }
   function tomb(g, t, left) {   // 망령기사가 돌아간 묘비: 다시 일어날 때가 가까우면 혼불이 짙어진다
     const k = Math.max(0, Math.min(1, 1 - (left || 0) / 5));
@@ -706,5 +749,5 @@ const ART = (() => {
     g.strokeStyle = '#8a6a48'; g.lineWidth = 9; g.beginPath(); g.arc(b.x, b.y, b.r + 8, b.aim - CFG.boss.shield.arc * 0.75, b.aim + CFG.boss.shield.arc * 0.75); g.stroke();
     g.strokeStyle = '#c49a62'; g.lineWidth = 2; g.beginPath(); g.arc(b.x, b.y, b.r + 12, b.aim - CFG.boss.shield.arc * 0.7, b.aim + CFG.boss.shield.arc * 0.7); g.stroke();
   }
-  return { RUNES, ultPreview, grade, seal, fogSpill, floor, walls, propList, prop, chest, shadow, lockRing, floorMsg, stain, rim, offArrow, subtitle, bossShield, fusePreview, torch, darkness, player, shatter, spotLabel, spirit, summon, tomb, rise, mark, king, totem, clone, guard, rune, cooldown, enemy, telegraph, shot, slash, wave, skillIcon, pshot, nova, zap, charge, slam, hazRing, ringTell, bossBar, ending, ring, spark, edge, dodgeTrail, popText };
+  return { RUNES, ultPreview, grade, seal, fogSpill, floor, walls, propList, prop, chest, shadow, lockRing, floorMsg, stain, rim, offArrow, subtitle, bossShield, fusePreview, torch, darkness, player, shatter, spotLabel, spirit, summon, tomb, rise, colossus, marchRank, mark, king, totem, clone, guard, rune, cooldown, enemy, telegraph, shot, slash, wave, skillIcon, pshot, nova, zap, charge, slam, hazRing, ringTell, bossBar, ending, ring, spark, edge, dodgeTrail, popText };
 })();

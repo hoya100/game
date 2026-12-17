@@ -725,7 +725,7 @@ function draw() {
   // 마법진은 FX2 도트 층에서 그린다(v5.9)
   for (const e of S.enemies) if (!e.hidden && castsShadow(e)) ART.shadow(g, e.x, e.y, e.r * (e.kind === 'tomb' ? 0.9 : 1));
   if (!(S.over === 'dead')) ART.shadow(g, S.p.x, S.p.y, S.p.size * 0.55);
-  if (S.golem) ART.shadow(g, S.golem.x, S.golem.y, guardR(S.golem));
+  if (S.golem && !S.colossus && !S.march) ART.shadow(g, S.golem.x, S.golem.y, guardR(S.golem));
   for (const b of S.shots) ART.shadow(g, b.x, b.y, b.r * 0.8, 0.25);
   for (const b of S.pshots) ART.shadow(g, b.x, b.y, b.r * 0.8, 0.2);
   if (S.p.guard) ART.guard(g, S.p, S.p.guard);
@@ -743,10 +743,12 @@ function draw() {
   for (const r of S.runes) if (r.fist) list.push({ y: r.y, f: () => { standT(r.x, r.y, 0); ART.rune(g, r); } });
   list.push({ y: S.p.y, f: () => { const p = S.p; standT(p.x, p.y, p.size / 2 + (p.leap ? 30 * Math.sin(Math.PI * Math.min(1, p.leap.t / p.leap.max || 0)) : 0));
     if (S.over === 'dead') ART.shatter(g, p, S.endT); else { if (S.stealth > 0) g.globalAlpha = 0.35; ART.player(g, p, VIEW.K); g.globalAlpha = 1; } } });
-  if (S.golem) list.push({ y: S.golem.y, f: () => { standT(S.golem.x, S.golem.y, guardR(S.golem)); ART.summon(g, S.golem, S.golemTaunt > 0); } });
+  if (S.colossus) { const C = S.colossus; list.push({ y: C.y, f: () => { standT(C.x, C.y, 0); ART.colossus(g, C); } }); }
+  if (S.march) for (const r of S.march.ranks) list.push({ y: r.y, f: () => { standT(r.x, r.y, 0); ART.marchRank(g, r); } });
+  if (S.golem && !S.colossus && !S.march) list.push({ y: S.golem.y, f: () => { standT(S.golem.x, S.golem.y, guardR(S.golem)); ART.summon(g, S.golem, S.golemTaunt > 0); } });
   if (S.tomb && !S.golem) list.push({ y: S.tomb.y, f: () => { standT(S.tomb.x, S.tomb.y, 14); ART.tomb(g, S.tomb, S.golemRespawn); } });
   for (const r of S.rises || []) list.push({ y: r.y - 1, f: () => { standT(r.x, r.y, 0); ART.rise(g, r); } });
-  for (const s of S.summons) list.push({ y: s.y, f: () => { standT(s.x, s.y, SUMMON.kinds[s.kind].R + 1); ART.summon(g, s); } });
+  if (!S.colossus && !S.march) for (const s of S.summons) list.push({ y: s.y, f: () => { standT(s.x, s.y, SUMMON.kinds[s.kind].R * (s.big || 1) + 1); ART.summon(g, s); } });
   if (S.clone) list.push({ y: S.clone.y, f: () => { standT(S.clone.x, S.clone.y, S.p.size / 2); ART.clone(g, S.clone, S.p.size); } });
   for (const t of S.totems) list.push({ y: t.y, f: () => { standT(t.x, t.y, 4); ART.totem(g, t); } });
   list.sort((a, b) => a.y - b.y).forEach(o => o.f());
