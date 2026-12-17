@@ -205,6 +205,7 @@ function updateTomb(t, dt) {
 // ---------------- 입력 ----------------
 const keys = {}, stick = { id: null, sx: 0, sy: 0, dx: 0, dy: 0 };
 addEventListener('keydown', e => {
+  if (e.target && e.target.tagName === 'INPUT') return;   // 이름 쓰는 중에는 조작하지 않는다
   keys[e.code] = true;
   if (e.code === 'Space' || e.code === 'KeyK') press('dodge');
   if (e.code === 'KeyJ') press('attack');
@@ -212,9 +213,18 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyU') press('skill0'); if (e.code === 'KeyI') press('skill1'); if (e.code === 'KeyO') press('skill2');
   if (e.code === 'Escape' || e.code === 'KeyP') togglePause();
   if (e.code === 'KeyB' && S && !S.paused && !S.dead) openInv('bag');
+  // v8.3 컴퓨터: 숫자 1·2·3 기술, 4 궁극기, Shift 구르기, E 들어가기·쉬기, Q 회복약
+  if (!e.repeat) { if (e.code === 'Digit1') press('skill0'); if (e.code === 'Digit2') press('skill1'); if (e.code === 'Digit3') press('skill2'); if (e.code === 'Digit4') press('ult');
+    if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') press('dodge');
+    if (e.code === 'KeyE' && S && !S.paused && !S.dead && nearSpot()) press('act');
+    if (e.code === 'KeyQ' && S && S.mode === 'dungeon') press('potion'); }
+  if (!PC.on && /^(Key|Digit|Arrow|Space|Shift)/.test(e.code)) PC.on = true;   // 키보드를 쓰면 버튼에 키 이름을 붙인다
   if (S.dead && S.endT > 2.4 && e.code === 'Enter') afterEnd();
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
+// v8.3 컴퓨터에서 하기: 마우스가 있는 화면이면(또는 키보드를 쓰면) 버튼 옆에 키 이름을 작게 보여 준다
+const PC = { on: matchMedia('(hover: hover) and (pointer: fine)').matches,
+  key: { attack: 'J', act: 'E', dodge: 'Space', skill0: '1', skill1: '2', skill2: '3', ult: '4', potion: 'Q' } };
 const pauseBtn = () => ({ id: 'pause', x: vw - 22, y: 22, r: 16 });
 const bagBtn = () => ({ id: 'bag', x: vw - 22, y: 70, r: 16 });   // v7.9 가방 바로 열기(일시정지 아래)
 function buttons() {   // 화면 좌표(CSS px). 오른손 엄지 한 덩어리: 큰 공격 + 왼쪽 회피 + 위쪽 부채꼴 스킬·궁극기
@@ -851,6 +861,9 @@ function drawHud() {
     if (frac > 0) HUD.cool(g, b.x, b.y, b.r, frac, left);   // 쿨타임: 남은 만큼 어둡게 덮고 남은 초
     if (b.id === 'ult' && S.ultPulse > 0) { g.strokeStyle = `rgba(255,211,106,${S.ultPulse / 0.6})`; g.lineWidth = 4; g.beginPath(); g.arc(b.x, b.y, b.r + 6 + (0.6 - S.ultPulse) * 20, 0, 7); g.stroke(); }
 
+    if (PC.on && PC.key[b.id]) { const k = PC.key[b.id], fs = Math.max(10, Math.round(b.r * 0.3)); g.font = `${fs}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+      const tw = g.measureText(k).width + 8, kx = b.x + b.r * 0.72, ky = b.y + b.r * 0.72; g.fillStyle = 'rgba(0,0,0,0.7)'; g.fillRect(kx - tw / 2, ky - fs * 0.7, tw, fs * 1.4);
+      g.strokeStyle = 'rgba(201,171,107,0.6)'; g.lineWidth = 1; g.strokeRect(kx - tw / 2 + 0.5, ky - fs * 0.7 + 0.5, tw - 1, fs * 1.4 - 1); g.fillStyle = '#e8d6a8'; g.fillText(k, kx, ky + 1); g.textBaseline = 'alphabetic'; }
     HUD_A = 1; g.globalAlpha = 1;
   }
   for (const o of covered) { g.strokeStyle = o.e.kind === 'boss' ? 'rgba(255,90,70,0.95)' : 'rgba(235,80,70,0.85)'; g.lineWidth = 2; g.beginPath(); g.arc(o.x, o.y, Math.max(8, o.r), 0, 7); g.stroke();

@@ -105,6 +105,7 @@ function openSettings(back) {
     ['low', '절전(30fps)', ['끔', '켬'], PREF.low ? 1 : 0]];
   menuOpen('panel', `<div class="sm-panel inv"><div class="inv-top"><span class="sm-cap">설정</span><button class="sm-x inv-x" data-a="back">닫기</button></div>
     <div class="sm-body inv-set">${rows.map(([k, t, opts, cur]) => `<div class="inv-row"><span>${t}</span><div class="inv-seg">${opts.map((o, i) => `<button class="${i === cur ? 'on' : ''}" data-k="${k}" data-v="${i}">${o}</button>`).join('')}</div></div>`).join('')}
+      ${PC.on ? `<div class="inv-row inv-keys"><span>키보드</span><div class="sm-dim">이동 WASD·방향키 · 공격 J · 구르기 Space/Shift · 기술 1 2 3 (U I O) · 궁극기 4 (L)<br>들어가기·쉬기 E · 회복약 Q · 가방 B · 일시정지 Esc · 마우스로 버튼을 눌러도 된다</div></div>` : ''}
       <div class="inv-row inv-wipe"><span>기록</span><div class="inv-seg"><button data-a="wipe">처음부터 다시</button></div></div></div></div>`, M => {
     M.querySelector('[data-a=back]').onclick = () => back ? back() : menuClose();
     M.querySelector('[data-a=wipe]').onclick = () => openWipe(() => { mnKind = null; S.paused = false; openSettings(back); });
