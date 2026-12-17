@@ -213,18 +213,19 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyU') press('skill0'); if (e.code === 'KeyI') press('skill1'); if (e.code === 'KeyO') press('skill2');
   if (e.code === 'Escape' || e.code === 'KeyP') togglePause();
   if (e.code === 'KeyB' && S && !S.paused && !S.dead) openInv('bag');
-  // v8.3 컴퓨터: 숫자 1·2·3 기술, 4 궁극기, Shift 구르기, E 들어가기·쉬기, Q 회복약
-  if (!e.repeat) { if (e.code === 'Digit1') press('skill0'); if (e.code === 'Digit2') press('skill1'); if (e.code === 'Digit3') press('skill2'); if (e.code === 'Digit4') press('ult');
-    if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') press('dodge');
-    if (e.code === 'KeyE' && S && !S.paused && !S.dead && nearSpot()) press('act');
-    if (e.code === 'KeyQ' && S && S.mode === 'dungeon') press('potion'); }
+  // v8.3 컴퓨터 배치: 왼손은 WASD 주변(Q·E·R 기술, F 궁극기, C 회복약, Shift도 구르기, Tab 가방), 오른손은 마우스(왼쪽 클릭 공격, 오른쪽 클릭 구르기)
+  if (!e.repeat && S && !S.paused && !S.dead) {
+    const K = { KeyQ: 'skill0', KeyE: 'skill1', KeyR: 'skill2', KeyF: 'ult', KeyC: 'potion', ShiftLeft: 'dodge', ShiftRight: 'dodge' }[e.code];
+    if (K === 'potion') { if (S.mode === 'dungeon') press('potion'); } else if (K) press(K);
+  }
+  if (e.code === 'Tab') { e.preventDefault(); if (S && !S.paused && !S.dead) openInv('bag'); }
   if (!PC.on && /^(Key|Digit|Arrow|Space|Shift)/.test(e.code)) PC.on = true;   // 키보드를 쓰면 버튼에 키 이름을 붙인다
   if (S.dead && S.endT > 2.4 && e.code === 'Enter') afterEnd();
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
 // v8.3 컴퓨터에서 하기: 마우스가 있는 화면이면(또는 키보드를 쓰면) 버튼 옆에 키 이름을 작게 보여 준다
 const PC = { on: matchMedia('(hover: hover) and (pointer: fine)').matches,
-  key: { attack: 'J', act: 'E', dodge: 'Space', skill0: '1', skill1: '2', skill2: '3', ult: '4', potion: 'Q' } };
+  key: { attack: '클릭', act: '클릭', dodge: 'Space', skill0: 'Q', skill1: 'E', skill2: 'R', ult: 'F', potion: 'C' } };
 const pauseBtn = () => ({ id: 'pause', x: vw - 22, y: 22, r: 16 });
 const bagBtn = () => ({ id: 'bag', x: vw - 22, y: 70, r: 16 });   // v7.9 가방 바로 열기(일시정지 아래)
 function buttons() {   // 화면 좌표(CSS px). 오른손 엄지 한 덩어리: 큰 공격 + 왼쪽 회피 + 위쪽 부채꼴 스킬·궁극기
@@ -246,6 +247,7 @@ function buttons() {   // 화면 좌표(CSS px). 오른손 엄지 한 덩어리:
     { id: 'potion', x: vw - r * 6.2, y: vh - r * 1.0, r: r * 0.6, label: '약 ' + (S ? S.potions : 0) },
   ];
 }
+cv.addEventListener('contextmenu', e => e.preventDefault());
 cv.addEventListener('pointerdown', e => {
   e.preventDefault(); SND.unlock();
   if (S.paused) return;
@@ -254,6 +256,12 @@ cv.addEventListener('pointerdown', e => {
   const bb = bagBtn(); if (Math.hypot(e.clientX - bb.x, e.clientY - bb.y) < 28) { openInv('bag'); return; }
   const b = buttons().find(b => Math.hypot(e.clientX - b.x, e.clientY - b.y) < b.r * 1.15);
   if (b) { press(b.id); return; }
+  if (e.pointerType === 'mouse') {   // v8.3 컴퓨터: 왼쪽 클릭 = 공격(적을 누르면 그 적을 노림), 오른쪽 클릭 = 구르기. 이동은 키보드
+    PC.on = true;
+    if (e.button === 2) { press('dodge'); return; }
+    const t = S.mode === 'dungeon' && S.enemies.find(o => !o.hidden && o.state !== 'spawn' && Math.hypot(e.clientX - scrX(o.x), e.clientY - (scrY(o.y) - o.r * cam.z)) < Math.max(30, o.r * cam.z * 1.3));
+    if (t) S.lock = t; press('attack'); return;
+  }
   // 노릴 적 고르기: 적을 누르면 고정, 오른쪽 빈 곳을 누르면 풀기(락온 버튼 대신)
   const tap = S.mode === 'dungeon' && S.enemies.filter(o => !o.hidden && o.state !== 'spawn')
     .map(o => ({ o, d: Math.hypot(e.clientX - scrX(o.x), e.clientY - (scrY(o.y) - o.r * cam.z)) })).filter(q => q.d < Math.max(30, q.o.r * cam.z * 1.3)).sort((a, b) => a.d - b.d)[0];
