@@ -9,7 +9,12 @@ const cam = { x: W / 2, y: H / 2, z: 1, shx: 0, shy: 0 };
 function resize() {
   dpr = Math.min(2, devicePixelRatio || 1); vw = innerWidth; vh = innerHeight;
   cv.width = vw * dpr; cv.height = vh * dpr;
-  scale = Math.min(vw / BASE_W, vh / (BASE_H * VIEW.K + VIEW.wallH)) * VIEW.zoom; cam.z = scale;
+  // v9.0 화면 고정(사용자: 줌되거나 한쪽으로 몰리지 않게): 배율은 화면의 긴 변·짧은 변으로 한 번 정하고,
+  // 주소창·키보드 때문에 높이가 조금 바뀌는 정도로는 다시 정하지 않는다(가로·세로가 바뀔 때만)
+  const L = Math.max(vw, vh), Sh = Math.min(vw, vh), key = L + 'x' + Sh;
+  if (!resize.key || Math.abs(L - resize.L) > 80 || Math.abs(Sh - resize.S) > 80) { resize.key = key; resize.L = L; resize.S = Sh;
+    resize.z = Math.min(L / BASE_W, Sh / (BASE_H * VIEW.K + VIEW.wallH)) * VIEW.zoom; }
+  scale = resize.z; cam.z = scale;
 }
 const scrX = x => vw / 2 + (x - cam.x) * cam.z + cam.shx, scrY = y => vh / 2 + (y - cam.y) * cam.z * VIEW.K + cam.shy;
 const V = { sx: scrX, sy: scrY, get z() { return cam.z; }, K: VIEW.K };
@@ -17,15 +22,9 @@ function floorT() { const z = cam.z; g.setTransform(dpr * z, 0, 0, dpr * z * VIE
 // 서 있는 것: 발(x, y)이 바닥 위 제자리에 오고, 몸은 lift만큼 떠서 그려진다(원래 그림 함수는 (x, y)를 몸 가운데로 그림)
 function standT(x, y, lift) { const z = cam.z; g.setTransform(dpr * z, 0, 0, dpr * z, dpr * (scrX(x) - z * x), dpr * (scrY(y) - z * (y + lift))); }
 function screenT() { g.setTransform(dpr, 0, 0, dpr, 0, 0); }
-function updateCam(dt) {
-  const boss = S.enemies.find(e => e.kind === 'boss' && !e.hidden), k0 = dt > 0 ? Math.min(1, dt * 3) : 1;
-  cam.zm = (cam.zm || 1) + ((boss ? 0.86 : 1) - (cam.zm || 1)) * k0; cam.z = scale * cam.zm;   // 보스방은 조금 물러나 둘 다 보이게
-  const z = cam.z, visW = vw / z, visH = vh / (z * VIEW.K), top = -VIEW.wallH * (MAP.cave ? 2.4 : 1) / VIEW.K - 10, bot = H + 6;   // 동굴 보스방 성문은 벽보다 높다
-  let tx = S.p.x, ty = S.p.y;
-  if (boss) { tx += (boss.x - tx) * 0.45; ty += (boss.y - boss.r * 1.5 - ty) * 0.45; }   // 다크소울 락온 카메라처럼 나와 보스 사이
-  tx = visW >= W ? W / 2 : Math.max(visW / 2, Math.min(W - visW / 2, tx));
-  ty = visH >= bot - top ? (top + bot) / 2 : Math.max(top + visH / 2, Math.min(bot - visH / 2, ty));
-  const k = dt > 0 ? Math.min(1, dt * 6) : 1; cam.x += (tx - cam.x) * k; cam.y += (ty - cam.y) * k;
+function updateCam(dt) {   // v9.0 카메라는 늘 캐릭터 한가운데(줌 고정, 보스 쪽으로 쏠리지 않음, 방 끝에서도 몰리지 않음)
+  cam.z = scale;
+  const k = dt > 0 ? Math.min(1, dt * 12) : 1; cam.x += (S.p.x - cam.x) * k; cam.y += (S.p.y - cam.y) * k;
 }
 addEventListener('resize', resize); resize();
 
