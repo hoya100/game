@@ -39,12 +39,24 @@ function setMap(m) {
 }
 const solid = (tx, ty) => { const r = MAP[ty]; if (!r) return true; const c = r[tx]; return c === undefined || (c !== '.' && c !== 'S' && c !== 'W' && c !== 'O'); };
 const onSwamp = (x, y) => (MAP[Math.floor(y / TILE)] || '')[Math.floor(x / TILE)] === 'S' || (S.pools || []).some(q => Math.hypot(q.x - x, q.y - y) < q.r);
-const hitsWall = (x, y, hw) => solid(Math.floor((x - hw) / TILE), Math.floor((y - hw) / TILE)) || solid(Math.floor((x + hw) / TILE), Math.floor((y - hw) / TILE)) ||
-  solid(Math.floor((x - hw) / TILE), Math.floor((y + hw) / TILE)) || solid(Math.floor((x + hw) / TILE), Math.floor((y + hw) / TILE));
-function moveBody(o, dx, dy, hw) {   // 축별 이동, 벽에 막히면 그 축만 멈춤. 막혔는지 반환
-  let blocked = false;
-  if (!hitsWall(o.x + dx, o.y, hw)) o.x += dx; else blocked = true;
-  if (!hitsWall(o.x, o.y + dy, hw)) o.y += dy; else blocked = true;
+// v8.3 벽 판정: 몸이 한 칸(48)보다 넓어도 가운데가 빠지지 않게 가장자리를 한 칸보다 촘촘히 살핀다(작은 몸은 예전처럼 네 귀퉁이)
+function hitsWall(x, y, hw) {
+  const n = Math.max(1, Math.ceil(hw * 2 / (TILE - 2)));
+  for (let i = 0; i <= n; i++) for (let j = 0; j <= n; j++) {
+    if (i && i < n && j && j < n) continue;   // 가장자리만
+    if (solid(Math.floor((x - hw + hw * 2 * i / n) / TILE), Math.floor((y - hw + hw * 2 * j / n) / TILE))) return true;
+  }
+  return false;
+}
+// 축별 이동, 벽에 막히면 그 축만 멈춤. 막혔는지 반환.
+// v8.3: 한 번에 크게 움직여도(도약·당기기·넉백·느린 프레임) 얇은 벽을 건너뛰지 않게 몸 크기보다 잘게 나눠 움직인다
+function moveBody(o, dx, dy, hw) {
+  const step = Math.max(2, Math.min(hw, TILE / 2 - 1)), n = Math.min(80, Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) / step)));
+  const sx = dx / n, sy = dy / n; let bx = !sx, by = !sy, blocked = false;
+  for (let i = 0; i < n && !(bx && by); i++) {
+    if (!bx) { if (!hitsWall(o.x + sx, o.y, hw)) o.x += sx; else { bx = true; blocked = true; } }
+    if (!by) { if (!hitsWall(o.x, o.y + sy, hw)) o.y += sy; else { by = true; blocked = true; } }
+  }
   return blocked;
 }
 

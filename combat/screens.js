@@ -243,7 +243,8 @@ function menuOpen(kind, html, bind) {
   MN.querySelectorAll('button').forEach(b => b.addEventListener('click', () => SND.play('ui')));
   bind && bind(MN);
 }
-function menuClose() { MN.style.display = 'none'; MN.innerHTML = ''; mnKind = null; S.paused = false; }
+function menuClose() { MN.style.display = 'none'; MN.innerHTML = ''; mnKind = null; S.paused = false;
+  if (!PROG.job) openCreate(); }   // v8.3: 직업을 고르기 전에는 어떤 창을 닫아도 다시 직업 고르기로(직업 없이 기사 기본값으로 움직이던 것)
 const lvLine = () => PROG.job ? `${jobTitle()} · Lv ${jobLv(PROG.job)}` : '';
 function statusHtml() {
   const id = PROG.job, p = S.p, st = PROG.stain;
@@ -300,24 +301,29 @@ function openTitle() {
     M.querySelector('[data-a=go]').onclick = () => { SND.unlock(); if (PROG.job) menuClose(); else openCreate(); };
   });
 }
-let crPick = 'knight';
+let crPick = null;   // v8.3: 처음엔 아무 직업도 골라 두지 않는다(기사가 기본으로 골라져 있어 잘못 시작하던 것)
+const roJosa = w => { const c = w.charCodeAt(w.length - 1) - 0xAC00, b = c >= 0 && c < 11172 ? c % 28 : 0; return w + (b === 0 || b === 8 ? '로' : '으로'); };
 function openCreate() {
-  const J = JOBS[crPick];
+  const J = crPick ? JOBS[crPick] : null;
   menuOpen('panel', `<div class="sm-panel sm-create"><div class="sm-top"><span class="sm-cap">이름 없는 자</span></div>
     <div class="sm-split"><div class="sm-col">
       <input class="sm-in" maxlength="10" placeholder="스스로 붙일 이름" value="${esc(PROG.name || '')}">
       ${Object.keys(JOBS).map(id => `<button class="sm-item${id === crPick ? ' on' : ''}" data-job="${id}" style="--c:${JOBS[id].color}"><b>${JOBS[id].name}</b><small>${JOBS[id].fam}</small></button>`).join('')}
-    </div><div class="sm-body">
+    </div><div class="sm-body">${J ? `
       <div class="sm-h" style="color:${J.color}">${J.name}</div><div class="sm-sub">${J.fam} 계열</div>
       <table class="sm-st"><tr><td>공격</td><td>${J.atkDesc}</td></tr><tr><td>패시브</td><td>${J.passive}</td></tr>
         <tr><td>기술</td><td>${Object.keys(J.skills).map(l => `Lv${l} ${J.skills[l].name}`).join(' · ')}</td></tr>
         <tr><td>전직</td><td>Lv5에 ${SUBS[crPick].map(o => o.name).join(' · ')} 중 하나</td></tr></table>
       <div class="sm-dim">한 번 고른 길은 되돌릴 수 없다. 전직으로만 나아간다.</div>
-      <button class="sm-item t-go" data-a="start">깨어난다</button>
+      <button class="sm-item t-go" data-a="start" style="--c:${J.color}">${roJosa(J.name)} 깨어난다</button>` : `
+      <div class="sm-h">길을 고른다</div><div class="sm-sub">왼쪽에서 하나를 누른다</div>
+      <div class="sm-dim">한 번 고른 길은 되돌릴 수 없다.</div>`}
     </div></div></div>`, M => {
     const inp = M.querySelector('.sm-in');
-    M.querySelectorAll('[data-job]').forEach(b => b.onclick = () => { PROG.name = inp.value.trim(); crPick = b.dataset.job; openCreate(); });
-    M.querySelector('[data-a=start]').onclick = () => {
+    M.querySelectorAll('[data-job]').forEach(b => b.onclick = () => { inp.blur(); PROG.name = inp.value.trim(); crPick = b.dataset.job; openCreate(); });
+    const st = M.querySelector('[data-a=start]');
+    if (st) st.onclick = () => {
+      if (!crPick || !JOBS[crPick]) return;
       PROG.name = inp.value.trim().slice(0, 10) || '이름 없는 자'; PROG.job = crPick; if (PROG.xp[PROG.job] === undefined) PROG.xp[PROG.job] = 0;
       saveProg(); useJobLoadout(); saveLoadout(); menuClose(); reset('town'); };
   });

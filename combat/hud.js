@@ -63,6 +63,23 @@ const HUD = (() => {
       x.fillStyle = '#9a7c46'; x.fillRect(-N * 0.25, N * 0.13, N * 0.5, N * 0.09);
       x.fillStyle = '#5a3a20'; x.fillRect(-N * 0.06, N * 0.22, N * 0.12, N * 0.17);
       x.fillStyle = '#9a7c46'; x.fillRect(-N * 0.08, N * 0.38, N * 0.16, N * 0.09); },
+    // v8.3 기본 공격 버튼도 직업을 따른다(마법사에게 칼 그림이 보여 검사처럼 느껴지던 것)
+    attack_mage: (x, N) => { x.translate(N / 2, N / 2); x.rotate(Math.PI / 4);   // 지팡이 + 끝의 마력 구슬
+      x.fillStyle = '#5a3a20'; x.fillRect(-N * 0.05, -N * 0.22, N * 0.1, N * 0.66);
+      x.fillStyle = '#7a5030'; x.fillRect(-N * 0.05, -N * 0.22, N * 0.04, N * 0.66);
+      x.fillStyle = '#9a7c46'; x.fillRect(-N * 0.12, -N * 0.26, N * 0.24, N * 0.07);
+      x.fillStyle = '#6a5ad0'; x.beginPath(); x.arc(0, -N * 0.36, N * 0.13, 0, 7); x.fill();
+      x.fillStyle = '#b8adff'; x.beginPath(); x.arc(-N * 0.04, -N * 0.4, N * 0.05, 0, 7); x.fill(); },
+    attack_rogue: (x, N) => { x.translate(N / 2, N / 2); x.rotate(-Math.PI / 4);   // 짧은 단검
+      x.fillStyle = '#a19c93'; x.beginPath(); x.moveTo(0, -N * 0.34); x.lineTo(N * 0.08, -N * 0.24); x.lineTo(N * 0.08, N * 0.08); x.lineTo(-N * 0.08, N * 0.08); x.lineTo(-N * 0.08, -N * 0.24); x.closePath(); x.fill();
+      x.fillStyle = '#8f8a82'; x.fillRect(0, -N * 0.24, N * 0.08, N * 0.32);
+      x.fillStyle = '#6e6a62'; x.fillRect(-N * 0.17, N * 0.07, N * 0.34, N * 0.07);
+      x.fillStyle = '#3a2a20'; x.fillRect(-N * 0.05, N * 0.14, N * 0.1, N * 0.22); },
+    attack_summoner: (x, N) => { const c = N / 2;   // 정령 화살: 빛나는 깃털 화살촉
+      x.fillStyle = '#9a7c46'; x.fillRect(c - N * 0.36, c - N * 0.03, N * 0.5, N * 0.06);
+      x.fillStyle = '#d070a8'; x.beginPath(); x.moveTo(c + N * 0.4, c); x.lineTo(c + N * 0.14, c - N * 0.14); x.lineTo(c + N * 0.14, c + N * 0.14); x.closePath(); x.fill();
+      x.fillStyle = '#ffb0dc'; x.fillRect(c + N * 0.16, c - N * 0.03, N * 0.1, N * 0.06);
+      x.fillStyle = '#8f8a82'; x.beginPath(); x.moveTo(c - N * 0.36, c); x.lineTo(c - N * 0.46, c - N * 0.14); x.lineTo(c - N * 0.28, c); x.lineTo(c - N * 0.46, c + N * 0.14); x.closePath(); x.fill(); },
     dodge: (x, N) => {   // 겹친 화살촉 두 개 + 꼬리 선: 빠르게 몸을 던진다
       const v = (ox, col) => { x.fillStyle = col; x.beginPath(); x.moveTo(ox, N * 0.2); x.lineTo(ox + N * 0.3, N * 0.5); x.lineTo(ox, N * 0.8); x.lineTo(ox - N * 0.14, N * 0.8); x.lineTo(ox + N * 0.15, N * 0.5); x.lineTo(ox - N * 0.14, N * 0.2); x.closePath(); x.fill(); };
       v(N * 0.36, '#8f8a82'); v(N * 0.6, '#aaa49a');
@@ -81,6 +98,7 @@ const HUD = (() => {
   };
   const iconSprite = (id, N) => memo('ic' + id + N, () => pixelize(N, N, (x) => ICON[id](x, N)));
   function glyph(g, id, x, y, r, ready, extra) {
+    if (id === 'attack' && typeof PROG !== 'undefined' && ICON['attack_' + PROG.job]) id = 'attack_' + PROG.job;
     if (!ICON[id]) return;
     const N = Math.max(11, Math.round(r * (id === 'potion' ? 1.35 : 1.05) / U)); g.globalAlpha = (ready ? 0.9 : 0.32) * HUD_A; sblit(g, iconSprite(id, N), x, y); g.globalAlpha = HUD_A;
     if (id === 'potion') num(g, String(extra), x + r * 0.55, y + r * 0.55, r >= 30 ? 3 : 2, ready ? 'gold' : 'dim');   // 회복약 개수: 도트 숫자

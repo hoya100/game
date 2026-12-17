@@ -13,6 +13,7 @@ function partOpen(kind, key) { const l = partLv(kind, key); return l != null && 
 const jobShapes = () => Object.values(curJob().shapes);
 function useJobLoadout() {   // 직업마다 따로 저장한 구성으로 바꿈
   const j = PROG.job || 'knight', s1 = JOBS[j].shapes[1];
+  if (!PROG.job) { LOADOUT = { skills: [[s1, 'none'], [s1, 'none'], [s1, 'none']], ult: [[s1, 'none'], [s1, 'none'], [s1, 'none']], ultName: '' }; return; }   // v8.3: 직업 고르기 전엔 임시 칸만(기사 구성을 저장해 두지 않는다)
   if (!LOADOUTS[j]) {   // 처음엔 쓸 수 있는 것을 서로 다르게 채움 (모양 Lv1, 직업 스킬 Lv1)
     const el = j === 'mage' ? 'fire' : 'none', d = [[s1, el], [s1, el, j + ':1'], [s1, el]];
     LOADOUTS[j] = { skills: d.map(x => x.slice()), ult: d.map(x => x.slice()), ultName: '' };
