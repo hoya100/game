@@ -2,7 +2,7 @@
 // Network first: when online, players always get the newest files (and the cache is refreshed).
 // When offline, the last copy that was played is served from the cache.
 // Bump VERSION when releasing to drop old caches.
-const VERSION = 'nc-v6';
+const VERSION = 'nc-v7';
 const CORE = ['./', './index.html', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
 
@@ -24,7 +24,7 @@ self.addEventListener('fetch', e => {
   const font = /fonts\.(googleapis|gstatic)\.com$/.test(url.hostname);
   if (!same && !font) return;
   e.respondWith(
-    fetch(req).then(res => {
+    (same ? fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' }) : fetch(req)).then(res => {   // HTTP 캐시(Pages 10분)를 건너뛰고 새 파일 확인
       if (res && (res.ok || res.type === 'opaque')) {
         const copy = res.clone();
         caches.open(VERSION).then(c => c.put(req, copy));
