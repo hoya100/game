@@ -39,12 +39,24 @@ function setMap(m) {
 }
 const solid = (tx, ty) => { const r = MAP[ty]; if (!r) return true; const c = r[tx]; return c === undefined || (c !== '.' && c !== 'S' && c !== 'W' && c !== 'O'); };
 const onSwamp = (x, y) => (MAP[Math.floor(y / TILE)] || '')[Math.floor(x / TILE)] === 'S' || (S.pools || []).some(q => Math.hypot(q.x - x, q.y - y) < q.r);
-const hitsWall = (x, y, hw) => solid(Math.floor((x - hw) / TILE), Math.floor((y - hw) / TILE)) || solid(Math.floor((x + hw) / TILE), Math.floor((y - hw) / TILE)) ||
-  solid(Math.floor((x - hw) / TILE), Math.floor((y + hw) / TILE)) || solid(Math.floor((x + hw) / TILE), Math.floor((y + hw) / TILE));
-function moveBody(o, dx, dy, hw) {   // 축별 이동, 벽에 막히면 그 축만 멈춤. 막혔는지 반환
-  let blocked = false;
-  if (!hitsWall(o.x + dx, o.y, hw)) o.x += dx; else blocked = true;
-  if (!hitsWall(o.x, o.y + dy, hw)) o.y += dy; else blocked = true;
+// v8.3 벽 판정: 몸이 한 칸(48)보다 넓어도 가운데가 빠지지 않게 가장자리를 한 칸보다 촘촘히 살핀다(작은 몸은 예전처럼 네 귀퉁이)
+function hitsWall(x, y, hw) {
+  const n = Math.max(1, Math.ceil(hw * 2 / (TILE - 2)));
+  for (let i = 0; i <= n; i++) for (let j = 0; j <= n; j++) {
+    if (i && i < n && j && j < n) continue;   // 가장자리만
+    if (solid(Math.floor((x - hw + hw * 2 * i / n) / TILE), Math.floor((y - hw + hw * 2 * j / n) / TILE))) return true;
+  }
+  return false;
+}
+// 축별 이동, 벽에 막히면 그 축만 멈춤. 막혔는지 반환.
+// v8.3: 한 번에 크게 움직여도(도약·당기기·넉백·느린 프레임) 얇은 벽을 건너뛰지 않게 몸 크기보다 잘게 나눠 움직인다
+function moveBody(o, dx, dy, hw) {
+  const step = Math.max(2, Math.min(hw, TILE / 2 - 1)), n = Math.min(80, Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) / step)));
+  const sx = dx / n, sy = dy / n; let bx = !sx, by = !sy, blocked = false;
+  for (let i = 0; i < n && !(bx && by); i++) {
+    if (!bx) { if (!hitsWall(o.x + sx, o.y, hw)) o.x += sx; else { bx = true; blocked = true; } }
+    if (!by) { if (!hitsWall(o.x, o.y + sy, hw)) o.y += sy; else { by = true; blocked = true; } }
+  }
   return blocked;
 }
 
@@ -193,6 +205,7 @@ function updateTomb(t, dt) {
 // ---------------- 입력 ----------------
 const keys = {}, stick = { id: null, sx: 0, sy: 0, dx: 0, dy: 0 };
 addEventListener('keydown', e => {
+  if (e.target && e.target.tagName === 'INPUT') return;   // 이름 쓰는 중에는 조작하지 않는다
   keys[e.code] = true;
   if (e.code === 'Space' || e.code === 'KeyK') press('dodge');
   if (e.code === 'KeyJ') press('attack');
@@ -200,9 +213,19 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyU') press('skill0'); if (e.code === 'KeyI') press('skill1'); if (e.code === 'KeyO') press('skill2');
   if (e.code === 'Escape' || e.code === 'KeyP') togglePause();
   if (e.code === 'KeyB' && S && !S.paused && !S.dead) openInv('bag');
+  // v8.3 컴퓨터 배치: 왼손은 WASD 주변(Q·E·R 기술, F 궁극기, C 회복약, Shift도 구르기, Tab 가방), 오른손은 마우스(왼쪽 클릭 공격, 오른쪽 클릭 구르기)
+  if (!e.repeat && S && !S.paused && !S.dead) {
+    const K = { KeyQ: 'skill0', KeyE: 'skill1', KeyR: 'skill2', KeyF: 'ult', KeyC: 'potion', ShiftLeft: 'dodge', ShiftRight: 'dodge' }[e.code];
+    if (K === 'potion') { if (S.mode === 'dungeon') press('potion'); } else if (K) press(K);
+  }
+  if (e.code === 'Tab') { e.preventDefault(); if (S && !S.paused && !S.dead) openInv('bag'); }
+  if (!PC.on && /^(Key|Digit|Arrow|Space|Shift)/.test(e.code)) PC.on = true;   // 키보드를 쓰면 버튼에 키 이름을 붙인다
   if (S.dead && S.endT > 2.4 && e.code === 'Enter') afterEnd();
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
+// v8.3 컴퓨터에서 하기: 마우스가 있는 화면이면(또는 키보드를 쓰면) 버튼 옆에 키 이름을 작게 보여 준다
+const PC = { on: matchMedia('(hover: hover) and (pointer: fine)').matches,
+  key: { attack: '클릭', act: '클릭', dodge: 'Space', skill0: 'Q', skill1: 'E', skill2: 'R', ult: 'F', potion: 'C' } };
 const pauseBtn = () => ({ id: 'pause', x: vw - 22, y: 22, r: 16 });
 const bagBtn = () => ({ id: 'bag', x: vw - 22, y: 70, r: 16 });   // v7.9 가방 바로 열기(일시정지 아래)
 function buttons() {   // 화면 좌표(CSS px). 오른손 엄지 한 덩어리: 큰 공격 + 왼쪽 회피 + 위쪽 부채꼴 스킬·궁극기
@@ -224,6 +247,7 @@ function buttons() {   // 화면 좌표(CSS px). 오른손 엄지 한 덩어리:
     { id: 'potion', x: vw - r * 6.2, y: vh - r * 1.0, r: r * 0.6, label: '약 ' + (S ? S.potions : 0) },
   ];
 }
+cv.addEventListener('contextmenu', e => e.preventDefault());
 cv.addEventListener('pointerdown', e => {
   e.preventDefault(); SND.unlock();
   if (S.paused) return;
@@ -232,6 +256,12 @@ cv.addEventListener('pointerdown', e => {
   const bb = bagBtn(); if (Math.hypot(e.clientX - bb.x, e.clientY - bb.y) < 28) { openInv('bag'); return; }
   const b = buttons().find(b => Math.hypot(e.clientX - b.x, e.clientY - b.y) < b.r * 1.15);
   if (b) { press(b.id); return; }
+  if (e.pointerType === 'mouse') {   // v8.3 컴퓨터: 왼쪽 클릭 = 공격(적을 누르면 그 적을 노림), 오른쪽 클릭 = 구르기. 이동은 키보드
+    PC.on = true;
+    if (e.button === 2) { press('dodge'); return; }
+    const t = S.mode === 'dungeon' && S.enemies.find(o => !o.hidden && o.state !== 'spawn' && Math.hypot(e.clientX - scrX(o.x), e.clientY - (scrY(o.y) - o.r * cam.z)) < Math.max(30, o.r * cam.z * 1.3));
+    if (t) S.lock = t; press('attack'); return;
+  }
   // 노릴 적 고르기: 적을 누르면 고정, 오른쪽 빈 곳을 누르면 풀기(락온 버튼 대신)
   const tap = S.mode === 'dungeon' && S.enemies.filter(o => !o.hidden && o.state !== 'spawn')
     .map(o => ({ o, d: Math.hypot(e.clientX - scrX(o.x), e.clientY - (scrY(o.y) - o.r * cam.z)) })).filter(q => q.d < Math.max(30, q.o.r * cam.z * 1.3)).sort((a, b) => a.d - b.d)[0];
@@ -839,6 +869,9 @@ function drawHud() {
     if (frac > 0) HUD.cool(g, b.x, b.y, b.r, frac, left);   // 쿨타임: 남은 만큼 어둡게 덮고 남은 초
     if (b.id === 'ult' && S.ultPulse > 0) { g.strokeStyle = `rgba(255,211,106,${S.ultPulse / 0.6})`; g.lineWidth = 4; g.beginPath(); g.arc(b.x, b.y, b.r + 6 + (0.6 - S.ultPulse) * 20, 0, 7); g.stroke(); }
 
+    if (PC.on && PC.key[b.id]) { const k = PC.key[b.id], fs = Math.max(10, Math.round(b.r * 0.3)); g.font = `${fs}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+      const tw = g.measureText(k).width + 8, kx = b.x + b.r * 0.72, ky = b.y + b.r * 0.72; g.fillStyle = 'rgba(0,0,0,0.7)'; g.fillRect(kx - tw / 2, ky - fs * 0.7, tw, fs * 1.4);
+      g.strokeStyle = 'rgba(201,171,107,0.6)'; g.lineWidth = 1; g.strokeRect(kx - tw / 2 + 0.5, ky - fs * 0.7 + 0.5, tw - 1, fs * 1.4 - 1); g.fillStyle = '#e8d6a8'; g.fillText(k, kx, ky + 1); g.textBaseline = 'alphabetic'; }
     HUD_A = 1; g.globalAlpha = 1;
   }
   for (const o of covered) { g.strokeStyle = o.e.kind === 'boss' ? 'rgba(255,90,70,0.95)' : 'rgba(235,80,70,0.85)'; g.lineWidth = 2; g.beginPath(); g.arc(o.x, o.y, Math.max(8, o.r), 0, 7); g.stroke();

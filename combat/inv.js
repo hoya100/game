@@ -104,14 +104,35 @@ function openSettings(back) {
     ['btn', '버튼 크기', BTN_SIZES.map(b => b[1]), Math.max(0, BTN_SIZES.findIndex(b => b[0] === (PREF.btn || 0.9)))],
     ['low', '절전(30fps)', ['끔', '켬'], PREF.low ? 1 : 0]];
   menuOpen('panel', `<div class="sm-panel inv"><div class="inv-top"><span class="sm-cap">설정</span><button class="sm-x inv-x" data-a="back">닫기</button></div>
-    <div class="sm-body inv-set">${rows.map(([k, t, opts, cur]) => `<div class="inv-row"><span>${t}</span><div class="inv-seg">${opts.map((o, i) => `<button class="${i === cur ? 'on' : ''}" data-k="${k}" data-v="${i}">${o}</button>`).join('')}</div></div>`).join('')}</div></div>`, M => {
+    <div class="sm-body inv-set">${rows.map(([k, t, opts, cur]) => `<div class="inv-row"><span>${t}</span><div class="inv-seg">${opts.map((o, i) => `<button class="${i === cur ? 'on' : ''}" data-k="${k}" data-v="${i}">${o}</button>`).join('')}</div></div>`).join('')}
+      ${PC.on ? `<div class="inv-row inv-keys"><span>키보드</span><div class="sm-dim">왼손: 이동 WASD · 구르기 Space(또는 Shift) · 기술 Q E R · 궁극기 F · 회복약 C · 가방 Tab · 일시정지 Esc<br>오른손: 마우스 왼쪽 클릭 공격(문·화톳불 앞에선 들어가기, 적을 누르면 그 적을 노림) · 오른쪽 클릭 구르기</div></div>` : ''}
+      <div class="inv-row inv-wipe"><span>기록</span><div class="inv-seg"><button data-a="wipe">처음부터 다시</button></div></div></div></div>`, M => {
     M.querySelector('[data-a=back]').onclick = () => back ? back() : menuClose();
+    M.querySelector('[data-a=wipe]').onclick = () => openWipe(() => { mnKind = null; S.paused = false; openSettings(back); });
     M.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { const k = b.dataset.k, v = +b.dataset.v;
       if (k === 'vol') { PREF.sound = v > 0; if (v) PREF.vol = v; SND.setVol(); if (!PREF.sound) SND.boss(false); }
       if (k === 'music') { PREF.music = v; MUS.setLevel(); }
       if (k === 'btn') PREF.btn = BTN_SIZES[v][0];
       if (k === 'low') PREF.low = !!v;
       savePref(); openSettings(back); });
+  });
+}
+
+// ---- v8.3 처음부터 다시: 설정 맨 아래 → 한 번 더 묻는 창 → 저장을 모두 지우고 타이틀(직업 고르기)부터 ----
+// 설정(소리·버튼 크기)은 남긴다. 게임 안의 '직업 초기화 티켓'(구상서 12절)과는 다른, 기록 전체 지우기다.
+function wipeSave() {
+  try { const ks = []; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('combat_') && k !== 'combat_pref_v1') ks.push(k); }
+    ks.forEach(k => localStorage.removeItem(k)); } catch (e) {}
+  try { location.reload(); } catch (e) {}
+}
+function openWipe(back) {
+  menuOpen('panel', `<div class="sm-panel inv"><div class="inv-top"><span class="sm-cap">처음부터 다시</span></div>
+    <div class="sm-body"><div class="sm-h">모든 기록을 지운다</div>
+      <div class="sm-dim">직업·레벨·이름 조각·전직서·유물·기술 구성이 모두 사라진다. 되돌릴 수 없다.</div>
+      <div class="sm-dim">소리와 버튼 크기 설정은 남는다. 지우면 직업 고르기부터 다시 시작한다.</div>
+      <div class="inv-seg inv-wipe-q"><button data-a="no">그만둔다</button><button data-a="yes" class="inv-danger">지우고 다시 시작</button></div></div></div>`, M => {
+    M.querySelector('[data-a=no]').onclick = () => back ? back() : menuClose();
+    M.querySelector('[data-a=yes]').onclick = wipeSave;
   });
 }
 
