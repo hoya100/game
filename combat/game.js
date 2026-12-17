@@ -86,9 +86,12 @@ function enterRoom(i) {   // 방 옮기기: 숙련·체력·쿨은 그대로, �
   spots.forEach(s => { if (s.id === 'gate') { s.name = fog ? '안개 문' : '다음 방'; s.act = fog ? '안개 속으로' : '나아가기'; s.fog = fog; } });
   S.chest = R.chest && !PROG.chests.includes(S.stage) ? { x: R.chest[0] * TILE + TILE / 2, y: R.chest[1] * TILE + TILE / 2 } : null;
   S.msgs = S.stage === 1 && i === 0 && !PROG.frags.length ? FLOOR_MSGS : []; S.fadeIn = 0.6; S.parts = []; S.roomWaves = R.waves || []; S.wave = 0; S.bossSpawned = false; S.cleared = !!R.rest;
+  const keepSum = S.summons || [];   // v8.4 계약 소환수는 방을 옮겨도 따라온다
   Object.assign(S, { enemies: [], shots: [], pshots: [], runes: [], summons: [], spirits: [], plQueue: [], ultQueue: [], slams: [], rings: [], fx: [], trails: [], mark: null, clone: null, king: null, pools: [], lock: null, buf: null, winT: 0, traps: [], orbs: null, vq: [] });
   const p = S.p; p.x = W / 2; p.y = H - TILE * 2.5; p.lunge = null; p.leap = null; if (S.golem) { S.golem.x = p.x + 40; S.golem.y = p.y; }
   stageEnter(R);
+  S.summons = keepSum; keepSum.forEach(s => { const at = summonSpot(s.slot + 1); Object.assign(s, at, { tpCd: 0, lastD: 0, stuck: false }); });
+  if (S.golem) Object.assign(S.golem, summonSpot(0), { tpCd: 0, lastD: 0, stuck: false });
   if (R.boss) { S.bossSpawned = true; if (S.stage >= 3) spawnBossN(S.stage); else if (S.stage === 2) spawnBoss2(); else spawnBoss(); S.lock = S.enemies.find(e => e.kind === 'boss'); SND.boss(true); SND.play('fog'); }
   else { SND.boss(false); if (!R.rest) nextWave(); }
 }
@@ -104,7 +107,7 @@ function dropStain() {
 }
 let townDark = () => 0.42, HUD_A = 1;   // HUD_A: 버튼 투명도(적이 뒤에 있으면 흐리게)   // 마을 어둠(lore.js가 이야기에 따라 바꾼다)
 function afterEnd() {   // 끝 화면 다음: 화톳불에서 쉬었으면 거기서 다시, 아니면 마을로
-  if (S.over === 'dead' && S.checkpoint != null) { const p = S.p; Object.assign(S, { dead: false, over: null, endT: 0 }); p.hp = p.maxHp; p.hurt = 0; p.invuln = 1; S.potions = potMax(); enterRoom(S.checkpoint); }
+  if (S.over === 'dead' && S.checkpoint != null) { const p = S.p; Object.assign(S, { dead: false, over: null, endT: 0 }); p.hp = p.maxHp; p.hurt = 0; p.invuln = 1; S.potions = potMax(); S.summons = []; enterRoom(S.checkpoint); }
   else reset('town');
 }
 function endLines() {   // 끝 화면: 숙련 결과 (큰 글씨는 '이름을 삼켰다' / '쓰러졌다')

@@ -244,13 +244,25 @@ function fireShape(shape, els, mul, big, mods = {}) {
     for (const e of S.enemies) if (e.state !== 'spawn' && Math.hypot(e.x - p.x, e.y - p.y) < R + e.r && (arc > 6 || Math.abs(angDiff(Math.atan2(e.y - p.y, e.x - p.x), dir)) < arc / 2)) { applyHit(e, dmg, Math.atan2(e.y - p.y, e.x - p.x), els); onHit(e); }
   }
   if (shape === 'dagger') { if (big) for (let i = 0; i < 16; i++) shot(dir + i * Math.PI / 8, 7, 800, 0.9, true); else for (let i = 0; i < 2; i++) shot(dir + (i - 0.5) * 0.08, 6, 800, 0.7, false); }
-  if (shape === 'sprite') for (let i = 0; i < (big ? 5 : 1) + sumExtra(); i++) addSpirit(els, dmg / 6 * sumPow(), big ? 5 : 2.4);   // 0.8초마다 1발 → 3발
-  if (shape === 'fist') {   // 골렘 주먹: 적 발밑에서 솟구침
+  if (shape === 'sprite' && big) for (let i = 0; i < 5 + sumExtra(); i++) addSpirit(els, dmg / 6 * sumPow(), 5);   // 궁극기: 잠깐 정령 무리
+  if (shape === 'sprite' && !big) {   // v8.4 정령 부르기: 계속 남는 정령 하나(멀리서 쏜다)
+    if (PROG.job === 'summoner') { const w = addSummon('wisp', els, mul); w.cd = 0; }
+    else addSpirit(els, dmg / 6 * sumPow(), 2.4); }
+  if (shape === 'fist' && !big && PROG.job === 'summoner') {   // v8.4 골렘 명령: 골렘이 표식(또는 가까운) 적 발밑을 내려쳐 주먹이 솟고, 골렘 체력 회복. 없으면 바로 불러낸다
+    if (!S.golem) { spawnGolem(); summonPoof(S.golem); S.golemRespawn = 0; }
+    const G = S.golem, e = sumTarget() || nearestFrom(G.x, G.y, 500); G.hp = Math.min(G.maxHp, G.hp + G.maxHp * SUMMON.fistHeal); G.els = els;
+    const x = e ? e.x : G.x + Math.cos(dir) * 90, y = e ? e.y : G.y + Math.sin(dir) * 90;
+    S.fx.push({ type: 'zap', x: G.x, y: G.y, x2: x, y2: y, t: 0.15, max: 0.15 });
+    S.runes.push({ x, y, t: 0.35, max: 0.35, r: sh.r, dmg: dmg * sumPow() * golemPow(), els, fist: true, pl: FUSE });
+  } else if (shape === 'fist') {   // 골렘 주먹: 적 발밑에서 솟구침
     const ts = S.enemies.filter(e => e.state !== 'spawn').sort((a, b) => (marked(b) - marked(a)) || Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y)).slice(0, big ? 5 : 1);
     if (!ts.length) ts.push({ x: p.x + Math.cos(dir) * 120, y: p.y + Math.sin(dir) * 120 });
     for (const e of ts) S.runes.push({ x: e.x, y: e.y, t: 0.35, max: 0.35, r: big ? 110 : sh.r, dmg: dmg * sumPow(), els, fist: true, pl: FUSE });
   }
-  if (shape === 'charge') {   // 정령 돌진: 짐승 모양 정령이 꿰뚫고 달림
+  if (shape === 'charge' && !big && PROG.job === 'summoner') {   // v8.4 짐승 정령 부르기: 꿰뚫고 달려 나간 짐승 정령이 그대로 남아 싸운다
+    S.pshots.push({ x: p.x, y: p.y, vx: Math.cos(dir) * 600, vy: Math.sin(dir) * 600, r: 15, dmg: dmg * sumPow(), els, life: 0.4, pierce: true, hit: new Set(), dir, beast: true, summon: true, pl: FUSE, keepLook: true,
+      onEnd: (x, y) => { addSummon('beast', els, mul, hitsWall(x, y, 12) ? null : { x, y }); } });
+  } else if (shape === 'charge') {   // 정령 돌진: 짐승 모양 정령이 꿰뚫고 달림
     const c = big ? 6 : 1; for (let i = 0; i < c; i++) { const a = big ? dir + i * Math.PI / 3 : dir;
       S.pshots.push({ x: p.x, y: p.y, vx: Math.cos(a) * 600, vy: Math.sin(a) * 600, r: big ? 20 : 15, dmg: dmg * sumPow(), els, life: 0.55, pierce: true, hit: new Set(), dir: a, beast: true, summon: true, pl: FUSE }); }
   }

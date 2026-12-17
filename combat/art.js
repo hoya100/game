@@ -439,7 +439,23 @@ const ART = (() => {
   }
   function summon(g, s, taunt) {   // 늑대: 작은 세모, 골렘: 큰 회색 네모 (+체력)
     const c = ELEMENTS[s.els[0]].color;
-    if (s.kind === 'wolf') { g.fillStyle = '#c9c2b0'; g.beginPath(); g.moveTo(s.x + 11, s.y); g.lineTo(s.x - 8, s.y - 8); g.lineTo(s.x - 8, s.y + 8); g.fill(); g.strokeStyle = c; g.lineWidth = 2; g.stroke(); return; }
+    const bar = (w, y) => { g.fillStyle = '#000'; g.fillRect(s.x - w, y, w * 2, 3); g.fillStyle = '#e8a0d0'; g.fillRect(s.x - w, y, w * 2 * Math.max(0, s.hp) / s.maxHp, 3); };
+    const tw = performance.now() / 1000;
+    if (s.kind === 'wisp') {   // 정령: 떠 있는 작은 빛 + 날개 두 장(네모 도트)
+      const y = s.y - 14 + Math.sin(tw * 4 + s.slot) * 3, f = Math.sin(tw * 14 + s.slot) > 0 ? 1 : 0;
+      g.globalAlpha = 0.3; g.fillStyle = c === '#000' ? '#ffd0ec' : c; g.beginPath(); g.arc(s.x, y, 12, 0, 7); g.fill(); g.globalAlpha = 1;
+      g.fillStyle = '#f4e6ff'; g.fillRect(s.x - 10, y - 4 - f * 2, 6, 4); g.fillRect(s.x + 4, y - 4 - f * 2, 6, 4);
+      g.fillStyle = c; g.fillRect(s.x - 4, y - 4, 8, 8); g.fillStyle = '#fff'; g.fillRect(s.x - 2, y - 2, 4, 4);
+      g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(s.x - 5, s.y + 2, 10, 3);
+      bar(8, y - 14); return; }
+    if (s.kind === 'beast') {   // 짐승 정령: 반투명한 네발짐승 실루엣(몸·머리·귀·다리 네모), 보는 쪽으로 뒤집힘
+      const d = Math.cos(s.face || 0) >= 0 ? 1 : -1, run = Math.sin(tw * 16 + s.slot) > 0 ? 1 : 0, lunge = (s.bite || 0) > 0 ? 4 * d : 0;
+      g.save(); g.translate(s.x + lunge, s.y); g.scale(d, 1);
+      g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(-11, 4, 22, 4);
+      g.globalAlpha = 0.9; g.fillStyle = '#cfe8d8'; g.fillRect(-11, -10, 18, 9); g.fillRect(5, -15, 8, 8); g.fillRect(7, -19, 2, 4); g.fillRect(11, -19, 2, 4); g.fillRect(-15, -12, 5, 3);
+      g.fillRect(-10, -1, 3, 5 - run * 2); g.fillRect(-3, -1, 3, 3 + run * 2); g.fillRect(1, -1, 3, 5 - run * 2); g.fillRect(4, -1, 3, 3 + run * 2);
+      g.globalAlpha = 1; g.fillStyle = c; g.fillRect(-11, -10, 18, 2); g.fillRect(5, -15, 8, 2); g.fillStyle = '#20302a'; g.fillRect(10, -12, 2, 2);
+      g.restore(); bar(10, s.y - 26); return; }
     const R = s.giant > 0 ? 26 : 18;
     if (taunt) { g.strokeStyle = 'rgba(255,200,120,0.6)'; g.lineWidth = 2; g.beginPath(); g.arc(s.x, s.y, R + 10 + Math.sin(performance.now() / 90) * 3, 0, 7); g.stroke(); }
     g.fillStyle = '#6d6a74'; g.fillRect(s.x - R, s.y - R, R * 2, R * 2); g.strokeStyle = c; g.lineWidth = 3; g.strokeRect(s.x - R, s.y - R, R * 2, R * 2);
