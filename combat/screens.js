@@ -1,5 +1,4 @@
-// 공방 (전투 전). 첫 화면: 전투 스킬 3칸 + 궁극기 1개만 크게 보여 줌.
-// 칸을 누르면 고르기 화면: 쓸 수 있는 스킬만 카드로 보여 주고, 성질은 두 개 이상 열렸을 때만 나옴.
+// 공방 (전투 전). v8.9 한 화면: 왼쪽 칸 목록, 오른쪽에서 바로 고친다.
 'use strict';
 const LO = document.getElementById('loadout');
 let loFocus = 0, loMode = null, loUlt = 0, loPart = 0, loSug = 0;   // loPart: 장착 칸의 첫 스킬(0) / 이어지는 스킬(1)   // loMode: null(첫 화면) | ['skills', i] | ['ult']
@@ -22,109 +21,161 @@ function lockedHint() {
   const all = [...sh, ...us, ...el];
   return all.length ? `<div class="lo-hint">아직 닫혀 있다 · ${all.join(' · ')}</div>` : '';
 }
-function card(s, attrs, on, extra = '') {
-  return `<button class="lo-card${on ? ' on' : ''}" ${attrs} style="--c:${ELEMENTS[s[1]].color}">
-    <span data-ic="${slotIcon(s)},${s[1]},30"></span><span class="lo-ct"><b>${slotName(s)}</b><small>${slotDesc(s)}</small><small>쿨 ${slotCd(s).toFixed(1)}초${extra}</small></span></button>`;
-}
 // 직업 스킬 미리보기 그림: [①일 때 비슷한 길, ②일 때 비슷한 터짐]
 const PREV_JOB = { guard: ['cleave', 'nova'], stance: ['spin', 'spin'], leap: ['fist', 'nova'], blink: ['nova', 'nova'], rune: ['fist', 'fist'], meteor: ['fist', 'fist'],
   smoke: ['nova', 'nova'], knives: ['fan', 'fan'], clone: ['cleave', 'cleave'], taunt: ['nova', 'nova'], golemUp: ['fist', 'fist'], king: ['fist', 'nova'] };
-function linkCard(cur, k, on) {   // ② 후보: 합쳤을 때 어떻게 되는지 미리 보여 줌
-  const t = [cur[0], cur[1], null, k], m = linkMove(t);
-  return `<button class="lo-card${on ? ' on' : ''}" data-pick="${k}" style="--c:${ELEMENTS[cur[1]].color}"><span data-ic="${m[0]},${cur[1]},30"></span><span class="lo-ct"><b>+ ${SHAPES[m[0]].name}</b><small>${fuseDesc(t)}</small><small>쿨 ${slotCd(t).toFixed(1)}초</small></span></button>`;
+// ---------------------------------------------------------------------------
+// v8.9 공방 한 화면: 왼쪽 = 기술 3칸 + 궁극기(쿨·위력·칸이 한눈에), 오른쪽 = 고른 칸을 바로 고친다.
+// 칸을 누르면 오른쪽이 바로 그 칸이 된다(따로 "바꾸기"를 누르지 않는다). 아래 기술을 누르면 ① 또는 ②에 바로 들어간다.
+// 소환사는 위에 계약 칸을 늘 보여 주고, 기술마다 몇 칸을 쓰는지·칸이 모자라면 무슨 일이 생기는지 적는다.
+// ---------------------------------------------------------------------------
+const sumJob = () => PROG.job === 'summoner';
+function slotCost(s) {   // 이 기술이 계약 칸을 몇 개 쓰나(소환사만). 섞인 소환수 2, 정령·짐승 정령 1, 골렘 명령·직업 기술 0
+  if (!sumJob() || !s) return 0;
+  if (fusedOf(s)) return 2;
+  return !s[2] && (s[0] === 'sprite' || s[0] === 'charge') ? 1 : 0;
 }
-function picker(cur, link) {   // 스킬 카드 + (열렸으면) 성질. link: 이어지는 스킬 고르기(없음 포함)
-  const els = Object.keys(ELEMENTS).filter(k => partOpen('el', k)), now = link ? cur[3] || '' : choiceKey(cur);
-  return `<div class="lo-grid">${link ? `<button class="lo-card${!now ? ' on' : ''}" data-pick="" style="--c:#666"><span class="lo-ct"><b>없음</b><small>첫 기술만 쓴다</small></span></button>` : ''}${skillChoices().filter(c => !link || c.k[0] === 's').map(c => { const s = [c.s[0], cur[1], c.s[2]].filter(x => x != null);
-      return link ? linkCard(cur, c.k, now === c.k) : card(s, `data-pick="${c.k}"`, now === c.k); }).join('')}</div>
-    ${els.length > 1 ? `<div class="lo-cap">성질 (색과 추가 효과)</div><div class="lo-line">${els.map(k =>
-      `<button class="lo-opt${cur[1] === k ? ' on' : ''}" data-el="${k}" style="--c:${ELEMENTS[k].color}"><i></i>${ELEMENTS[k].name}<small>${ELEMENTS[k].desc}</small></button>`).join('')}</div>` : ''}
-    ${lockedHint()}`;
+const pips = (n, on, cls = '') => Array.from({ length: n }, (_, i) => `<i class="wk-pip${i < on ? ' on' : ''}${cls}"></i>`).join('');
+const powerOf = s => s[2] || slotCost(s) || s[0] === 'fist' && sumJob() ? null : Math.round(SHAPES[s[0]].dmg * skillDmgMul());
+const guardShort = () => SUMMON.guard[guardKind()].short;
+function nextCapHint() { const lv = jobLv('summoner'); return lv < 5 ? 'Lv5에 2칸' : lv < 10 ? 'Lv10에 3칸' : !aliasOn() ? '별칭을 얻으면 4칸' : !trueOn() ? '진명을 지으면 5칸' : ''; }
+function capNeed() { return LOADOUT.skills.reduce((n, s) => n + slotCost(s), 0); }
+function summonBar() {   // 위쪽 띠: 계약 칸
+  if (!sumJob()) return '';
+  const cap = summonCap(), need = capNeed(), nx = nextCapHint();
+  return `<div class="wk-cap-bar${need > cap ? ' warn' : ''}${isNecro() ? ' necro' : ''}"><span class="wk-capl">계약 칸</span><span class="wk-pips">${pips(cap, Math.min(cap, need))}</span>
+    <span class="wk-capt">${need > cap ? `이 구성은 ${need}칸을 부른다. 칸이 ${cap}개라 새로 부르면 먼저 부른 것이 돌아간다.` : `소환수 1칸 · 섞인 소환수 2칸 · ${guardShort()}${vjosa(guardShort(), '은', '는').slice(guardShort().length)} 칸을 쓰지 않는다.${isNecro() ? ` 쓰러진 적은 칸 밖 해골로 일어난다(최대 ${legionCap()}).` : ''}`}${nx ? ` <em>${nx}</em>` : ''}</span></div>`;
+}
+function rowSub(s) {
+  const c = slotCost(s), pw = powerOf(s), parts = [`쿨 ${slotCd(s).toFixed(1)}초`];
+  if (pw) parts.push(`위력 ${pw}`);
+  if (sumJob()) parts.push(c ? `<span class="wk-pips sm">${pips(c, c)}</span>${c}칸` : '칸 안 씀');
+  return parts.join(' · ');
+}
+// 궁극기 설명(소환사는 합신 / 네크로는 장송 행진)
+const VERB_SHORT = { throw: '①을 날린다', split: '①이 세 갈래로', echo: '①이 다시 울린다', rune: '①을 바닥에 새긴다', orbit: '①이 내 주위를 돈다', stick: '꽂힌 적에서 ①',
+  seek: '①이 적을 쫓는다', erupt: '①이 발밑에서 솟는다', dash: '달려간 끝에서 ①', pull: '① 뒤 적을 끌어모은다' };
+const ULT_WORD = { beam: '빛줄기', dash: '돌진', slam: '내려찍기', roar: '포효' };
+function ultDesc() {
+  const u = ultParts(), ul = LOADOUT.ult;
+  if (sumJob()) {
+    if (isNecro()) return `곁의 망자가 모두 줄지어 ${SUMMON.marchT}초 행진하며 지나는 길을 벤다. 망자가 많을수록 세다.`;
+    const atk = ul.map(m => ULT_WORD[ULT_ATK[m[2] ? uniqueDef(m[2]).act : m[0]] || 'slam']);
+    return `곁의 소환수가 하나로 합쳐 ${SUMMON.hapsinT}초 싸운다. ${atk.join(' → ')} 순서로 친다. 소환수가 많을수록 세다.`;
+  }
+  const els = u.els.filter(k => k !== 'none');
+  return `${u.names.map((n, i) => '①②③'[i] + ' ' + n).join(' → ')} 순서로 크게 터진다.${els.length ? ' ' + [...new Set(els)].map(k => `<em style="color:${ELEMENTS[k].color}">${ELEMENTS[k].name}</em>`).join(' + ') + ' 효과가 모두 붙는다.' : ''}`;
+}
+// 소환사 미리보기: 소환사·수호수·불러낸 소환수(머리 위에 칸 마름모)
+function sumKinds(s) { const k = fusedOf(s); if (k) return [k]; if (s[2]) return []; return s[0] === 'sprite' ? [isNecro() ? 'soul' : 'wisp'] : s[0] === 'charge' ? [isNecro() ? 'skel' : 'beast'] : []; }
+function sumPreview(g, W, H, s, t) {
+  g.fillStyle = '#0a0806'; g.fillRect(0, 0, W, H); g.fillStyle = 'rgba(255,255,255,0.025)'; for (let x = 0; x < W; x += 24) g.fillRect(x, 0, 1, H); for (let y = 0; y < H; y += 16) g.fillRect(0, y, W, 1);
+  const base = H * 0.72, el = s[1], pc = isNecro() ? '#7fe0d0' : '#ff9ad0';
+  g.fillStyle = '#d8ccb0'; g.fillRect(26, base - 18, 10, 16); g.fillRect(28, base - 25, 6, 6);   // 소환사
+  const G = { kind: guardKind(), x: 66, y: base - 4, hp: 1, maxHp: 1, els: [el], face: 0, slot: 0, swing: s[0] === 'fist' && !s[2] && t % 1.6 < 0.3 ? 0.2 : 0 };
+  try { ART.summon(g, G, s[2] && /taunt/.test(uniqueDef(s[2]).act)); } catch (e) {}
+  const ks = sumKinds(s), ex = W - 40;
+  [0.35, 0.65].forEach((k, i) => { g.fillStyle = '#7a2a26'; g.beginPath(); g.arc(ex - i * 18, H * k + 6, 8, 0, 7); g.fill(); });
+  ks.forEach((kind, i) => {
+    const x = W * 0.48 + i * 40, y = base - 2 + Math.sin(t * 3 + i) * 1.5, o = { kind, x, y, hp: 1, maxHp: 1, els: [el], face: 0, slot: i + 1 };
+    try { ART.summon(g, o); } catch (e) {}
+    const c = slotCost(s), top = y - (kind === 'bigwisp' || kind === 'griffin' ? 46 : 40);
+    for (let j = 0; j < c; j++) { const px = x - (c * 10) / 2 + j * 10 + 1; g.fillStyle = pc; g.save(); g.translate(px + 4, top); g.rotate(Math.PI / 4); g.fillRect(-3, -3, 6, 6); g.restore(); }
+    const k = (t * 1.3 + i * 0.4) % 1; if (kind !== 'ward') { g.fillStyle = ELEMENTS[el].color === '#c9cfdc' ? pc : ELEMENTS[el].color; g.globalAlpha = 1 - k; g.beginPath(); g.arc(x + 12 + (ex - x - 20) * k, y - 10 + (H * 0.5 - y + 14) * k, 3, 0, 7); g.fill(); g.globalAlpha = 1; } });
+  if (!ks.length && s[0] === 'fist' && !s[2]) { const k = (t % 1.6) / 1.6; g.globalAlpha = 1 - k; g.strokeStyle = pc; g.lineWidth = 2; g.beginPath(); g.arc(ex, H * 0.5, 6 + k * 18, 0, 7); g.stroke(); g.globalAlpha = 1; }
+}
+function forgePreview(g, W, H, t) {
+  const colOf = el => ELEMENTS[el].color === '#c9cfdc' ? '#9cc4ff' : ELEMENTS[el].color, pa = x => x[2] ? PREV_JOB[actOf(x)][0] : x[0], pb = x => x[2] ? PREV_JOB[actOf(x)][1] : x[0];
+  if (loFocus === 3) { const U = ultParts(); return ART.ultPreview(g, W, H, U.moves.map(pa), U.els.map(colOf), t); }
+  const fs = LOADOUT.skills[loFocus];
+  if (sumJob() && (sumKinds(fs).length || (fs[0] === 'fist' && !fs[2] && !fs[3]))) return sumPreview(g, W, H, fs, t);
+  const L = linkMove(fs); ART.fusePreview(g, W, H, pa(fs), L ? pb(L) : null, t, colOf(fs[1]));
+}
+function elRow(cur) {
+  const els = Object.keys(ELEMENTS).filter(k => partOpen('el', k)); if (els.length < 2) return '';
+  return `<div class="wk-cap">성질 · ①②에 함께 붙는다</div><div class="wk-els">${els.map(k =>
+    `<button class="wk-el${cur[1] === k ? ' on' : ''}" data-el="${k}" style="--c:${ELEMENTS[k].color}"><i></i>${ELEMENTS[k].name}<small>${ELEMENTS[k].desc}</small></button>`).join('')}</div>`;
 }
 function renderLoadout() {
-  const sk = LOADOUT.skills, ul = LOADOUT.ult, u = ultParts(), title = `<b class="lo-title">공방 · ${jobTitle()}</b>`;
-  let h;
-  const ic = (m, el, z) => m ? `<span data-ic="${slotIcon(m)},${el},${z}"></span>` : `<span class="fz-empty sm">?</span>`;
-  if (!loMode) { const F = loFocus, isU = F === 3, fs = isU ? null : sk[F];
-    const row = (i, icons, name) => `<button class="ds-slot${F === i ? ' on' : ''}" data-focus="${i}"><span class="ds-ics">${icons}</span><span class="ds-nm">${name}</span></button>`;
-    const info = isU
-      ? `<div class="ds-h">${LOADOUT.ultName || '이름 없는 궁극기'}</div><div class="ds-sub">궁극기</div><hr><canvas class="ds-cv" data-ult="1"></canvas>
-         <div class="ds-desc">${u.names.map((n, i) => '①②③'[i] + ' ' + n).join(' → ')} 순서로 크게 터진다.</div>
-         <table class="ds-st"><tr><td>재료</td><td>${ul.map(slotName).join(' · ')}</td></tr><tr><td>위력</td><td>×${ultMulNow()}</td></tr><tr><td>쿨타임</td><td>길다 · 저스트 회피로 줄어듦</td></tr></table>`
-      : `<div class="ds-h">${slotName(fs)}</div><div class="ds-sub">기술 ${F + 1}</div><hr><canvas class="ds-cv"></canvas>
-         <div class="ds-desc">${fs[3] ? slotDesc(fs) : slotDesc(fs) + '<br><span class="ds-dim">② 칸을 채우면 합체된다.</span>'}</div>
-         <table class="ds-st"><tr><td>①</td><td>${moveName(fs)}</td></tr><tr><td>②</td><td>${fs[3] ? moveName(linkMove(fs)) + ' → ' + verbOf(linkMove(fs)).name : '—'}</td></tr>
-         ${fs[1] !== 'none' ? `<tr><td>성질</td><td>${ELEMENTS[fs[1]].name}</td></tr>` : ''}${rxHint(fs) ? `<tr><td>반응</td><td>${rxHint(fs)}</td></tr>` : ''}<tr><td>쿨타임</td><td>${slotCd(fs).toFixed(1)}초</td></tr></table>`;
-    h = `<div class="ds">
-      <div class="ds-left"><div class="ds-title">${jobTitle()} · 기술</div>
-        ${sk.map((s, i) => row(i, ic(s, s[1], 30) + ic(linkMove(s), s[1], 30), slotName(s))).join('')}
-        <div class="ds-sep"></div>${row(3, '<span data-ult></span>', LOADOUT.ultName || '이름 없는 궁극기')}
-      </div>
-      <div class="ds-right">${info}<div class="ds-btns"><button class="ds-btn" data-edit>바꾸기</button><button class="ds-btn lo-go">닫기</button></div></div>
-    </div>`; }
-  else if (loMode[0] === 'skills') { const s = sk[loMode[1]], L = linkMove(s), job = !!s[2], c = ELEMENTS[s[1]].color;
-    const slotB = (i, m, lab) => `<button class="fz-slot${i === loPart ? ' on' : ''}" data-part="${i}" style="--c:${c}">
-      <small>${lab}</small>${m ? `<span data-ic="${slotIcon(m)},${s[1]},40"></span><b>${moveName(m)}</b>` : `<span class="fz-empty">?</span><b class="lo-none">비어 있음</b>`}</button>`;
-    const usedAt = k => sk.map((o, i) => i !== loMode[1] && (choiceKey(o) === k || o[3] === k) ? i + 1 : 0).filter(Boolean);   // v7.9 다른 칸에 이미 든 기술 표시
-    const tile = (k, ic, name, on) => `<button class="fz-tile${on ? ' on' : ''}" data-pick="${k}" style="--c:${c}"><span data-ic="${ic},${s[1]},30"></span>${name}${usedAt(k).map(n => `<i class="fz-used">${n}</i>`).join('')}</button>`;
-    const shapes = skillChoices().filter(x => x.k[0] === 's'), jobs = skillChoices().filter(x => x.k[0] === 'u');
-    h = `
-    <div class="lo-head"><button class="lo-back">← 뒤로</button><b class="lo-title">${loMode[1] + 1}번째 기술</b></div>
-    <div class="fz-eq">${slotB(0, s, '① 기술')}<span class="fz-op">+</span>${slotB(1, L, '② 동사 · ①을 바꾼다')}<span class="fz-op">=</span>
-      <div class="fz-res"><canvas class="fz-cv" width="220" height="90"></canvas><b>${slotName(s)}</b><small>${slotDesc(s)} · 쿨 ${slotCd(s).toFixed(1)}초</small></div></div>
-    <div class="lo-cap">아래에서 골라 <b style="color:#fff">${loPart ? '②' : '①'}</b> 칸에 넣는다</div><div class="lo-cap">기본 스킬</div>
-    <div class="fz-tiles">${shapes.map(x => tile(x.k, x.s[0], SHAPES[x.s[0]].name, loPart ? s[3] === x.k : choiceKey(s) === x.k)).join('')}${loPart ? `<button class="fz-tile" data-pick="">② 비운다</button>` : ''}</div>
-    ${jobs.length ? `<div class="lo-cap">직업 스킬</div><div class="fz-tiles">${jobs.map(x => tile(x.k, slotIcon(x.s), uniqueDef(x.s[2]).name, loPart ? s[3] === x.k : choiceKey(s) === x.k)).join('')}</div>` : ''}
-    ${(els => els.length > 1 ? `<div class="lo-cap">성질 (마법사만 · 두 재료에 함께 붙는다)</div><div class="lo-line">${els.map(k =>
-      `<button class="lo-opt${s[1] === k ? ' on' : ''}" data-el="${k}" style="--c:${ELEMENTS[k].color}"><i></i>${ELEMENTS[k].name}<small>${ELEMENTS[k].desc}</small></button>`).join('')}</div>` : '')(Object.keys(ELEMENTS).filter(k => partOpen('el', k)))}
-    <button class="lo-go">완료</button>`; }
-  else h = `
-    <div class="lo-head"><button class="lo-back">← 뒤로</button><b class="lo-title">궁극기</b></div>
-    <div class="lo-rule">${u.names.map((n, i) => '①②③'[i] + ' ' + n).join(' → ')} 순서로 크게 터진다${u.els.some(k => k !== 'none') ? ', ' + u.els.filter(k => k !== 'none').map(k => `<em style="color:${ELEMENTS[k].color}">${ELEMENTS[k].name}</em>`).join(' + ') + ' 효과가 모두 붙는다' : ''} (위력 ×${ultMulNow()})</div>
-    <canvas class="ds-cv" data-ult="1"></canvas>
-    <div class="lo-row">${ul.map((s, i) => `<button class="lo-slot${i === loUlt ? ' on' : ''}" data-ui="${i}" style="--c:${ELEMENTS[s[1]].color}"><span class="lo-num">재료 ${i + 1}</span><span data-ic="${slotIcon(s)},${s[1]},22"></span><b>${slotName(s)}</b></button>`).join('')}</div>
-    <div class="lo-cap">재료 ${loUlt + 1}에 넣을 것</div>
-    ${picker(ul[loUlt])}
-    <div class="lo-foot"><div class="lo-namerow"><input class="lo-in" maxlength="12" placeholder="궁극기 이름"><button class="lo-opt lo-rec">추천</button></div>
-    <button class="lo-go">완료</button></div>`;
-  LO.innerHTML = `<div class="lo-wrap${loMode && loMode[0] === 'ult' ? ' ult' : ''}">${h}</div>`;
+  const sk = LOADOUT.skills, ul = LOADOUT.ult, F = loFocus, isU = F === 3, j = PROG.job || 'knight';
+  const ic = (m, el, z) => m ? `<span class="wk-ic" data-ic="${slotIcon(m)},${el},${z}"></span>` : `<span class="wk-ic wk-empty" style="width:${z}px;height:${z}px">?</span>`;
+  // 왼쪽: 칸 목록
+  const keyOf = i => PC.on ? ['Q', 'E', 'R', 'F'][i] : ['1', '2', '3', '궁'][i];
+  const rows = sk.map((s, i) => `<button class="wk-row${F === i ? ' on' : ''}" data-focus="${i}"><span class="wk-key">${keyOf(i)}</span>
+      <span class="wk-ics">${ic(s, s[1], 26)}<i class="wk-plus">+</i>${ic(linkMove(s), s[1], 26)}</span>
+      <span class="wk-txt"><b>${slotName(s)}</b><small>${rowSub(s)}</small></span></button>`).join('')
+    + `<button class="wk-row ult${isU ? ' on' : ''}" data-focus="3"><span class="wk-key">${keyOf(3)}</span><span class="wk-ics"><span class="wk-ic" data-ult></span></span>
+      <span class="wk-txt"><b>${esc(LOADOUT.ultName || '이름 없는 궁극기')}</b><small>궁극기 · 위력 ×${ultMulNow()} · 쿨 길다</small></span></button>`;
+  // 오른쪽: 고른 칸 고치기
+  let ed;
+  const usedAt = k => sk.map((o, i) => i !== F && (choiceKey(o) === k || o[3] === k) ? i + 1 : 0).filter(Boolean);
+  if (!isU) {
+    const s = sk[F], L = linkMove(s), c = ELEMENTS[s[1]].color, sumA = sumJob() && !s[2] && SUM_SHAPES.includes(s[0]);
+    const sock = (i, m, lab) => `<button class="wk-sock${loPart === i ? ' on' : ''}" data-part="${i}" style="--c:${c}"><small>${lab}</small>
+      <span class="wk-sk">${ic(m, s[1], 28)}<b>${m ? moveName(m) : '비어 있음'}</b></span></button>`;
+    const tile = (k, icon, name, sub, on) => `<button class="wk-tile${on ? ' on' : ''}" data-pick="${k}" style="--c:${c}">${icon ? `<span class="wk-ic" data-ic="${icon},${s[1]},26"></span>` : '<span class="wk-ic wk-empty" style="width:26px;height:26px">–</span>'}
+      <span class="wk-tt"><b>${name}${usedAt(k).map(n => `<i class="fz-used">${n}</i>`).join('')}</b><small>${sub}</small></span></button>`;
+    const ch = skillChoices();
+    const tiles = ch.map(x => {
+      const isJob = x.k[0] === 'u', nm = isJob ? uniqueDef(x.s[2]).name : SHAPES[x.s[0]].name, icon = isJob ? slotIcon(x.s) : x.s[0];
+      if (loPart === 0) { const t = isJob ? [s[0], s[1], x.s[2]] : [x.s[0], s[1], null], cst = slotCost(t);
+        return tile(x.k, icon, nm, `쿨 ${moveCd(t).toFixed(1)}초${sumJob() ? cst ? ` · ${cst}칸` : ' · 칸 안 씀' : ''}`, choiceKey(s) === x.k); }
+      const t = [s[0], s[1], s[2], x.k], fk = fusedOf(t);
+      return tile(x.k, icon, nm, fk ? `→ ${fusedName(fk)} · 2칸` : `→ ${VERB_SHORT[verbOf(linkMove(t)).id] || verbOf(linkMove(t)).name}`, s[3] === x.k); }).join('')
+      + (loPart === 1 ? tile('', null, '② 비우기', '①만 쓴다', !s[3]) : '');
+    const fk = fusedOf(s), resSub = [`쿨 ${slotCd(s).toFixed(1)}초`, powerOf(s) ? `위력 ${powerOf(s)}` : '', sumJob() ? (slotCost(s) ? `${slotCost(s)}칸` : '칸 안 씀') : ''].filter(Boolean).join(' · ');
+    ed = `<div class="wk-eq">${sock(0, s, '① 기술')}<i class="wk-op">+</i>${sock(1, L, sumA ? '② 섞을 소환' : '② ①을 바꾼다')}<i class="wk-op">=</i>
+        <div class="wk-res"><small>${fk ? '섞인 소환수' : L ? '합체' : '결과'}</small><b>${slotName(s)}</b><span>${resSub}</span></div></div>
+      <canvas class="wk-cv"></canvas>
+      <div class="wk-desc">${slotDesc(s)}${!L ? `<span class="wk-dim"> ${sumA ? '②에 소환 기술을 넣으면 둘이 섞여 큰 소환수가 된다(2칸).' : '②를 채우면 ①이 바뀐다.'}</span>` : ''}${rxHint(s) ? `<span class="wk-dim"> 반응: ${rxHint(s)}</span>` : ''}</div>
+      <div class="wk-cap">${loPart ? '② 칸에 넣을 것' : '① 칸에 넣을 것'}</div><div class="wk-tiles">${tiles}</div>${elRow(s)}${lockedHint()}`;
+  } else {
+    const cur = ul[loUlt], c = ELEMENTS[cur[1]].color;
+    const tiles = skillChoices().map(x => { const isJob = x.k[0] === 'u', nm = isJob ? uniqueDef(x.s[2]).name : SHAPES[x.s[0]].name, icon = isJob ? slotIcon(x.s) : x.s[0];
+      return `<button class="wk-tile${choiceKey(cur) === x.k ? ' on' : ''}" data-pick="${x.k}" style="--c:${c}"><span class="wk-ic" data-ic="${icon},${cur[1]},26"></span><span class="wk-tt"><b>${nm}</b><small>${isJob ? '직업 기술' : '기초 기술'}</small></span></button>`; }).join('');
+    ed = `<div class="wk-eq">${ul.map((m, i) => `<button class="wk-sock${i === loUlt ? ' on' : ''}" data-ui="${i}" style="--c:${ELEMENTS[m[1]].color}"><small>재료 ${i + 1}</small><span class="wk-sk">${ic(m, m[1], 28)}<b>${moveName(m)}</b></span></button>`).join('<i class="wk-op">·</i>')}</div>
+      <canvas class="wk-cv"></canvas>
+      <div class="wk-desc">${ultDesc()}<span class="wk-dim"> 위력 ×${ultMulNow()}. 쿨이 길고, 저스트 회피로 줄어든다.</span></div>
+      <div class="wk-name"><input class="lo-in" maxlength="12" placeholder="궁극기 이름"><button class="wk-btn lo-rec">추천</button></div>
+      <div class="wk-cap">재료 ${loUlt + 1}에 넣을 것</div><div class="wk-tiles">${tiles}</div>${elRow(cur)}`;
+  }
+  LO.innerHTML = `<div class="wk${sumJob() && isNecro() ? ' necro' : ''}"><div class="wk-top"><b class="wk-title">공방</b><span class="wk-job">${jobTitle()} · Lv${curLv()}</span>${summonBar()}<button class="wk-btn wk-close">닫기</button></div>
+    <div class="wk-body"><div class="wk-left">${rows}</div><div class="wk-right">${ed}</div></div></div>`;
   LO.querySelectorAll('[data-ic]').forEach(el => { const [sh, e, z] = el.dataset.ic.split(','); el.appendChild(iconCanvas(sh, [e], +z)); });
-  const ui = LO.querySelector('[data-ult]'); if (ui) ui.appendChild(iconCanvas(u.icon, u.els, 34));
-  const cur = !loMode ? null : loMode[0] === 'skills' ? sk[loMode[1]] : ul[loUlt];
+  LO.querySelectorAll('[data-ult]').forEach(el => { const u = ultParts(); el.appendChild(iconCanvas(u.icon, u.els, 26)); });
   const inp = LO.querySelector('.lo-in');
-  if (inp) { inp.value = LOADOUT.ultName || ''; inp.oninput = () => { LOADOUT.ultName = inp.value; };
-    LO.querySelector('.lo-rec').onclick = () => { const s = ultSuggest(); inp.value = LOADOUT.ultName = s[loSug++ % s.length]; }; }
-  const go = m => { if (inp) LOADOUT.ultName = inp.value.trim(); loMode = m; renderLoadout(); };
-  LO.querySelectorAll('[data-slot]').forEach(b => b.onclick = () => { loPart = 0; go(['skills', +b.dataset.slot]); });
-  LO.querySelectorAll('[data-part]').forEach(b => b.onclick = () => { loPart = +b.dataset.part; renderLoadout(); });
-  const uo = LO.querySelector('[data-ultopen]'); if (uo) uo.onclick = () => { loUlt = 0; go(['ult']); };
-  LO.querySelectorAll('[data-ui]').forEach(b => b.onclick = () => { loUlt = +b.dataset.ui; go(['ult']); });
-  LO.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => { const k = b.dataset.pick;
-    if (loMode[0] === 'skills' && loPart === 1) { if (k) cur[3] = k; else cur.length = Math.min(cur.length, 3); return renderLoadout(); }
+  if (inp) { inp.value = LOADOUT.ultName || ''; inp.oninput = () => { LOADOUT.ultName = inp.value; const r = LO.querySelector('.wk-row.ult b'); if (r) r.textContent = inp.value || '이름 없는 궁극기'; };
+    LO.querySelector('.lo-rec').onclick = () => { const s = ultSuggest(); inp.value = LOADOUT.ultName = s[loSug++ % s.length]; inp.oninput(); }; }
+  const re = () => { if (inp) LOADOUT.ultName = inp.value.trim(); renderLoadout(); };
+  LO.querySelectorAll('[data-focus]').forEach(b => b.onclick = () => { loFocus = +b.dataset.focus; loPart = 0; loUlt = 0; re(); });
+  LO.querySelectorAll('[data-part]').forEach(b => b.onclick = () => { loPart = +b.dataset.part; re(); });
+  LO.querySelectorAll('[data-ui]').forEach(b => b.onclick = () => { loUlt = +b.dataset.ui; re(); });
+  LO.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => { const k = b.dataset.pick, cur = isU ? ul[loUlt] : sk[F];
+    if (!isU && loPart === 1) { if (k) cur[3] = k; else cur.length = Math.min(cur.length, 3); return re(); }
     const [t, v] = k.split(/:(.*)/); if (t === 's') { cur[0] = v; cur[2] = null; } else { cur[0] = 'bolt'; cur[2] = v; }
-    if (loMode[0] === 'skills') loPart = !cur[3] ? 1 : 0; renderLoadout(); });   // 첫 스킬을 고르면 바로 ② 고르기로
-  LO.querySelectorAll('[data-el]').forEach(b => b.onclick = () => { cur[1] = b.dataset.el; renderLoadout(); });
-  { const colOf = el => ELEMENTS[el].color === '#c9cfdc' ? '#9cc4ff' : ELEMENTS[el].color, pa = x => x[2] ? PREV_JOB[actOf(x)][0] : x[0], pb = x => x[2] ? PREV_JOB[actOf(x)][1] : x[0];
-    LO.querySelectorAll('.ds-cv').forEach(cv => { const W = cv.clientWidth || 300, H = cv.clientHeight || 96; cv.width = W * 2; cv.height = H * 2; const g = cv.getContext('2d'), t0 = performance.now(), ult = cv.dataset.ult === '1', fs = ult ? null : sk[loFocus];
-      const loop = () => { if (!cv.isConnected || LO.style.display === 'none') return; const t = (performance.now() - t0) / 1000; g.setTransform(2, 0, 0, 2, 0, 0);
-        if (ult) { const U = ultParts(); ART.ultPreview(g, W, H, U.moves.map(pa), U.els.map(colOf), t); }
-        else { const L = linkMove(fs); ART.fusePreview(g, W, H, pa(fs), L ? pb(L) : null, t, colOf(fs[1])); }
-        requestAnimationFrame(loop); };
-      loop(); }); }
-  const cv = LO.querySelector('.fz-cv');
-  if (cv) { cv.width = cv.clientWidth || 220; cv.height = cv.clientHeight || 64; const g = cv.getContext('2d'), L = linkMove(cur), a = cur[2] ? PREV_JOB[actOf(cur)][0] : cur[0], t0 = performance.now();
-    const loop = () => { if (!cv.isConnected || LO.style.display === 'none') return;
-      if (a) ART.fusePreview(g, cv.width, cv.height, a, L ? (L[2] ? PREV_JOB[actOf(L)][1] : L[0]) : null, (performance.now() - t0) / 1000, ELEMENTS[cur[1]].color === '#c9cfdc' ? '#9cc4ff' : ELEMENTS[cur[1]].color);
-      else { g.fillStyle = '#0b0d14'; g.fillRect(0, 0, cv.width, cv.height); }
-      requestAnimationFrame(loop); };
+    if (!isU && !cur[3]) loPart = 1;   // ①을 고르면 바로 ② 차례
+    else if (isU) loUlt = Math.min(2, loUlt + 1);
+    re(); });
+  LO.querySelectorAll('[data-el]').forEach(b => b.onclick = () => { (isU ? ul[loUlt] : sk[F])[1] = b.dataset.el; re(); });
+  LO.querySelector('.wk-close').onclick = closeLoadout;
+  const cv = LO.querySelector('.wk-cv');
+  if (cv) { const W = cv.clientWidth || 300, H = cv.clientHeight || 70; cv.width = W * 2; cv.height = H * 2; const g = cv.getContext('2d'), t0 = performance.now();
+    const loop = () => { if (!cv.isConnected || LO.style.display === 'none') return; g.setTransform(2, 0, 0, 2, 0, 0); try { forgePreview(g, W, H, (performance.now() - t0) / 1000); } catch (e) {} requestAnimationFrame(loop); };
     loop(); }
-  LO.querySelectorAll('[data-focus]').forEach(b => b.onclick = () => { const i = +b.dataset.focus; if (i === loFocus) return LO.querySelector('[data-edit]').onclick(); loFocus = i; renderLoadout(); });
-  const ed = LO.querySelector('[data-edit]'); if (ed) ed.onclick = () => { if (loFocus === 3) { loUlt = 0; go(['ult']); } else { loPart = 0; go(['skills', loFocus]); } };
-  const back = LO.querySelector('.lo-back'); if (back) back.onclick = () => go(null);
-  LO.querySelector('.lo-go').onclick = () => { if (loMode) return go(null);
-    saveLoadout(); LO.style.display = 'none'; S.paused = false; };
 }
-function openLoadout() { S.paused = true; loMode = null; sanitizeLoadout(); renderLoadout(); LO.style.display = 'flex'; }
+function closeLoadout() { const inp = LO.querySelector('.lo-in'); if (inp) LOADOUT.ultName = inp.value.trim(); saveLoadout(); LO.style.display = 'none'; S.paused = false; }
+function openLoadout() { S.paused = true; loMode = null; loPart = 0; loUlt = 0; sanitizeLoadout(); renderLoadout(); LO.style.display = 'flex'; }
+// 키보드: 1~4(또는 Q E R F)로 칸 고르기, ←→로 ①② 바꾸기, Esc·Enter로 닫기
+addEventListener('keydown', e => {
+  if (LO.style.display !== 'flex' || (e.target && e.target.tagName === 'INPUT' && e.code !== 'Escape' && e.code !== 'Enter')) return;
+  const n = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3, KeyQ: 0, KeyE: 1, KeyR: 2, KeyF: 3 }[e.code];
+  if (n != null) { loFocus = n; loPart = 0; loUlt = 0; renderLoadout(); }
+  else if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') { const d = e.code === 'ArrowLeft' ? -1 : 1; if (loFocus === 3) loUlt = (loUlt + d + 3) % 3; else loPart = loPart ? 0 : 1; renderLoadout(); }
+  else if (e.code === 'ArrowUp' || e.code === 'ArrowDown') { loFocus = (loFocus + (e.code === 'ArrowUp' ? 3 : 1)) % 4; loPart = 0; loUlt = 0; renderLoadout(); }
+  else if (e.code === 'Escape' || e.code === 'Enter') closeLoadout();
+  else return;
+  e.preventDefault(); e.stopImmediatePropagation();
+}, true);
 
 // 사원: 직업 트리. 맨 위 세 칸 = 기본 직업 / 전직(지금 단계) / 섞은 직업. 아래 룬을 누르면 오른쪽에 설명이 뜬다.
 // 가진 전직서·이름 조각 목록은 여기 두지 않는다(가방에서 본다). 막힌 칸은 "무엇을 하려면 무엇이 필요하다"만.

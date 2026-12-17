@@ -872,7 +872,9 @@ function drawHud() {
     if (icon) HUD.skill(g, b.x, b.y, b.r, icon[0], icon[1], ready);
     else if (b.id === 'act') { g.fillStyle = b.locked ? 'rgba(170,160,140,0.4)' : 'rgba(232,222,200,0.9)'; g.font = `${Math.round(b.r * 0.34)}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(b.label, b.x, b.y + 1); g.textBaseline = 'alphabetic'; }
     else HUD.glyph(g, b.id, b.x, b.y, b.r, ready, S.potions);
-    if (b.slot !== undefined && p.silenced > 0) ART.seal(g, b.x, b.y, b.r, S.t);   // 침묵: 기술 칸이 봉인된다
+    if (b.slot !== undefined && p.silenced > 0) ART.seal(g, b.x, b.y, b.r, S.t);
+    if (b.slot !== undefined && PROG.job === 'summoner' && typeof slotCost === 'function') { const n = slotCost(LOADOUT.skills[b.slot]);   // v8.9 소환 기술: 몇 칸을 쓰는지 버튼 위에 마름모
+      for (let k = 0; k < n; k++) { const x = b.x + (k - (n - 1) / 2) * 11, y = b.y - b.r - 1; g.save(); g.translate(x, y); g.rotate(Math.PI / 4); g.fillStyle = '#060608'; g.fillRect(-5, -5, 10, 10); g.fillStyle = isNecro() ? '#7fe0d0' : '#ff9ad0'; g.fillRect(-3.5, -3.5, 7, 7); g.restore(); } }   // 침묵: 기술 칸이 봉인된다
     if (frac > 0) HUD.cool(g, b.x, b.y, b.r, frac, left);   // 쿨타임: 남은 만큼 어둡게 덮고 남은 초
     if (b.id === 'ult' && S.ultPulse > 0) { g.strokeStyle = `rgba(255,211,106,${S.ultPulse / 0.6})`; g.lineWidth = 4; g.beginPath(); g.arc(b.x, b.y, b.r + 6 + (0.6 - S.ultPulse) * 20, 0, 7); g.stroke(); }
 

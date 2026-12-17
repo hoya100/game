@@ -2,7 +2,7 @@
 // Network first: when online, players always get the newest files (and the cache is refreshed).
 // When offline, the last copy that was played is served from the cache.
 // Bump VERSION when releasing to drop old caches.
-const VERSION = 'nc-v7';
+const VERSION = 'nc-v8';
 const CORE = ['./', './index.html', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
 

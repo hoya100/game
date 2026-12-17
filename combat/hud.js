@@ -228,7 +228,8 @@ const HUD = (() => {
     if (typeof summonCap === 'function' && PROG.job === 'summoner' && S) {   // v8.5 계약 칸: 찬 칸은 분홍(네크로는 푸른) 마름모, 빈 칸은 테두리만
       const cap = summonCap(), used = Math.min(cap, capUsed()), col = isNecro() ? '#7fe0d0' : '#ff9ad0', x0 = X + 62, y0 = 72;
       for (let i = 0; i < cap; i++) { const x = x0 + i * 13; g.fillStyle = '#060608'; g.fillRect(x - 1, y0 - 1, 10, 10);
-        g.fillStyle = i < used ? col : '#3a3440'; g.fillRect(x + 3, y0, 2, 8); g.fillRect(x, y0 + 3, 8, 2); g.fillRect(x + 1, y0 + 1, 6, 6);
+        const fl = S.t - (S.capFlash ?? -9) < 0.7 && Math.sin((S.t - S.capFlash) * 30) > 0; g.fillStyle = fl ? '#ffb060' : i < used ? col : '#3a3440';   // v8.9 칸이 넘쳐 소환수가 돌아가면 주황으로 깜박인다
+         g.fillRect(x + 3, y0, 2, 8); g.fillRect(x, y0 + 3, 8, 2); g.fillRect(x + 1, y0 + 1, 6, 6);
         if (i >= used) { g.fillStyle = '#060608'; g.fillRect(x + 2, y0 + 2, 4, 4); } }
       if (isNecro()) { const x = x0 + cap * 13 + 6;   // 망자 군단 수: 작은 두개골 + 숫자
         g.fillStyle = '#d8d4c4'; g.fillRect(x, y0, 8, 6); g.fillRect(x + 2, y0 + 6, 4, 2); g.fillStyle = '#060608'; g.fillRect(x + 1, y0 + 2, 2, 2); g.fillRect(x + 5, y0 + 2, 2, 2);
