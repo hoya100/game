@@ -225,6 +225,11 @@ const HUD = (() => {
       const c = memo('soul', () => art(['.l.', 'lml', '.d.'], SP));
       g.globalAlpha = held ? 1 : 0.45; blit(g, c, X + 6, 69); g.globalAlpha = 1;
       num(g, String(held), X + 16, 70, 2, held ? 'white' : 'dim', 'left'); }   // 지닌 숙련: 도트 숫자
+    if (typeof summonCap === 'function' && PROG.job === 'summoner' && S) {   // v8.5 계약 칸: 찬 칸은 분홍(네크로는 푸른) 마름모, 빈 칸은 테두리만
+      const cap = summonCap(), used = Math.min(cap, capUsed()), col = isNecro() ? '#7fe0d0' : '#ff9ad0', x0 = X + 62, y0 = 72;
+      for (let i = 0; i < cap; i++) { const x = x0 + i * 13; g.fillStyle = '#060608'; g.fillRect(x - 1, y0 - 1, 10, 10);
+        g.fillStyle = i < used ? col : '#3a3440'; g.fillRect(x + 3, y0, 2, 8); g.fillRect(x, y0 + 3, 8, 2); g.fillRect(x + 1, y0 + 1, 6, 6);
+        if (i >= used) { g.fillStyle = '#060608'; g.fillRect(x + 2, y0 + 2, 4, 4); } } }
   }
   function pause(g, b) {
     const c = memo('pause', () => art(['.mmmmm.', 'm.....d', 'm.l.l.d', 'm.l.l.d', 'm.l.l.d', 'm.....d', '.ddddd.'].map(r => r.replace(/\./g, (m, i) => 'k')).map((r, j) => (j === 0 || j === 6) ? r.replace(/^k|k$/g, '.') : r), SP));

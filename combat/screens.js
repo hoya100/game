@@ -140,7 +140,7 @@ function shrineNodes() {
   Object.keys(J.shapes).forEach(l => add('sh' + l, { icon: J.shapes[l], els: [el], lv: +l, title: SHAPES[J.shapes[l]].name, cap: '기초 기술', got: lv >= l, desc: SHAPES[J.shapes[l]].desc + '.', need: needLv(l) }));
   Object.keys(J.skills).forEach(l => { const k = J.skills[l]; add('sk' + l, { icon: 'J:' + k.act, els: [el], lv: +l, title: k.name, cap: `직업 기술 · 쿨 ${k.cd}초`, got: lv >= l, desc: k.desc + '.', need: needLv(l) }); });
   add('pa', { icon: 'passive', els: ['none'], title: '타고난 힘', cap: '패시브', got: true, desc: J.passive + '.' });
-  [10, 15].forEach(l => { const opts = l === 10 ? J.train[10] : TRAIN15, o = opts.find(x => x.id === tr[l]);
+  [10, 15].forEach(l => { const opts = l === 10 ? J.train[10] : J.train[15] || TRAIN15, o = opts.find(x => x.id === tr[l]);
     add('tr' + l, { icon: 'train', els: ['none'], lv: l, title: o ? '단련: ' + o.name : '단련', cap: `Lv${l} 단련 · 언제든 고쳐 익힐 수 있다`, got: lv >= l && !!o, open: lv >= l && !o,
       desc: o ? o.desc + '.' : '둘 가운데 하나를 몸에 익힌다.', need: needLv(l), train: l, opts }); });
   // 전직(2단 → 3단 섞임 → 4단 별칭 → 5단 진명)
@@ -204,7 +204,7 @@ function renderShrine() {
   if (inp) { SH.querySelectorAll('[data-sug]').forEach(b => b.onclick = () => { inp.value = b.dataset.sug; });
     SH.querySelector('[data-true]').onclick = () => { const v = inp.value.trim().slice(0, NAME_CFG.maxLen); if (!v || !aliasOn()) return; PROG.trueName[j] = v; saveProg(); SND.play('level'); renderShrine(); }; }
 }
-const tierDesc = t => `체력 +${Math.round((t.hp - 1) * 100)}%, 공격 +${Math.round((t.atk - 1) * 100)}%, 기술 +${Math.round((t.skill - 1) * 100)}%, 궁극기 +${Math.round((t.ult - 1) * 100)}%, 쿨 -${Math.round((1 - t.cd) * 100)}%, 이동 +${Math.round((t.move - 1) * 100)}%`;
+const tierDesc = t => PROG.job === 'summoner' ? `계약 칸 +1, 체력(소환수도) +${Math.round((t.hp - 1) * 100)}%, 궁극기 +${Math.round((t.ult - 1) * 100)}%, 쿨 -${Math.round((1 - t.cd) * 100)}%, 이동 +${Math.round((t.move - 1) * 100)}%` : `체력 +${Math.round((t.hp - 1) * 100)}%, 공격 +${Math.round((t.atk - 1) * 100)}%, 기술 +${Math.round((t.skill - 1) * 100)}%, 궁극기 +${Math.round((t.ult - 1) * 100)}%, 쿨 -${Math.round((1 - t.cd) * 100)}%, 이동 +${Math.round((t.move - 1) * 100)}%`;
 const esc = t => String(t).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 function openShrine() { if (!PROG.job) return openCreate(); S.paused = true; shSel = null; shPend = null; renderShrine(); SH.style.display = 'flex'; }
 

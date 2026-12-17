@@ -266,18 +266,40 @@ const JOBS = {
   // 균형: 소환수를 모두 채웠을 때 화력 ≈ 기사 기본 공격 수준. 소환수는 맞으면 죽고 다시 불러야 한다. 체력 85%, 골렘은 보스를 끌지 못함.
   summoner: { name: '소환사', fam: '소환', color: '#ff9ad0', atkDesc: '표식 화살(아주 약함): 맞힌 적을 모든 소환수가 노리고, 소환수 피해 +30%',
               attack: { kind: 'command', dmg: 3, cd: 0.45, speed: 480 }, hpMul: 0.85,
-              passive: '계약 골렘이 늘 함께한다(쓰러지면 8초 뒤 돌아온다). 소환수는 멀어지면 곁으로 순간이동한다', shapes: { 1: 'sprite', 3: 'fist', 7: 'charge' },
+              passive: '수호수가 늘 함께한다(Lv1~4 골렘, 전직하면 바뀐다). 계약 칸 Lv1 1 · Lv5 2 · Lv10 3 · 별칭 4 · 진명 5. 소환수는 멀어지면 곁으로 순간이동한다', shapes: { 1: 'sprite', 3: 'fist', 7: 'charge' },
               skills: { 1: { name: '골렘 도발', act: 'taunt', cd: 10, desc: '4초 동안 주변 적이 골렘만 노린다. 골렘이 받는 피해 절반' },
                         5: { name: '골렘 거대화', act: 'golemUp', cd: 14, desc: '골렘을 살리고 8초 동안 키운다. 위력 2배' },
                         10: { name: '정령왕', act: 'king', cd: 20, desc: '8초 동안 정령왕이 나와 표식 붙은 적 자리를 크게 터뜨린다' } },
-              train: { 10: [{ id: 'a', name: '군세', desc: '계약 소환수 자리 +1(넓게)' }, { id: 'b', name: '바위', desc: '골렘 체력 +50%, 골렘 위력 +50%(깊게)' }] } },
+              train: { 10: [{ id: 'a', name: '군세', desc: '계약 칸 +1(넓게)' }, { id: 'b', name: '바위', desc: '수호수 체력 +50%, 위력 +50%(깊게)' }],
+                       15: [{ id: 'a', name: '군세 Ⅱ', desc: '계약 칸 +1(넓게)' }, { id: 'b', name: '큰 계약', desc: '계약 소환수 위력 +25%(깊게)' }] } },
 };
-// v8.4 소환수 수치. 무적 봇으로 1단계 보스 30초 피해를 재서 맞춤: 기사·마법사·도적 ≈ 410~650, 소환사(소환수 셋) ≈ 490~800.
+// v8.5 소환수 수치(summon.js). 무적 봇으로 1단계 보스 30초 피해를 재서 맞춤(다른 직업 ≈ 410~650).
 // 소환사는 구르는 동안에도 소환수가 싸우는 대신, 소환수가 죽으면 다시 불러야 하고 본인은 거의 못 친다.
-const SUMMON = { golemHp: 120, golemDmg: 5, golemCd: 1.1, golemSpeed: 80, golemWalk: 140, respawn: 8, taunt: 260, markTime: 4, markMul: 1.3, rockMul: 1.5, fistHeal: 0.3,
-  cap: 2, engage: 330, tpDist: 440, stuckDist: 160, tpCd: 2.5,   // 소환사 곁 330 안의 적만 쫓는다. 440 넘게 멀어지거나 막히면 순간이동(소환수마다 2.5초 쿨)
-  bossTaken: 0.5,   // 보스방에선 소환수가 받는 피해 절반(보스 광역기에 금방 녹지 않게)
-  wisp: { hp: 40, dmg: 3, cd: 0.8, range: 360, speed: 260 }, beast: { hp: 60, dmg: 3.5, cd: 0.7, speed: 230 } };
+const SUMMON = { markTime: 4, markMul: 1.3, rockMul: 1.5, fistHeal: 0.3, bigPact: 1.25, taunt: 260,
+  engage: 330, tpDist: 440, stuckDist: 160, tpCd: 2.5,   // 소환사 곁 330 안의 적만 쫓는다. 440 넘게 멀어지거나 막히면 순간이동(소환수마다 2.5초 쿨)
+  bossTaken: 0.35,   // 보스방에선 소환수가 받는 피해 절반(보스 광역기에 금방 녹지 않게)
+  raiseLife: 20, twinBack: 8,
+  // 수호수: 칸을 쓰지 않고 늘 곁에. Lv1~4 골렘, Lv5 전직하면 바뀐다
+  guardOf: { elemnt: 'treant', golemer: 'fortress', tamer: 'stag', necro: 'wraith' },
+  guard: {
+    golem:    { name: '골렘', short: '골렘', hp: 120, dmg: 5, cd: 1.1, speed: 80, walk: 140, R: 18, respawn: 8, spCd: 99, fist: '골렘 주먹', fistDesc: '골렘에게 명령: 적 발밑에서 주먹이 솟고 골렘 체력 30% 회복(쓰러져 있으면 바로 일어남)' },
+    treant:   { name: '고목 정령', short: '고목', hp: 150, dmg: 4, cd: 1.2, speed: 62, walk: 130, R: 20, respawn: 8, spCd: 4, rootR: 90, rootT: 1.6, rootDmg: 6, healR: 130, heal: 3,
+                fist: '뿌리 일격', fistDesc: '고목 정령에게 명령: 표적 둘레를 뿌리로 묶고 땅에서 주먹이 솟는다. 고목 체력 30% 회복' },
+    fortress: { name: '성채 골렘', short: '성채', hp: 210, dmg: 6, cd: 1.35, speed: 60, walk: 125, R: 25, respawn: 9, spCd: 3, rockRange: 320, rockR: 55, rockDmg: 12,
+                fist: '성채의 돌', fistDesc: '성채 골렘에게 명령: 어깨의 큰 돌을 표적에게 던진다. 성채 체력 30% 회복' },
+    stag:     { name: '뿔 달린 짐승왕', short: '짐승왕', hp: 120, dmg: 5, cd: 0.9, speed: 160, walk: 170, R: 18, respawn: 8, spCd: 5, dashT: 0.32, dashSpeed: 560, dashDmg: 11, roarCd: 8, roarT: 3,
+                fist: '짐승왕의 돌진', fistDesc: '짐승왕에게 명령: 표적에게 뿔로 돌진하고 포효해 짐승 정령을 빠르게 한다. 짐승왕 체력 30% 회복' },
+    wraith:   { name: '망령기사', short: '망령기사', hp: 130, dmg: 7, cd: 1.3, speed: 95, walk: 150, R: 18, reach: 22, arc: 2.2, respawn: 5, spCd: 99, execDmg: 34,
+                fist: '처형', fistDesc: '망령기사에게 명령: 표식 찍힌 적 곁으로 건너가 대검을 내려친다. 2초 안에 쓰러지면 반드시 일어난다' } },
+  // 계약 소환수(칸 1). 해골은 쓰러진 적에서 일어나 20초 싸운다(네크로맨서)
+  kinds: {
+    wisp:       { hp: 40, dmg: 3, cd: 0.8, range: 360, speed: 260, R: 8, hover: true },
+    beast:      { hp: 60, dmg: 3.2, cd: 0.7, speed: 230, R: 11 },
+    soul:       { hp: 36, dmg: 3.2, cd: 0.8, range: 360, speed: 240, R: 8, hover: true, undead: true },
+    skel:       { hp: 55, dmg: 3.6, cd: 0.85, speed: 150, R: 11, reach: 16, undead: true },
+    skelArcher: { hp: 34, dmg: 3.2, cd: 1.1, range: 340, speed: 150, R: 10, undead: true },
+    skelBrute:  { hp: 95, dmg: 6.5, cd: 1.4, speed: 95, R: 15, reach: 6, undead: true },
+    wraith2:    { hp: 110, dmg: 4.5, cd: 1.3, speed: 95, R: 16, reach: 18, undead: true, cost: 0 } } };
 // 1차 전직(2단): Lv5에 계열마다 넷 중 하나. 한 번 고르면 바꿀 수 없다. 속성은 직업마다 고정(모든 스킬에 붙음).
 // 섞인 직업(3단, 전직서)·별칭(4단)·진명(5단)은 아직.
 const SUBS = {
@@ -297,10 +319,10 @@ const SUBS = {
     { id: 'hunter',   name: '사냥꾼',   el: 'wind',   desc: '맞은 적을 멀리 밀어낸다' },
     { id: 'blade',    name: '검무사',   el: 'flash',  desc: '공격 속도 +25%, 치명타 +15%' } ],
   summoner: [
-    { id: 'elemnt',   name: '정령술사', el: 'nature', desc: '소환수 위력 +30%' },
-    { id: 'golemer',  name: '골렘술사', el: 'earth',  desc: '골렘 체력 2배, 위력 +30%' },
-    { id: 'tamer',    name: '야수조련사', el: 'wild', desc: '계약 소환수 자리 +1, 소환수 위력 +15%' },
-    { id: 'necro',    name: '네크로맨서', el: 'death', desc: '적이 쓰러지면 그 자리에서 망령이 6초 싸운다' } ],
+    { id: 'elemnt',   name: '정령술사', el: 'nature', desc: '골렘이 고목 정령이 된다: 뿌리로 적을 묶고, 곁의 소환수를 아물게 한다' },
+    { id: 'golemer',  name: '골렘술사', el: 'earth',  desc: '골렘이 성채 골렘이 된다: 크고 단단하며, 어깨의 돌을 던진다' },
+    { id: 'tamer',    name: '야수조련사', el: 'wild', desc: '골렘이 뿔 달린 짐승왕이 된다: 뿔로 돌진하고, 포효로 짐승 정령을 빠르게 한다' },
+    { id: 'necro',    name: '네크로맨서', el: 'death', desc: '망자의 군주. 골렘이 망령기사가 되고, 쓰러진 적이 빈 칸만큼 해골로 일어나 20초 싸운다. 정령 대신 혼불·해골 창병을 부른다' } ],
 };
 // 섞인 직업(3단): 2단 직업 + "○○의 전직서"(보스가 떨군다). 두 2단 직업의 효과를 모두 갖고, 속성은 새것. Lv10부터. 한 번 섞으면 끝.
 // [2단, 2단, 3단 이름, 속성, 4단 별칭 앞부분, 별칭에 필요한 보스 번호(그 보스의 이름 조각)]
