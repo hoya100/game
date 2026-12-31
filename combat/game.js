@@ -68,7 +68,14 @@ function hitsWall(x, y, hw) {
 }
 // 축별 이동, 벽에 막히면 그 축만 멈춤. 막혔는지 반환.
 // v8.3: 한 번에 크게 움직여도(도약·당기기·넉백·느린 프레임) 얇은 벽을 건너뛰지 않게 몸 크기보다 잘게 나눠 움직인다
+// v11.4: 벽이나 문에 몸이 걸쳐 있으면(보스가 문 앞에서 나타날 때 등) 어느 쪽으로도 못 움직인다 → 가장 가까운 빈자리로 빼낸다
+function freeBody(o, hw) {
+  if (!hitsWall(o.x, o.y, hw)) return false;
+  for (let d = 4; d <= TILE * 5; d += 4) { let best = null; for (let i = 0; i < 24; i++) { const a = i / 24 * 6.2832, x = o.x + Math.cos(a) * d, y = o.y + Math.sin(a) * d; if (!hitsWall(x, y, hw)) { best = { x, y }; if (Math.sin(a) > 0.5) break; } } if (best) { o.x = best.x; o.y = best.y; return true; } }
+  return false;
+}
 function moveBody(o, dx, dy, hw) {
+  freeBody(o, hw);
   const step = Math.max(2, Math.min(hw, TILE / 2 - 1)), n = Math.min(80, Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) / step)));
   const sx = dx / n, sy = dy / n; let bx = !sx, by = !sy, blocked = false;
   for (let i = 0; i < n && !(bx && by); i++) {
@@ -110,7 +117,7 @@ function enterRoom(i) {   // 방 옮기기: 숙련·체력·쿨은 그대로, �
   stageEnter(R);
   S.summons = keepSum; keepSum.forEach(s => { const at = summonSpot(s.slot + 1); Object.assign(s, at, { tpCd: 0, lastD: 0, stuck: false }); });
   if (S.golem) Object.assign(S.golem, summonSpot(0), { tpCd: 0, lastD: 0, stuck: false });
-  if (R.boss) { S.bossSpawned = true; if (S.stage >= 3) spawnBossN(S.stage); else if (S.stage === 2) spawnBoss2(); else spawnBoss(); S.lock = S.enemies.find(e => e.kind === 'boss'); bossFightStart(); SND.boss(true); SND.play('fog'); }
+  if (R.boss) { S.bossSpawned = true; if (S.stage >= 3) spawnBossN(S.stage); else if (S.stage === 2) spawnBoss2(); else spawnBoss(); S.lock = S.enemies.find(e => e.kind === 'boss'); bossFightStart(); SND.boss(true); SND.play('fog'); S.roarT = 1.5; }
   else { SND.boss(false); if (!R.rest) nextWave(); }
 }
 // 첫 방 바닥의 희미한 새김 글(밟고 서면 화면 위쪽에 한 줄). 첫 보스를 쓰러뜨리면 사라진다
@@ -180,7 +187,7 @@ function updateBrute(e, c, dt, d, toP) {
   if (e.state === 'move') { if (d > c.reach) moveBody(e, Math.cos(toP) * c.speed * dt, Math.sin(toP) * c.speed * dt, e.r * 0.7);
     if (d < c.aggro && e.timer <= 0) { e.state = 'windup'; e.timer = c.windup; e.aim = toP;
       S.slams.push({ x: e.x + Math.cos(toP) * c.reach, y: e.y + Math.sin(toP) * c.reach, r: c.slamR, t: c.windup, max: c.windup, dmg: c.damage, src: e }); } }
-  else if (e.state === 'windup') { if (e.timer <= 0) { e.state = 'rest'; e.timer = c.rest; S.shake = Math.max(S.shake, 6); SND.play('slam'); } }
+  else if (e.state === 'windup') { if (e.timer <= 0) { e.state = 'rest'; e.timer = c.rest; S.shake = Math.max(S.shake, 6); } }
   else if (e.state === 'rest' && e.timer <= 0) { e.state = 'move'; e.timer = 0.4; }
 }
 // ---------------- 입자(불꽃·먼지·재): 타격감과 표현 ----------------
@@ -587,6 +594,7 @@ function spawnBoss() {
   const B = CFG.boss;
   S.enemies.push({ kind: 'boss', x: W / 2, y: TILE * 3, r: B.r, hp: B.hp, maxHp: B.hp, phase: 1, state: 'spawn', timer: 1.4,
     aim: 0, vx: 0, vy: 0, flash: 0, invuln: 0, count: 0, volley: 0, last: '', hitDone: false });
+  freeBody(S.enemies[S.enemies.length - 1], B.r + 6);   // 문과 겹치지 않는 자리에서 나온다
 }
 function bossCheckPhase(b) {
   if (b.gen) return genPhase(b);
@@ -618,7 +626,7 @@ function updateBoss(b, dt, d, toP) {
   } else if (b.state === 'windup') {
     const w = P2 ? B.dash.windup2 : B.dash.windup;
     if (b.timer > w * 0.3) b.aim = toP;
-    if (b.timer <= 0) { b.state = 'dash'; b.timer = B.dash.time; b.vx = Math.cos(b.aim) * B.dash.speed; b.vy = Math.sin(b.aim) * B.dash.speed; b.hitDone = false; }
+    if (b.timer <= 0) { b.state = 'dash'; SND.play('bDash'); b.timer = B.dash.time; b.vx = Math.cos(b.aim) * B.dash.speed; b.vy = Math.sin(b.aim) * B.dash.speed; b.hitDone = false; }
   } else if (b.state === 'dash') {
     const blocked = moveBody(b, b.vx * dt, b.vy * dt, b.r * 0.7);
     if (!b.hitDone && Math.hypot(p.x - b.x, p.y - b.y) < b.r + p.size / 2 && hitPlayer(B.dash.damage, b.aim)) b.hitDone = true;
@@ -645,7 +653,7 @@ function updateBoss(b, dt, d, toP) {
     if (b.timer <= 0) { b.state = 'idle'; b.timer = P2 ? B.idle2 : B.idle; }
   } else if (b.state === 'ringPrep') {
     if (b.timer <= 0) {
-      S.rings.push({ x: b.x, y: b.y, r: b.r, speed: B.ring.speed, band: B.ring.band, maxR: B.ring.maxR, damage: B.ring.damage, hitDone: false });
+      S.rings.push({ x: b.x, y: b.y, r: b.r, speed: B.ring.speed, band: B.ring.band, maxR: B.ring.maxR, damage: B.ring.damage, hitDone: false }); SND.play('wave');
       bossRest(b, B.idle2 + 0.5);
     }
   }
@@ -655,6 +663,7 @@ function updateHazards(dt) {
   // 독 늪·독 웅덩이: 밟고 있으면 독(죽지는 않음)
   for (const q of S.pools) q.t -= dt; S.pools = S.pools.filter(q => q.t > 0);
   if (S.mode === 'dungeon' && onSwamp(p.x, p.y)) { S.swampT -= dt; if (S.swampT <= 0) { S.swampT = CFG.swamp.tick; p.hp = Math.max(1, p.hp - CFG.swamp.dmg); S.edge = S.edge || { kind: 'poison', t: 0.25, max: 0.25 }; } } else S.swampT = 0;
+  if (S.roarT > 0 && (S.roarT -= dt) <= 0) SND.play('bRoar');   // 첫 등장
   for (const s of S.slams) {
     s.t -= dt;
     if (s.t <= 0) { if (s.col) burstParts(s.x + (s.arc ? Math.cos(s.a) * s.r * 0.5 : 0), s.y + (s.arc ? Math.sin(s.a) * s.r * 0.5 : 0), s.r * 0.5, 10, 'rgb(' + s.col + ')', 0.8);
@@ -814,7 +823,7 @@ function draw() {
   for (const s of S.slams) ART.slam(g, s, 1 - s.t / s.max);
   for (const h of S.rings) ART.hazRing(g, h);
   g.globalAlpha = 1; if (typeof TELL !== 'undefined') TELL.drawOver(g);   // 뒤 파일이 아직 안 읽혔을 때도 화면은 돈다
-  for (const b of S.shots) { standT(b.x, b.y, 14); ART.shot(g, b); }
+  for (const b of S.shots) { standT(b.x, b.y, 14); if (typeof TELL !== 'undefined') TELL.shotTrail(g, b); ART.shot(g, b); if (typeof TELL !== 'undefined') TELL.shotCore(g, b); }
   if (S.timeScale < 1) { screenT(); g.fillStyle = 'rgba(120,160,255,0.10)'; g.fillRect(0, 0, vw, vh); }
   if (S.fadeIn > 0) { screenT(); g.fillStyle = `rgba(0,0,0,${Math.min(1, S.fadeIn / 0.6)})`; g.fillRect(0, 0, vw, vh); }   // 방에 들어설 때 어둠에서 서서히
   screenT();

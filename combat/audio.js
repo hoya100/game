@@ -88,7 +88,7 @@ const SND = (() => {
     else if (el === 'earth' || el === 'wild') { crackle(Math.round(6 * k) + 1, 0.25, 0.05 * k, delay); noise(0.3, 'bandpass', 800, 300, 0.08 * k, 1.2, delay); }
   }
   // 폭발·터짐: 크기(k)만큼 깊고 길게 + 성질의 결
-  function burstOf(el, k) {
+  let burstOf = function (el, k) {   // v11.4 아래에서 다시 정함
     const s = Math.sqrt(k);
     thud(rv(72 / Math.pow(k, 0.25), 0.05), 0.22 * s, 0.26 * Math.min(1.4, s));
     noise(0.32 * s, 'lowpass', 900, 80, 0.2 * Math.min(1.4, s), 1, 0, 1 + k * 0.3, 0.004);
@@ -193,8 +193,130 @@ const SND = (() => {
     spiritShot() { whoosh(rv(0.15), 380, 850, 0.03, 0, 1.2); },
     totemTick() { thud(rv(105), 0.08, 0.06); crackle(2, 0.05, 0.02); },
   };
+  // ================ v11.4 위압감 있는 소리 ================
+  // 폰 스피커는 200Hz 아래를 거의 못 낸다. 낮은 소리를 살짝 찌그러뜨려 배음을 만들면 작은 스피커에서도 무겁게 들린다.
+  let curve = null;
+  const drive = () => { if (!curve) { curve = new Float32Array(513); for (let i = 0; i < 513; i++) curve[i] = Math.tanh((i / 256 - 1) * 3.2); } const w = ac.createWaveShaper(); w.curve = curve; return w; };
+  // 쿵: 높은 데서 뚝 떨어지는 낮은 음 + 찌그러진 몸통 + 뒤에 깔리는 땅 울림
+  function boom(f, dur, peak, delay = 0, w = 1.2) {
+    const t0 = ac.currentTime + delay, o = ac.createOscillator(), lp = ac.createBiquadFilter(), sh = drive(); o.type = 'sine';
+    o.frequency.setValueAtTime(f * 3.4, t0); o.frequency.exponentialRampToValueAtTime(f, t0 + 0.09); o.frequency.exponentialRampToValueAtTime(f * 0.62, t0 + dur);
+    lp.type = 'lowpass'; lp.Q.value = 0.6; lp.frequency.setValueAtTime(1500, t0); lp.frequency.exponentialRampToValueAtTime(170, t0 + dur * 0.8);
+    o.connect(sh); sh.connect(lp); env(lp, t0, 0.003, dur, peak, w); o.start(t0); o.stop(t0 + dur + 0.1);
+    noise(dur * 1.5, 'lowpass', 420, 60, peak * 0.55, 0.8, delay + 0.02, w * 1.4, 0.03, brown);
+  }
+  // 으르렁: 목이 긁히는 낮은 톱니 셋 + 거친 떨림 + 입 모양(공명 둘)
+  function growl(f, dur, peak, delay = 0, f1 = 420, f2 = 950, bend = 0.7) {
+    const t0 = ac.currentTime + delay, mix = ac.createGain(), am = ac.createGain(), n = ac.createBufferSource(), nl = ac.createBiquadFilter(), ng = ac.createGain(), sh = drive(); mix.gain.value = 0.34;
+    for (const d of [1, 1.012, 0.503]) { const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f * d * 0.85, t0); o.frequency.exponentialRampToValueAtTime(f * d * 1.12, t0 + dur * 0.25); o.frequency.exponentialRampToValueAtTime(f * d * bend, t0 + dur); o.connect(mix); o.start(t0); o.stop(t0 + dur + 0.2); }
+    am.gain.value = 0.55; n.buffer = white; n.loop = true; nl.type = 'lowpass'; nl.frequency.value = 34; ng.gain.value = 5; n.connect(nl); nl.connect(ng); ng.connect(am.gain); n.start(t0, Math.random()); n.stop(t0 + dur + 0.2);
+    mix.connect(am); am.connect(sh); const sum = ac.createGain();
+    for (const [q, k] of [[f1, 1], [f2, 0.5], [170, 0.8]]) { const b = ac.createBiquadFilter(), g = ac.createGain(); b.type = 'bandpass'; b.Q.value = 3.2; b.frequency.setValueAtTime(q * 0.75, t0); b.frequency.exponentialRampToValueAtTime(q * 1.15, t0 + dur * 0.3); b.frequency.exponentialRampToValueAtTime(q * 0.6, t0 + dur); g.gain.value = k * 1.6; sh.connect(b); b.connect(g); g.connect(sum); }
+    env(sum, t0, dur * 0.18, dur * 0.82, peak * 2.4, 1.3); noise(dur * 0.9, 'bandpass', f1 * 1.6, f1, peak * 0.5, 1.4, delay + dur * 0.05, 1.2, dur * 0.2);
+  }
+  // 낮은 합창: 여러 목소리가 '오-' 하고 부풀었다가 꺼진다
+  function choir(fs, dur, peak, delay = 0, a = 0.3) {
+    const t0 = ac.currentTime + delay, b1 = ac.createBiquadFilter(), b2 = ac.createBiquadFilter(), sum = ac.createGain(), pre = ac.createGain(); pre.gain.value = 1.1 / fs.length;
+    for (const f of fs) for (const d of [0.994, 1.007]) { const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f * d; o.connect(pre); o.start(t0); o.stop(t0 + dur + 0.2); }
+    b1.type = b2.type = 'bandpass'; b1.frequency.value = 430; b1.Q.value = 2.4; b2.frequency.value = 820; b2.Q.value = 4; pre.connect(b1); pre.connect(b2); b1.connect(sum); const g = ac.createGain(); g.gain.value = 0.5; b2.connect(g); g.connect(sum); env(sum, t0, dur * a, dur * (1 - a), peak * 2, 2);
+  }
+  // 공기가 찢기는 소리: 높은 데서 낮은 데로 긁어내리는 거친 바람
+  function tear(dur, hi, lo, peak, delay = 0) {
+    const t0 = ac.currentTime + delay, n = ac.createBufferSource(), f = ac.createBiquadFilter(), am = ac.createGain(), sh = drive(); n.buffer = white; f.type = 'bandpass'; f.Q.value = 1.1;
+    f.frequency.setValueAtTime(hi * 0.6, t0); f.frequency.exponentialRampToValueAtTime(hi, t0 + dur * 0.22); f.frequency.exponentialRampToValueAtTime(lo, t0 + dur);
+    const N = 40, c = new Float32Array(N); for (let i = 0; i < N; i++) c[i] = 0.35 + Math.random() * 0.65; am.gain.setValueAtTime(0.5, t0); am.gain.setValueCurveAtTime(c, t0 + 0.005, dur); n.connect(f); f.connect(am); am.connect(sh);
+    env(sh, t0, dur * 0.2, dur * 0.8, peak, 0.9); n.start(t0, Math.random() * 1.5); n.stop(t0 + dur + 0.1);
+  }
+  const suck = (dur, peak, delay = 0, hi = 900) => noise(0.05, 'lowpass', 160, hi, peak, 1.2, delay, 1.3, dur, brown);   // 빨려 들었다가 뚝
+  const clang = (f, peak, dur = 0.7, delay = 0) => { partials(rv(f, 0.03), [1, 1.48, 2.13, 2.76, 3.4], [1, 0.7, 0.5, 0.3, 0.15], dur, peak, delay, 1.5); noise(0.03, 'bandpass', 1900, 0, peak * 1.1, 1, delay, 0.6, 0.001); };
+  const toll = (f, peak, dur = 2.4, delay = 0) => partials(f, [0.5, 1, 1.19, 1.5, 2, 2.74, 4.1], [0.8, 1, 0.45, 0.45, 0.35, 0.2, 0.08], dur, peak, delay, 1.7);
+  const shatter = (n, span, peak, delay = 0) => { noise(0.05, 'highpass', 1500, 0, peak * 1.6, 0.7, delay, 0.8, 0.001); for (let i = 0; i < n; i++) partials(rv(1150, 0.45), [1, 1.62, 2.3], [1, 0.5, 0.25], rv(0.22, 0.4), peak * (0.35 + Math.random() * 0.65), delay + 0.01 + Math.random() ** 1.6 * span, 1.2); };
+  const thunder = (peak, dur, delay = 0) => { noise(0.05, 'bandpass', 2100, 700, peak * 1.3, 0.7, delay, 0.8, 0.001); crackle(9, 0.16, peak * 0.5, delay); tear(0.3, 2100, 260, peak * 0.7, delay + 0.01); for (const d of [0.05, 0.19, 0.4]) noise(dur * (0.5 + d), 'lowpass', 420, 60, peak * 0.8 * (1 - d), 0.8, delay + d, 1.8, 0.03, brown); };
+  const flames = (peak, dur, delay = 0) => { noise(dur, 'bandpass', 260, 760, peak, 0.6, delay, 1, dur * 0.2, brown); tear(dur * 0.8, 900, 200, peak * 0.42, delay); crackle(Math.round(10 * dur), dur, peak * 0.32, delay + 0.05); };
+  const gush = (peak, dur, delay = 0) => { noise(dur, 'bandpass', 380, 900, peak, 0.8, delay, 1.1, dur * 0.25); noise(dur * 1.2, 'lowpass', 500, 120, peak * 0.9, 0.8, delay + dur * 0.3, 1, 0.08, brown); bubbles(7, dur, peak * 0.3, delay + 0.05); };
+  const rocks = (peak, dur, delay = 0) => { noise(dur, 'lowpass', 900, 130, peak * 0.9, 0.9, delay, 1, 0.01, brown); crackle(11, dur, peak * 0.5, delay); for (let i = 0; i < 4; i++) thud(rv(120, 0.3), 0.09, peak * 0.4, delay + 0.05 + Math.random() * dur); };
+  const whisper = (n, span, peak, delay = 0) => { for (let i = 0; i < n; i++) noise(rv(0.12, 0.4), 'bandpass', rv(1500, 0.3), rv(1000, 0.3), peak * (1 + Math.random()), 4, delay + Math.random() * span, 1.8, 0.04); };
+  // 성질이 터질 때의 목소리. k = 세기
+  function voice(el, k, delay = 0) {
+    if (el === 'fire') flames(0.2 * k, 0.45 + 0.3 * k, delay);
+    else if (el === 'ice') { noise(0.05, 'bandpass', 1900, 900, 0.18 * k, 1.5, delay, 0.8, 0.001); shatter(Math.round(5 + 4 * k), 0.32, 0.05 * k, delay + 0.02); partials(rv(290), [1, 1.73, 2.61], [1, 0.5, 0.3], 0.8, 0.06 * k, delay, 1.7); }
+    else if (el === 'bolt' || el === 'flash') thunder(0.2 * k, 0.8, delay);
+    else if (el === 'wind') { tear(0.4 + 0.2 * k, 1500, 260, 0.12 * k, delay); whoosh(0.7, 200, 850, 0.16 * k, delay, 0.6); }
+    else if (el === 'holy') { toll(196, 0.07 * k, 1.5, delay); choir([196, 247, 294], 1.1, 0.12 * k, delay, 0.15); }
+    else if (el === 'dark' || el === 'curse' || el === 'shadow' || el === 'death') { growl(48, 0.7, 0.13 * k, delay, 300, 640, 0.55); whisper(4, 0.5, 0.035 * k, delay + 0.05); }
+    else if (el === 'poison' || el === 'plague') { gush(0.1 * k, 0.4, delay); bubbles(8, 0.6, 0.07 * k, delay); }
+    else if (el === 'blood') { gush(0.13 * k, 0.3, delay); thud(64, 0.12, 0.2 * k, delay); thud(58, 0.16, 0.16 * k, delay + 0.17); }
+    else if (el === 'earth' || el === 'wild') rocks(0.2 * k, 0.45, delay);
+    else if (el === 'nature') { grind(0.4, 0.16 * k, delay); crackle(8, 0.35, 0.07 * k, delay); }
+    else { tone('sine', 175, 98, 0.5, 0.09 * k, delay, 1.7, 0.01); tone('sine', 263, 147, 0.5, 0.045 * k, delay, 1.7, 0.01); }
+  }
+  const BST = () => drone && typeof S !== 'undefined' && S.mode === 'dungeon' ? S.stage : 0;   // 보스와 싸우는 중이면 단계 번호
+  const old = { throwShot: SFX.throwShot, wave: SFX.wave, summon: SFX.summon, tell: SFX.tell };
+  burstOf = function (el, k) { const s = Math.min(1.7, Math.sqrt(k)); boom(rv(62 / Math.pow(k, 0.25), 0.05), 0.3 * s + 0.12, 0.24 * s); noise(0.3 * s, 'lowpass', 1300, 90, 0.14 * s, 1, 0, 1.2, 0.003); voice(el, Math.min(2.2, 1.1 * s), 0.01); };
+  Object.assign(SFX, {
+    // ---- 내 기술 ----
+    launch() { const el = ARG.el || 'none', k = Math.min(1.5, 0.75 + (ARG.n || 1) * 0.09); whoosh(0.3, 240, 1150, 0.1 * k); boom(92, 0.16, 0.1 * k); voice(el, 0.85 * k, 0.02); },
+    cleave() { tear(rv(0.3, 0.08), rv(1700), 240, 0.13); whoosh(0.42, 170, 760, 0.13, 0, 0.6); clang(rv(230), 0.03, 0.5, 0.05); boom(74, 0.24, 0.16, 0.12); if (ARG.el && ARG.el !== 'none') voice(ARG.el, 0.5, 0.09); },
+    spin() { for (let i = 0; i < 3; i++) { whoosh(0.3, 210 + i * 30, 950 + i * 160, 0.22, i * 0.14); tear(0.18, 1500, 380, 0.1, i * 0.14 + 0.03); } clang(210, 0.03, 0.6, 0.08); },
+    blade() { const n = Math.min(4, ARG.n || 1); for (let i = 0; i < Math.min(3, n); i++) { whoosh(rv(0.16), rv(560), rv(1900), 0.12, i * 0.045, 1.2); partials(rv(980, 0.08), [1, 1.52, 2.2], [1, 0.5, 0.2], 0.26, 0.04, i * 0.045 + 0.02, 1.4); } },
+    dash() { boom(80, 0.2, 0.17); tear(0.28, 1500, 300, 0.09, 0.02); whoosh(0.34, 260, 1200, 0.15); },
+    circle() { const d = Math.min(1.4, Math.max(0.3, ARG.d || 0.8)); choir([110, 165], 0.35, 0.09, 0, 0.8); suck(d * 0.85, 0.14, 0, 1300); tone('sine', 82, 124, 0.25, 0.07, 0, 1.6, d * 0.85); },
+    meteor() { suck(1.1, 0.2, 0, 700); tear(0.8, 1100, 160, 0.09, 0.35); growl(41, 1.1, 0.09, 0.1, 260, 520, 0.6); },
+    storm() { thunder(0.2, 1.4); whoosh(1.3, 190, 760, 0.1, 0.1, 0.6); },
+    blink() { suck(0.15, 0.13, 0, 1500); boom(100, 0.18, 0.13, 0.17); tone('sine', 520, 180, 0.22, 0.03, 0.17, 1.8); },
+    leapUp() { boom(88, 0.18, 0.13); whoosh(0.4, 220, 1000, 0.14); },
+    stance() { clang(165, 0.05, 1); tear(0.32, 1700, 900, 0.03); tone('sine', 65, 62, 0.8, 0.1, 0.03, 1.5, 0.08); },
+    guardUp() { clang(140, 0.07, 0.55); boom(90, 0.16, 0.13); },
+    shadow() { growl(52, 0.5, 0.24, 0, 280, 600, 0.6); suck(0.3, 0.22); whisper(3, 0.3, 0.06); },
+    smoke() { suck(0.05, 0.16); noise(0.8, 'lowpass', 800, 160, 0.18, 0.7, 0.03, 1.2, 0.05, brown); boom(84, 0.2, 0.12); },
+    erupt() { boom(54, 0.5, 0.3); rocks(0.17, 0.45, 0.02); },
+    golem() { grind(0.7, 0.24); boom(48, 0.7, 0.3, 0.6); rocks(0.12, 0.4, 0.6); growl(46, 0.9, 0.1, 0.65, 300, 560); },
+    golemRoar() { growl(56, 1, 0.24, 0, 390, 820); boom(58, 0.3, 0.18, 0.05); },
+    beast() { growl(84, 0.5, 0.32, 0, 520, 1150, 0.65); whoosh(0.4, 220, 850, 0.12); },
+    spiritKing() { choir([98, 147, 196, 233], 1.9, 0.18); toll(98, 0.07, 2.2, 0.15); },
+    ultCharge() { suck(0.78, 0.26, 0, 1700); choir([73, 110, 147], 0.9, 0.17, 0, 0.8); tone('sawtooth', 55, 165, 0.8, 0.04, 0, 1.3, 0.35); },
+    ult() { boom(46, 1.1, 0.34); noise(0.8, 'lowpass', 2400, 90, 0.26, 1, 0, 1.6); const seen = {}; let n = 0; if (typeof LOADOUT !== 'undefined') for (const s of LOADOUT.skills) { const el = s && s[1]; if (!el || seen[el] || n > 2) continue; seen[el] = 1; voice(el, 1.3 - n * 0.2, 0.03 + n++ * 0.11); } boom(40, 1.2, 0.2, 0.2); },
+    // 솟는 기둥: 성질마다 다르다
+    pillar() { const el = ARG.el || 'none';
+      if (el === 'bolt' || el === 'flash') { thunder(0.55, 1.3); boom(50, 0.5, 0.17, 0.02); return; }
+      boom(50, 0.55, el === 'wind' || el === 'holy' ? 0.12 : 0.19);
+      if (el === 'fire') { suck(0.05, 0.2); flames(0.6, 1); growl(44, 0.8, 0.14, 0.03, 330, 700, 0.7); }
+      else if (el === 'ice') { [0, 0.07, 0.15].forEach((d, i) => { noise(0.06, 'bandpass', 1500 + i * 250, 700, 0.2, 1.4, d, 1, 0.001); }); shatter(9, 0.3, 0.11, 0.04); partials(220, [1, 1.73, 2.61, 3.9], [1, 0.6, 0.35, 0.15], 1.2, 0.09, 0.05, 1.8); shatter(9, 0.35, 0.08, 0.62); }
+      else voice(el, 2, 0.01); },
+    // ---- 보스 ----
+    // 큰 기술 예고: 단계마다 다른 목소리
+    tell() { const n = BST(); if (!n) return old.tell(); const P = 0.17;
+      [0, () => { growl(52, 0.75, P); clang(118, 0.03, 0.5, 0.1); }, () => { growl(66, 0.8, P * 0.7, 0, 300, 560, 0.5); crackle(6, 0.4, 0.06, 0.1); }, () => { gush(0.09, 0.45); tone('sine', 98, 92, 0.9, 0.1, 0, 1.8, 0.1); },
+        () => { tear(0.4, 1900, 1100, 0.06); clang(196, 0.045, 0.8, 0.3); growl(60, 0.5, P * 0.6); }, () => { whisper(8, 0.6, 0.06); choir([98, 104, 147], 0.9, 0.12); }, () => { flames(0.13, 0.6); growl(47, 0.8, P); },
+        () => { suck(0.4, 0.17); growl(44, 0.8, P * 0.8, 0.1, 240, 480, 0.5); }, () => { shatter(5, 0.4, 0.07); choir([220, 233, 330], 0.9, 0.08); }, () => { suck(0.5, 0.22, 0, 600); tone('sine', 49, 36, 0.9, 0.16, 0.2, 1.6, 0.2); }, () => { choir([73, 110, 116], 1.1, 0.16); growl(39, 0.9, P * 0.7, 0.1, 230, 460); }][n](); },
+    // 휘둘러 베기: 1단계는 도끼에 공기가 갈라지고, 4단계는 날카로운 칼
+    bSwing() { const n = BST(), big = n !== 4 && n !== 8; if (big) { tear(0.42, 1400, 150, 0.24); whoosh(0.55, 130, 620, 0.24, 0, 0.6); boom(56, 0.45, 0.26, 0.1); if (n === 1) clang(98, 0.05, 0.9, 0.12); } else { tear(0.24, 2300, 420, 0.17); whoosh(0.32, 300, 1500, 0.17); clang(n === 8 ? 420 : 262, 0.05, 0.9, 0.04); boom(76, 0.22, 0.14, 0.06); }
+      if (n === 7) growl(46, 0.5, 0.08, 0.03, 260, 520); },
+    // 땅·물·불… 이 솟거나 떨어지는 충격. k = 크기(0.5~2), 이어지는 갈래(ch)는 작게
+    bHit() { const kd = ARG.kd, k = Math.min(1.5, Math.max(0.55, (ARG.r || 80) / 85)) * (ARG.ch ? 0.62 : 1), P = 0.21 * k;
+      boom(rv(kd === 'glass' || kd === 'blade' ? 68 : 45), 0.35 + 0.3 * k, P);
+      if (kd === 'stone') { rocks(0.2 * k, 0.5); if (BST() === 1) clang(104, 0.05 * k, 0.8); }
+      else if (kd === 'poison') { growl(58, 0.6, 0.1 * k, 0, 300, 560, 0.5); gush(0.09 * k, 0.4); crackle(8, 0.3, 0.07 * k); }
+      else if (kd === 'water') gush(0.24 * k, 0.6); else if (kd === 'blade') { clang(rv(240), 0.09 * k, 1); tear(0.15, 2300, 800, 0.09 * k); }
+      else if (kd === 'candle') { flames(0.1 * k, 0.5); choir([116, 123], 0.7, 0.1 * k, 0, 0.1); } else if (kd === 'fire') { flames(0.26 * k, 0.8); if (BST() === 6) clang(131, 0.07 * k, 1.1); }
+      else if (kd === 'shadow') { growl(43, 0.8, 0.17 * k, 0, 250, 500, 0.5); whisper(3, 0.4, 0.03 * k); } else if (kd === 'glass') shatter(Math.round(10 * k) + 3, 0.5, 0.085 * k);
+      else if (kd === 'void') { tone('sine', 130, 31, 0.9, 0.24 * k, 0, 1.8, 0.004); suck(0.25, 0.14 * k, 0.05, 500); } else if (kd === 'night') { toll(73, 0.09 * k, 1.8); choir([73, 78], 0.9, 0.1 * k, 0, 0.08); } },
+    // 돌진: 땅을 박차는 쿵 → 거구가 밀고 지나가는 바람
+    bDash() { const n = BST(); boom(52, 0.4, 0.3); tear(0.45, 900, 170, 0.15, 0.03); whoosh(0.55, 120, 560, 0.24, 0.02, 0.6); if (n === 1 || n === 4 || n === 6) clang(110, 0.05, 0.5, 0.04); if (n === 3) gush(0.16, 0.5); if (n === 6) flames(0.15, 0.5); if (n === 7 || n === 9) growl(46, 0.5, 0.12); },
+    wave() { const n = BST(); if (!n) return old.wave(); boom(44, 0.8, 0.22); noise(0.9, 'lowpass', 700, 70, 0.15, 0.8, 0, 1.7, 0.05, brown); if (n === 1) { clang(98, 0.08, 1.1); rocks(0.12, 0.4); } else if (n === 5) { choir([98, 104, 139], 1, 0.13, 0, 0.1); whisper(4, 0.4, 0.04); } else if (n === 6) { clang(123, 0.09, 1.2); flames(0.16, 0.6); } else if (n === 8) shatter(9, 0.5, 0.06); else if (n === 9) tone('sine', 110, 33, 1, 0.2, 0, 1.8); else if (n === 10) toll(73, 0.12, 2.4); },
+    bell() { boom(49, 0.7, 0.2); toll(147, 0.15, 2.4); clang(294, 0.03, 0.4); },
+    throwShot() { const n = BST(); if (!n) return old.throwShot(); boom(82, 0.2, 0.15); tear(0.25, 1500, 320, 0.09); whoosh(0.3, 240, 1000, 0.11); if (n === 6) flames(0.13, 0.4); else if (n === 8) shatter(4, 0.2, 0.045); else if (n === 5 || n === 7) whisper(3, 0.2, 0.05); else if (n >= 9) tone('sine', 150, 55, 0.4, 0.1, 0, 1.6); },
+    summon() { choir([82, 87, 123], 1.3, 0.16, 0, 0.5); suck(0.8, 0.14, 0, 700); boom(50, 0.6, 0.2, 0.85); growl(54, 0.6, 0.08, 0.85, 300, 600); },
+    enemyCircle() { const d = Math.min(1.4, Math.max(0.3, ARG.d || 0.8)); suck(d * 0.85, 0.16, 0, 600); tone('sine', 55, 65, 0.3, 0.09, 0, 1.6, d * 0.85); if (BST()) whisper(4, d, 0.035); },
+    parry() { tear(0.36, 2300, 1300, 0.07); clang(330, 0.075, 1.4, 0.12); tone('sine', 82, 80, 1, 0.1, 0.1, 1.5, 0.1); },
+    // 첫 등장·페이즈가 넘어갈 때의 포효
+    bRoar() { const n = BST() || 1, second = ARG.p; boom(38, 1.4, second ? 0.22 : 0.15);
+      [0, () => { growl(56, 1.7, 0.36, 0.05); clang(92, 0.09, 1.6); if (second) rocks(0.2, 0.9, 0.3); }, () => { growl(74, 1.8, 0.24, 0.05, 300, 620, 0.42); toll(82, 0.09, 2.6); crackle(14, 1, 0.09, 0.2); }, () => { toll(110, 0.17, 3); toll(116, 0.07, 2.6, 0.12); gush(0.2, 1.1, 0.2); growl(48, 1.4, 0.14, 0.3, 260, 520); },
+        () => { tear(0.6, 2300, 900, 0.11); clang(220, 0.1, 1.8, 0.4); growl(64, 1.4, 0.27, 0.35, 480, 1050); }, () => { choir([98, 104, 147, 156], 2.1, 0.27, 0, 0.25); whisper(16, 1.5, 0.08); toll(98, 0.07, 2.4, 0.3); }, () => { clang(110, 0.14, 1.8); clang(114, 0.1, 1.4, 0.36); flames(0.28, 1.6, 0.1); growl(46, 1.6, 0.32, 0.3, 380, 800); },
+        () => { suck(0.5, 0.25); growl(41, 2, 0.32, 0.4, 250, 520, 0.5); whisper(8, 1.3, 0.05, 0.4); }, () => { shatter(22, 1.1, 0.1); choir([220, 233, 330, 349], 2, 0.17, 0.15, 0.2); toll(233, 0.05, 2.4, 0.1); }, () => { suck(0.9, 0.34, 0, 700); boom(33, 1.6, 0.36, 0.95); growl(36, 1.7, 0.28, 0.95, 220, 430, 0.5); }, () => { toll(65, 0.19, 3.6); choir([65, 98, 104, 131], 2.6, 0.29, 0.1, 0.25); growl(37, 1.7, 0.2, 0.5, 240, 480); }][n](); },
+  });
   // 소리별 최소 간격(초)과 연속 재생 시 줄어드는 정도
-  const GAP = { totemTick: 0.35, spiritShot: 0.15, bite: 0.12, golemPunch: 0.2, swingLight: 0.05, swingHeavy: 0.08, burst: 0.07, launch: 0.09, blade: 0.08, zap: 0.08, throwShot: 0.12, circle: 0.1, enemyCircle: 0.2, ignite: 0.25, freeze: 0.25, pool: 0.3, wave: 0.15, erupt: 0.1, cleave: 0.1, step: 0.12, winded: 1.8, crackle: 0, drip: 0, hit: 0.06, hitMetal: 0.06, hitStone: 0.06, block: 0.08, swing: 0.06, hurt: 0.15, kill: 0.08, tell: 0.2, slam: 0.1, pickup: 0.15, potion: 0.6, fire: 1, door: 0.8, fog: 1, bossDie: 1.5, death: 2, just: 0.15 };
+  const GAP = { pillar: 0.07, bSwing: 0.12, bHit: 0.085, bDash: 0.2, bRoar: 1, totemTick: 0.35, spiritShot: 0.15, bite: 0.12, golemPunch: 0.2, swingLight: 0.05, swingHeavy: 0.08, burst: 0.07, launch: 0.09, blade: 0.08, zap: 0.08, throwShot: 0.12, circle: 0.1, enemyCircle: 0.2, ignite: 0.25, freeze: 0.25, pool: 0.3, wave: 0.15, erupt: 0.1, cleave: 0.1, step: 0.12, winded: 1.8, crackle: 0, drip: 0, hit: 0.06, hitMetal: 0.06, hitStone: 0.06, block: 0.08, swing: 0.06, hurt: 0.15, kill: 0.08, tell: 0.2, slam: 0.1, pickup: 0.15, potion: 0.6, fire: 1, door: 0.8, fog: 1, bossDie: 1.5, death: 2, just: 0.15 };
   const LOW = { ignite: 1, freeze: 1, throwShot: 1, step: 1, crackle: 1, drip: 1, ui: 1, lock: 1 };   // 동시에 많이 날 때 먼저 빠지는 소리
   function play(k, arg) {
     if (!on() || !SFX[k]) return;
@@ -206,7 +328,7 @@ const SND = (() => {
     if (DUCK[k] && typeof MUS !== 'undefined') MUS.duck(DUCK[k]);   // v8.0: 큰 효과음이면 배경음악을 잠깐 낮춘다
     cnt[k] = (cnt[k] || 0) + 1; ARG = arg || {}; try { SFX[k](); } catch (e) { errN++; lastErr = k + ': ' + e.message; } G = 1; ARG = {};
   }
-  const DUCK = { hit: 0.55, hitMetal: 0.5, hitStone: 0.55, block: 0.55, hurt: 0.4, just: 0.3, parry: 0.3, slam: 0.5, bossDie: 0.25, ult: 0.3, burst: 0.6, death: 0.3, tell: 0.6 };
+  const DUCK = { pillar: 0.45, bSwing: 0.5, bHit: 0.45, bDash: 0.5, bRoar: 0.2, wave: 0.5, bell: 0.45, hit: 0.55, hitMetal: 0.5, hitStone: 0.55, block: 0.55, hurt: 0.4, just: 0.3, parry: 0.3, slam: 0.5, bossDie: 0.25, ult: 0.3, burst: 0.6, death: 0.3, tell: 0.6 };
   // 무엇을 쳤는지에 따라 살·쇠·돌
   const METAL_BOSS = { 1: 1, 4: 1, 6: 1 };
   function matOf(e) {
@@ -257,7 +379,7 @@ const SND = (() => {
       if (!start) { if (wet) wet.gain.setTargetAtTime(0.26, ac.currentTime, 0.5); drone = null; return; }
       if (drone) return; wet.gain.setTargetAtTime(0.36, ac.currentTime, 0.5); drone = true;
     },
-    phase2() {},
+    phase2() { play('bRoar', { p: 1 }); },   // 보스 페이즈가 넘어갈 때(단계마다 다른 포효)
     get ctx() { return ac; },
     get bus() { return comp; },
     get ready() { return !!ac; },

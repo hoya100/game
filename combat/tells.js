@@ -76,6 +76,16 @@ const TELL = (() => {
     cache.set(key, c); return c;
   }
   // ---- 터지는 순간 ----
+  // v11.4 적의 탄: 보스마다 다른 모양은 그대로 두고, 붉은 주황 꼬리와 거의 흰 심지를 둘러 어둠에 묻히지 않게(내 탄과 색이 겹치지 않는다)
+  let shotGlow = null;
+  function shotTrail(g, b) {
+    if (!shotGlow) { shotGlow = document.createElement('canvas'); shotGlow.width = shotGlow.height = 64; const q = shotGlow.getContext('2d'), r = q.createRadialGradient(32, 32, 0, 32, 32, 32); [[0, 'rgba(255,150,80,.85)'], [.3, 'rgba(255,84,40,.5)'], [1, 'rgba(200,30,20,0)']].forEach(a => r.addColorStop(a[0], a[1])); q.fillStyle = r; q.fillRect(0, 0, 64, 64); }
+    const a = Math.atan2(b.vy * VIEW.K, b.vx), r = b.r, far = Math.min(r * 9, Math.hypot(b.vx, b.vy) * .2); g.save(); g.translate(b.x, b.y); g.rotate(a); g.globalCompositeOperation = 'lighter'; g.drawImage(shotGlow, -r * 3.4, -r * 3.4, r * 6.8, r * 6.8);
+    for (let i = 0; i < 4; i++) { const k = (4 - i) / 4, w = r * (.24 + i * .2), L = far * k; g.fillStyle = ['#8c2412', '#c03a18', '#ff6a2c', '#ffc890'][i]; g.globalAlpha = .55 + i * .12; const n = Math.ceil(L / 4), ww = r * 1.1 * k * .8; for (let j = 0; j < n; j++) { const u = 1 - j / n, hh = Math.max(1.4, Math.round(ww * u)); g.fillRect(-j * 4 - 4, -hh / 2 + Math.sin(S.t * 30 - j) * .5 * j / n, 4, hh); } }
+    g.restore();
+  }
+  function shotCore(g, b) { if (b.r > 7 || b.col || b.silence) return; const r = b.r;   // 보스 탄은 제 모양에 이미 밝은 심지가 있다
+     g.save(); g.translate(b.x, b.y); g.rotate(Math.atan2(b.vy * VIEW.K, b.vx)); g.fillStyle = '#ff9a50'; const h = r * .1; g.fillRect(h - r * 1.1, -r * .3, r * 2.5, r * .6); g.fillStyle = '#fff4e2'; g.fillRect(h - r * .7, -r * .16, r * 2.3, r * .32); g.restore(); }
   function impact(o) {   // {x,y,r,kind,arc,a}
     const L = S.impacts || (S.impacts = []); if (L.length > 40) L.shift();
     const rn = rng(Math.round(o.x * 3 + o.y * 7)), pts = [];
@@ -166,5 +176,5 @@ const TELL = (() => {
       else if (e.gen) { const t = S.tells.find(q => q.b === e && q.k === 'line'); if (t) glint(g, e, 1 - t.t / t.max); }
       else if (e.state === 'windup') glint(g, e, 1 - e.timer / (e.phase === 2 ? CFG.boss.dash.windup2 : CFG.boss.dash.windup)); }
     floorT(); }
-  return { KIND, impact, drawOver, abyss, rise, decal };
+  return { shotTrail, shotCore, KIND, impact, drawOver, abyss, rise, decal };
 })();
