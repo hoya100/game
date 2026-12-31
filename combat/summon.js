@@ -110,6 +110,8 @@ function guardSpecial(G, e, mul, forced) {
     applyHit(e, C.execDmg * mul, a, G.els); e.doomed = 2; S.shake = Math.max(S.shake, 6); SND.play('cleave', { el: 'none' }); return true; }
   return false;
 }
+// 곁에 다 오면 서서히 느려져 선다(경계에서 갔다 섰다 떨지 않게)
+const nearV = (max, gap) => gap <= 1 ? 0 : Math.min(max, gap * 6);
 function updateGolem(dt) {
   S.dtNow = dt;
   if (PROG.job !== 'summoner') { S.golem = null; S.tomb = null; return; }
@@ -137,7 +139,7 @@ function updateGolem(dt) {
         for (const o of S.enemies) if (o.state !== 'spawn' && Math.hypot(o.x - G.x, o.y - G.y) < R + C.reach + o.r + 6 && Math.abs(angDiff(Math.atan2(o.y - G.y, o.x - G.x), a)) < C.arc / 2) applyHit(o, C.dmg * mul * (marked(o) ? SUMMON.markMul : 1), a, G.els); }
       else { SND.play('golemPunch'); applyHit(e, C.dmg * mul * (marked(e) ? SUMMON.markMul : 1), a, G.els); }
       if (G.giant > 0) plFire(G, e.x, e.y, a, e); } }
-  else if (Math.hypot(p.x - G.x, p.y - G.y) > 70) { const a = Math.atan2(p.y - G.y, p.x - G.x); G.face = a; moveBody(G, Math.cos(a) * C.walk * dt, Math.sin(a) * C.walk * dt, R - 2); }
+  else { const v = nearV(C.walk, Math.hypot(p.x - G.x, p.y - G.y) - 66); if (v > 0) { const a = Math.atan2(p.y - G.y, p.x - G.x); G.face = a; moveBody(G, Math.cos(a) * v * dt, Math.sin(a) * v * dt, R - 2); } }
   summonTakeHits(G, R, S.golemTaunt > 0 ? 0.5 : 1);
   if (G.hp <= 0) { S.golem = null; S.golemRespawn = Math.max(1.5, C.respawn - (hasRelic('moss') ? 2 : 0));
     if (G.kind === 'wraith') { S.tomb = { x: G.x, y: G.y }; riseFx(G.x, G.y); }   // 망령기사는 묘비로 돌아가 다시 일어난다
@@ -211,10 +213,10 @@ function updateSummons(dt) {
     if (FUSED_NAME[s.kind] && fusedTick(s, C, e, dt)) { summonTakeHits(s, R); if (s.hp <= 0) s.t = 0; continue; }
     if (C.hover) {   // 정령·혼불: 소환사 곁을 맴돌며 쏜다
       s.a = (s.a ?? s.slot * 2) + dt * 1.6; const hx = p.x + Math.cos(s.a) * 46, hy = p.y - 20 + Math.sin(s.a) * 30;
-      const dx = hx - s.x, dy = hy - s.y, dd = Math.hypot(dx, dy); if (dd > 2) moveBody(s, dx / dd * Math.min(dd, C.speed * dt), dy / dd * Math.min(dd, C.speed * dt), 6);
+      const dx = hx - s.x, dy = hy - s.y, dd = Math.hypot(dx, dy); if (dd > 0.05) moveBody(s, dx / dd * Math.min(dd, C.speed * dt), dy / dd * Math.min(dd, C.speed * dt), 6);
     } else if (C.range) {   // 해골 궁수: 소환사 뒤쪽에 서서 쏜다
       const b = (p.face || 0) + Math.PI + (s.slot % 2 ? 0.6 : -0.6), hx = p.x + Math.cos(b) * 60, hy = p.y + Math.sin(b) * 40, dd = Math.hypot(hx - s.x, hy - s.y);
-      if (dd > 14) { const a = Math.atan2(hy - s.y, hx - s.x); s.face = a; moveBody(s, Math.cos(a) * C.speed * dt, Math.sin(a) * C.speed * dt, R - 2); }
+      const v = nearV(C.speed, dd - 12); if (v > 0) { const a = Math.atan2(hy - s.y, hx - s.x); if (dd > 24) s.face = a; moveBody(s, Math.cos(a) * v * dt, Math.sin(a) * v * dt, R - 2); }
     }
     if (C.range) { if (e && s.cd <= 0 && Math.hypot(e.x - s.x, e.y - s.y) < C.range) { const a = Math.atan2(e.y - s.y, e.x - s.x); s.face = a; SND.play(C.hover ? 'spiritShot' : 'launch', { el: 'none', n: 1 });
         S.pshots.push({ x: s.x, y: s.y - (C.hover ? 0 : 8), vx: Math.cos(a) * (C.beam ? 900 : 480), vy: Math.sin(a) * (C.beam ? 900 : 480), r: C.beam ? 8 : C.hover ? 5 : 4, dmg: C.dmg * s.mul, els: s.els, life: C.beam ? 0.5 : 0.9, pierce: !!C.beam, hit: new Set(), dir: a, summon: true, pl: s.pl && s.plN < 3 ? (s.plN++, s.pl) : null }); s.cd = C.cd; } }
@@ -222,7 +224,7 @@ function updateSummons(dt) {
       if (e) { const d = Math.hypot(e.x - s.x, e.y - s.y), a = Math.atan2(e.y - s.y, e.x - s.x); s.face = a;
         if (d > e.r + R + (C.reach || 2)) moveBody(s, Math.cos(a) * C.speed * hs * dt, Math.sin(a) * C.speed * hs * dt, R - 2);
         else if (s.cd <= 0) { applyHit(e, C.dmg * s.mul * (marked(e) ? SUMMON.markMul : 1), a, s.els); plFire(s, e.x, e.y, a, e); s.cd = C.cd / hs; s.bite = 0.15; SND.play(s.kind === 'beast' ? 'bite' : 'swingLight'); } }
-      else { const d = Math.hypot(p.x - s.x, p.y - s.y); if (d > 60) { const a = Math.atan2(p.y - s.y, p.x - s.x); s.face = a; moveBody(s, Math.cos(a) * C.speed * 0.8 * dt, Math.sin(a) * C.speed * 0.8 * dt, R - 2); } }
+      else { const d = Math.hypot(p.x - s.x, p.y - s.y); const v = nearV(C.speed * 0.8, d - 56); if (v > 0) { const a = Math.atan2(p.y - s.y, p.x - s.x); s.face = a; moveBody(s, Math.cos(a) * v * dt, Math.sin(a) * v * dt, R - 2); } }
     }
     summonTakeHits(s, R);
     if (s.hp <= 0) { s.t = 0; if (s.named) { summonPoof(s); S.namedAt = S.t; } else if (s.raised || C.undead) crumble(s); else S.fx.push({ type: 'nova', x: s.x, y: s.y, R: 26, color: '#c8a0c0', t: 0.3, max: 0.3 }); }

@@ -165,7 +165,7 @@ ART.summon = function (g, s, taunt) {
   const D = FIG.sumOf(s), f = D && FIG.load(D[0]); if (!f || !f.ok) return _v11summon(g, s, taunt);
   const q = FIG.sumPose(s, f, D), R = s.kind in SUMMON.kinds ? SUMMON.kinds[s.kind].R * (s.big || 1) + 1 : SUMMON.guard[s.kind] ? SUMMON.guard[s.kind].R : 16, y = s.y + R + 3, k = D[2] * (s.big || 1) * (s.giant > 0 ? 1.45 : 1), ga = g.globalAlpha, fl = SUMMON.kinds[s.kind] && SUMMON.kinds[s.kind].hover ? Math.sin((S && S.t || 0) * 3 + q.ph) * 3 - 6 : 0;
   if (taunt) { g.strokeStyle = 'rgba(255,200,120,0.5)'; g.lineWidth = 2; g.beginPath(); g.ellipse(s.x, y - 3, 34, 15, 0, 0, 7); g.stroke(); }
-  if (s.life != null && s.life < 3) g.globalAlpha = ga * (0.45 + 0.55 * s.life / 3); FIG.body(g, f, q.f, s.x, y + fl, { flip: q.flip, s: k }); g.globalAlpha = ga; q.k = k; q.y = y + fl;
+  if (s.life != null && s.life < 3) g.globalAlpha = ga * (0.45 + 0.55 * s.life / 3); FIG.body(g, f, q.f, s.x, y + fl, { flip: q.flip, s: k }); g.globalAlpha = ga; q.k = k; q.gy = y + fl   /* 그린 높이. q.y(걸음 재는 자리)와 섞으면 매 장면 걷는 줄 알고 떤다 */;
   if (s.hp < s.maxHp) { const w = SUMMON.guard[s.kind] ? 17 : 10, top = y + fl + q.f[5] * FIG.SC * k - 7; g.fillStyle = '#0a0809'; g.fillRect(s.x - w - 1, top - 1, w * 2 + 2, 5); g.fillStyle = '#7f9a8c'; g.fillRect(s.x - w, top, w * 2 * Math.max(0, s.hp) / s.maxHp, 3); }
   if (s.named && (PROG.trueName || {}).summoner) { g.font = '9px "Nanum Myeongjo", serif'; g.textAlign = 'center'; const ny = y + q.f[5] * FIG.SC * k - 12; g.fillStyle = '#000'; g.fillText(PROG.trueName.summoner, s.x + 1, ny + 1); g.fillStyle = '#d8c48a'; g.fillText(PROG.trueName.summoner, s.x, ny); }
 };
@@ -181,7 +181,7 @@ ART.rim = function (g, e, P) {
 };
 function figGlow(g) {   // 주인공·소환수·쓰러지는 적
   if (!S.finish && S.p && !(S.stealth > 0)) { const f = heroFig(), p = S.p, q = FIG.of(p); if (f.ok && q.f && !(S.over === 'dead' && S.endT > 0.6)) { const lift = p.leap ? 30 * Math.sin(Math.PI * Math.min(1, p.leap.t / p.leap.max || 0)) : 0; standT(p.x, p.y, p.size / 2 + lift); FIG.halo(g, f, q.f, p.x, p.y + p.size / 2 + 5, { flip: q.flip, fine: true, k: 0.85 + (p.casting > 0 ? 0.9 * (1 - p.casting / p.castMax) : 0) + (p.empower ? 0.4 : 0) }); } }
-  if (!S.colossus && !S.march) for (const s of [S.golem, ...(S.summons || [])]) { if (!s) continue; const D = FIG.sumOf(s), f = D && FIG.load(D[0]), q = FIG.of(s); if (!f || !f.ok || !q.f || q.y == null) continue; const R = s === S.golem ? guardR(s) : SUMMON.kinds[s.kind].R * (s.big || 1) + 1; standT(s.x, s.y, R); FIG.halo(g, f, q.f, s.x, q.y, { flip: q.flip, s: q.k, k: 0.7, ph: q.ph }); }
+  if (!S.colossus && !S.march) for (const s of [S.golem, ...(S.summons || [])]) { if (!s) continue; const D = FIG.sumOf(s), f = D && FIG.load(D[0]), q = FIG.of(s); if (!f || !f.ok || !q.f || q.gy == null) continue; const R = s === S.golem ? guardR(s) : SUMMON.kinds[s.kind].R * (s.big || 1) + 1; standT(s.x, s.y, R); FIG.halo(g, f, q.f, s.x, q.gy, { flip: q.flip, s: q.k, k: 0.7, ph: q.ph }); }
 }
 // ---- 쓰러지는 몸: 무릎이 꺾이고 재가 되어 사라진다 ----
 const _v11death = deathParts;
