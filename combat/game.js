@@ -31,9 +31,9 @@ function screenT() { g.setTransform(dpr, 0, 0, dpr, 0, 0); }
 function updateCam(dt) {
   const boss = S.enemies.find(e => e.kind === 'boss' && !e.hidden), k0 = dt > 0 ? Math.min(1, dt * 3) : 1;
   cam.zm = (cam.zm || 1) + ((S.finish && S.finish.t > 0.3 ? 1.12 : S.mode !== 'dungeon' ? 1 : boss ? VIEW.boss : VIEW.dungeon) - (cam.zm || 1)) * k0; cam.z = scale * cam.zm;   // 보스방은 조금 물러나 둘 다 보이게
-  const z = cam.z, visW = vw / z, visH = vh / (z * VIEW.K), top = -VIEW.wallH * (MAP.cave ? 2.4 : 1) / VIEW.K - 10, bot = H + 6;   // 동굴 보스방 성문은 벽보다 높다
+  const z = cam.z, visW = vw / z, visH = vh / (z * VIEW.K), top = -(boss ? 190 : S.mode === 'town' ? 175 : 135) / VIEW.K, bot = H + 6;   // 동굴 보스방 성문은 벽보다 높다
   let tx = S.p.x, ty = S.p.y;
-  if (boss) { tx += (boss.x - tx) * 0.45; ty += (boss.y - boss.r * 1.5 - ty) * 0.45; }   // 다크소울 락온 카메라처럼 나와 보스 사이
+  if (boss) { tx += (boss.x - tx) * 0.45; ty += (boss.y - 85 - ty) * 0.5; }   // 다크소울 락온 카메라처럼 나와 보스 사이
   tx = visW >= W ? W / 2 : Math.max(visW / 2, Math.min(W - visW / 2, tx));
   ty = visH >= bot - top ? (top + bot) / 2 : Math.max(top + visH / 2, Math.min(bot - visH / 2, ty));
   const k = dt > 0 ? Math.min(1, dt * 6) : 1; cam.x += (tx - cam.x) * k; cam.y += (ty - cam.y) * k;
@@ -132,7 +132,7 @@ function endLines() {   // 끝 화면: 숙련 결과 (큰 글씨는 '이름을 �
 }
 function nearSpot() {
   if (S.mode !== 'town' && !S.cleared) return null;
-  return spots.find(s => Math.hypot(s.x - S.p.x, s.y - S.p.y) < 85) || null;
+  return spots.find(s => Math.hypot(Math.max(0, Math.abs(s.x - S.p.x) - (s.id === 'gate' ? 52 : 0)), s.y - S.p.y) < 85) || null;
 }
 function useSpot() {
   const s = nearSpot(); if (!s || s.locked || (S.mode === 'dungeon' && !S.cleared)) return;
@@ -583,11 +583,11 @@ function spawnBoss() {
 }
 function bossCheckPhase(b) {
   if (b.gen) return genPhase(b);
-  if (b.stage === 2) { if (b.phase === 1 && b.hp <= b.maxHp / 2) { b.phase = 2; SND.phase2(); b.invuln = CFG.boss2.phaseInvuln; b.state = 'roar'; b.timer = CFG.boss2.phaseInvuln; S.slams = []; placeTombs(CFG.boss2.tombs2); } return; }   // 묘비를 다시 세운다
+  if (b.stage === 2) { if (b.phase === 1 && b.hp <= b.maxHp / 2) { b.phase = 2; SND.phase2(); b.invuln = CFG.boss2.phaseInvuln; b.state = 'roar'; b.timer = CFG.boss2.phaseInvuln; S.slams = []; placeTombs(CFG.boss2.tombs2); BFX.PHASE[2](b); } return; }   // 묘비를 다시 세운다
   if (b.phase === 1 && b.hp <= b.maxHp / 2) {
     b.phase = 2; SND.phase2(); b.invuln = CFG.boss.phaseInvuln; b.state = 'roar'; b.timer = CFG.boss.phaseInvuln;
     S.shots = []; S.slams = [];
-    S.rings.push({ x: b.x, y: b.y, r: b.r, speed: 420, band: 14, maxR: 260, damage: 10, hitDone: false, soft: true });   // 밀쳐내는 작은 파동
+    BFX.PHASE[1](b);   // v11 도끼로 땅을 세 갈래로 가른다
   }
 }
 function bossPick(b) {
@@ -736,11 +736,11 @@ function draw() {
   for (const m of S.msgs || []) ART.floorMsg(g, m, S.t, m === S.msg);
   { const gt = spots.find(q => q.id === 'gate'); if (gt && (gt.fog || S.mode === 'town')) ART.fogSpill(g, gt.x, gt.y + TILE / 2, S.t, gt.fog ? 1 : 0.4); }
   const st = PROG.stain; if (S.mode === 'dungeon' && st && st.stage === S.stage && st.room === S.room) ART.stain(g, st, S.t);
-  for (const q of S.pools) { g.globalAlpha = Math.min(1, q.t); ART.slam(g, { x: q.x, y: q.y, r: q.r }, 0.6 + 0.3 * Math.sin(S.t * 3 + q.x)); g.globalAlpha = 1; }   // 독 웅덩이
+  if (typeof BFX !== 'undefined') for (const q of S.pools) BFX.poison(g, q);   // 독 웅덩이
   drawStageFloor(g);
   // 마법진은 FX2 도트 층에서 그린다(v5.9)
-  for (const e of S.enemies) if (!e.hidden && castsShadow(e)) ART.shadow(g, e.x, e.y, e.r * (e.kind === 'tomb' ? 0.9 : 1));
-  if (!(S.over === 'dead')) ART.shadow(g, S.p.x, S.p.y, S.p.size * 0.55);
+  for (const e of S.enemies) if (!e.hidden && castsShadow(e)) ART.shadow(g, e.x, e.y + (e.kind === 'boss' ? 8 : 4), e.r * (e.kind === 'tomb' ? 0.9 : e.kind === 'boss' ? 1.35 : 1.1));
+  if (!(S.over === 'dead')) ART.shadow(g, S.p.x, S.p.y + 5, S.p.size * 0.62);
   if (S.golem && !S.colossus && !S.march) ART.shadow(g, S.golem.x, S.golem.y, guardR(S.golem));
   for (const b of S.shots) ART.shadow(g, b.x, b.y, b.r * 0.8, 0.25);
   for (const b of S.pshots) ART.shadow(g, b.x, b.y, b.r * 0.8, 0.2);
@@ -767,6 +767,7 @@ function draw() {
   if (!S.colossus && !S.march) for (const s of S.summons) list.push({ y: s.y, f: () => { standT(s.x, s.y, SUMMON.kinds[s.kind].R * (s.big || 1) + 1); ART.summon(g, s); } });
   if (S.clone) list.push({ y: S.clone.y, f: () => { standT(S.clone.x, S.clone.y, S.p.size / 2); ART.clone(g, S.clone, S.p.size); } });
   for (const t of S.totems) list.push({ y: t.y, f: () => { standT(t.x, t.y, 4); ART.totem(g, t); } });
+  if (typeof drawFallen === 'function') drawFallen(list);   // v11 쓰러지는 몸
   list.sort((a, b) => a.y - b.y).forEach(o => o.f());
   // 4) 떠 있는 것: 탄·정령
   for (const s of S.spirits) if (s.x) { standT(s.x, s.y, 26); ART.spirit(g, s); }
@@ -780,7 +781,8 @@ function draw() {
   lights.push({ x: S.p.x, y: S.p.y - 10, r: 350 * LK });
   if (S.lights7) for (const l of S.lights7) lights.push({ x: l.x, y: l.y, r: l.r * 1.4, warm: true });
   for (const s of spots) lights.push({ x: s.x, y: s.y + (s.id === 'gate' ? 40 : 0), r: s.locked ? 70 : s.id === 'fire' ? 230 : 150, warm: s.id === 'forge' || s.id === 'fire' });
-  for (const e of S.enemies) if (!e.hidden) lights.push({ x: e.x, y: e.y - e.r, r: e.kind === 'boss' ? 120 : 64 });
+  for (const e of S.enemies) if (!e.hidden) lights.push({ x: e.x, y: e.y - (e.kind === 'boss' ? 70 : 24), r: e.kind === 'boss' ? 260 : 125 });
+  if (typeof DUN !== 'undefined') for (const c of DUN.candles()) lights.push({ x: c.x, y: c.y - 20, r: 130 * LK });
   for (const f of S.fx) if (f.type === 'wave' && f.delay <= 0) lights.push({ x: f.x, y: f.y, r: f.r + 80 });
   if (S.p.casting > 0) lights.push({ x: S.p.x, y: S.p.y, r: 170 + 120 * (1 - S.p.casting / S.p.castMax) });
   if (st && S.mode === 'dungeon' && st.stage === S.stage && st.room === S.room) lights.push({ x: st.x, y: st.y, r: 70 });
@@ -790,9 +792,10 @@ function draw() {
   drawParts(false);   // v7.2: 빛나는 입자는 FX2 도트 층에서(색 계단)
   // 빛나는 이펙트는 어둠 위에 그린다(어둠에 묻히지 않게)
   FX2.draw(g);   // v5.8: 이펙트는 도트 층에서(고유 모양·성질 양식·합체 섞기)
-  screenT(); for (const t of torches) ART.torch(g, V, t.x, S.t, t.y + 18);
+  screenT(); for (const t of torches) ART.torch(g, V, t.x, S.t, t.y + 18); if (typeof DUN !== 'undefined') DUN.air(g, V, S.t);
   // 7) 어둠 위: 적 윤곽(어둠에 묻히지 않게), 공격 예고, 적 탄
   for (const e of S.enemies) if (!e.hidden && e.state !== 'spawn') { const P = pose(e); standT(e.x + P.dx, e.y + P.dy, e.r * P.sy + P.lift); ART.rim(g, e, P); }
+  if (typeof figGlow === 'function') figGlow(g);   // v11 주인공·소환수의 은은한 빛
   floorT(); g.globalAlpha = TA;
   for (const e of S.enemies) if (e.kind !== 'boss' && e.state === 'windup' && e.kind !== 'brute') {
     const c = CFG.enemies[e.kind], ch = isCh(e);
@@ -843,7 +846,7 @@ function pose(e) {
 function drawEnemyUp(e) {
   const P = pose(e), lift = (e.kind === 'tomb' ? 0 : e.r) * P.sy + P.lift;
   standT(e.x + P.dx, e.y + P.dy, lift);
-  if (P.sx !== 1 || P.sy !== 1) { g.translate(e.x, e.y); g.scale(P.sx, P.sy); g.translate(-e.x, -e.y); }
+  if ((P.sx !== 1 || P.sy !== 1) && !(typeof figEnemy === 'function' && figEnemy(e))) { g.translate(e.x, e.y); g.scale(P.sx, P.sy); g.translate(-e.x, -e.y); }
   if (e.state === 'spawn') g.globalAlpha = 0.35;
   g.globalAlpha *= bossAlpha(e);
   ART.enemy(g, e, P); g.globalAlpha = 1;

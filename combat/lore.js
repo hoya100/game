@@ -80,10 +80,7 @@ drawStageFloor = function (g) {
   if (S.mode !== 'dungeon' || S.stage !== 10) return;
   const b = S.enemies.find(e => e.kind === 'boss'); if (!b || b.throneX == null) return;
   const x = b.throneX, y = b.throneY, up = b.phase >= 3;   // 일어선 뒤엔 빈 옥좌만 남는다
-  g.fillStyle = 'rgba(0,0,0,0.45)'; g.fillRect(x - 40, y - 8, 80, 34);
-  g.fillStyle = '#2a2418'; g.fillRect(x - 40, y - 92, 80, 106); g.fillStyle = '#3a3222'; g.fillRect(x - 32, y - 84, 64, 92);
-  g.fillStyle = '#6a5a30'; g.fillRect(x - 40, y - 94, 80, 3); [-30, -10, 10, 30].forEach(o => g.fillRect(x + o - 2, y - 104, 4, 10)); g.fillRect(x - 46, y - 10, 10, 24); g.fillRect(x + 36, y - 10, 10, 24);
-  if (!up) { g.fillStyle = 'rgba(10,6,20,0.5)'; g.beginPath(); g.ellipse(x, y + 18, 70 + Math.sin(S.t * 2) * 6, 22, 0, 0, 7); g.fill(); }   // 발밑에 고인 밤
+  BFX.throneDraw(g, x, y - 34, up);
 };
 const _loreTells2 = drawStageTells;
 drawStageTells = function (g) {
@@ -189,20 +186,11 @@ updateStage = function (dt) {
 const _loreFloor2 = drawStageFloor;
 drawStageFloor = function (g) {
   _loreFloor2(g);
-  for (const k of S.inks || []) { const a = Math.min(1, (k.max - k.t) * 3, k.t) * 0.7;   // 먹물: 글자가 지워진 자국
-    g.globalAlpha = a; g.fillStyle = '#0a0612'; g.beginPath(); g.ellipse(k.x, k.y, k.r, k.r * 0.8, 0, 0, 7); g.fill();
-    g.strokeStyle = 'rgba(150,110,200,0.55)'; g.lineWidth = 2; g.stroke();
-    g.fillStyle = 'rgba(200,190,230,0.35)'; for (let i = 0; i < 5; i++) g.fillRect(k.x - k.r * 0.5 + i * k.r * 0.22, k.y - 2 + ((i * 7) % 5) - 2, k.r * 0.14, 2);
-    g.globalAlpha = 1; }
+  for (const k of S.inks || []) BFX.ink(g, k);
 };
 const _loreTells3 = drawStageTells;
 drawStageTells = function (g) {
   const b = S.mode === 'dungeon' && S.enemies.find(e => e.kind === 'boss' && !e.hidden && e.state !== 'spawn');
-  if (b && b.stage === 9) for (let i = 0; i < 3; i++) { const a = (b.mouthA || 0) + i * 2.094, x = b.x + Math.cos(a) * b.r * 1.15, y = b.y + Math.sin(a) * b.r * 1.15, on = b.mouthOn === i;
-    g.fillStyle = on ? '#e0d0ff' : '#1a0e2a'; g.beginPath(); g.ellipse(x, y, on ? 13 : 10, on ? 9 : 5, a, 0, 7); g.fill();
-    g.strokeStyle = 'rgba(150,90,230,0.9)'; g.lineWidth = 2; g.stroke(); }
-  if (b && b.stage === 7 && S.lights7 && inLight(b)) { const x = b.x, y = b.y - b.r - 12;   // 빛 속: 늙은 왕의 왕관
-    g.fillStyle = 'rgba(200,170,90,0.9)'; g.beginPath(); g.moveTo(x - 12, y + 6); g.lineTo(x - 12, y - 4); g.lineTo(x - 6, y + 1); g.lineTo(x, y - 7); g.lineTo(x + 6, y + 1); g.lineTo(x + 12, y - 4); g.lineTo(x + 12, y + 6); g.fill();
-    g.strokeStyle = 'rgba(255,230,170,0.5)'; g.lineWidth = 2; g.beginPath(); g.arc(b.x, b.y, b.r + 4, 0, 7); g.stroke(); }
+  if (b && b.stage === 9) BFX.mouths(g, b);
   _loreTells3(g);
 };

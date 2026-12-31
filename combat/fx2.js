@@ -225,7 +225,7 @@ const FX2 = (() => {
     for (const v of S.vfx || []) vfx(a, v);
     for (const f of S.fx) if (f.type !== 'spark') { ART[f.type](a, f); overlay(a, f); }
     if (typeof drawVerbs === 'function') drawVerbs(a);
-    for (const b of S.pshots) { sT(a, b.x, b.y, 14); if (b.look) shot(a, b); else ART.pshot(a, b); }
+    for (const b of S.pshots) { sT(a, b.x, b.y, 14); if (typeof figTip === 'function') figTip(a, b); if (b.look) shot(a, b); else ART.pshot(a, b); }
     for (const f of S.fx) if (f.type === 'spark') { sT(a, f.x, f.y, 14); ART.spark(a, f); }
     // v7.2 빛나는 입자(불티·재)도 이 층에서 같은 굵기로
     a.setTransform(1, 0, 0, 1, 0, 0); a.globalCompositeOperation = 'lighter';

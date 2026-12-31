@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>캐릭터 동작 시안</title>
+<meta name="claude:search" content="Dark pixel-art motion preview for a souls-like RPG: playable jobs, advanced jobs, titled forms, summons, monsters and bosses. Pick a group and a character, tap a motion, and watch it from the front and the back at once, with slow playback. Also called a sprite viewer or animation test page.">
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#1a181a;color:#d8d0c0;font:16px/1.5 "Noto Serif KR","Nanum Myeongjo",Batang,serif;overflow-x:clip}
+main{max-width:1240px;margin:auto}
+nav button{white-space:nowrap;padding:6px 2px;font-size:15px}nav{display:grid;grid-template-columns:repeat(8,1fr)}@media(max-width:700px){nav{grid-template-columns:repeat(4,1fr)}}#jb{display:flex;gap:2px;overflow-x:auto;background:#121113}#jb button{flex:none;min-width:84px;background:#1a181a;color:#8d867c}#jb button[aria-pressed=true]{background:#2d2a2d;color:#efe8cf}
+button{font:inherit;color:inherit;background:#252225;border:0;min-height:46px;padding:6px 10px;cursor:pointer}
+button:focus-visible{outline:2px solid #c29d4f;outline-offset:-2px}
+nav button{background:#121113;color:#8d867c}nav button[aria-pressed=true]{background:#1a181a;color:#efe8cf}
+#st{display:grid;grid-template-columns:1fr 1fr;gap:2px;background:#0c0b0d}
+figure{margin:0;position:relative}canvas{display:block;width:100%;image-rendering:pixelated}
+figcaption{position:absolute;left:12px;top:8px;font-size:14px;color:#a89f8f}
+#ac{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:2px;padding:2px 0}
+#ac button[aria-pressed=true]{background:#602b2a;color:#fff3dc}
+#sp{display:flex;gap:2px}#sp button{flex:1;background:#121113;color:#a89f8f}#sp button[aria-pressed=true]{color:#efe8cf;background:#2d2a2d}
+@media(max-width:700px) and (orientation:portrait){#st{grid-template-columns:1fr}}
+</style></head><body><main><nav id="gp"></nav><div id="jb"></div>
+<div id="st"><figure><canvas id="c0" width="136" height="98"></canvas><figcaption id="nm">앞</figcaption></figure><figure><canvas id="c1" width="136" height="98"></canvas><figcaption>뒤</figcaption></figure></div>
+<div id="ac"></div><div id="sp"></div></main>
+<script>
+/*RIG*/
+/*LOOKS*/
+/*CREAT*/
+/*GRAND*/
+/*ACTS*/
+/*FX*/
+{ const $ = i => document.getElementById(i), G = { 직업: ['knight', 'mage', 'rogue', 'summoner'], 전직: Object.keys(LOOK).filter(k => !LOOK[k][3]), '섞은 직업': Object.keys(LOOK).filter(k => LOOK[k][3]), 이명: RANK[4], 진명: RANK[5], 소환수: ['golem', 'treant', 'fortress', 'stag', 'wraith', 'wisp', 'beast', 'skel', 'skelArcher', 'skelBrute', 'griffin', 'boar', 'king0'], 몬스터: ['charger', 'shooter', 'shield', 'brute', 'corpse', 'eye'], 보스: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(i => 'b' + i) }, N = { knight: '기사', mage: '마법사', rogue: '도적', summoner: '소환사' };
+ready(); const acts = j => ACT[j] || ACT[JOB[j].base], first = j => Object.keys(acts(j))[1]; let grp = '직업', job = 'knight', act = first('knight'), slow = 1, T = 0, auto = 1, last = 0; const HX = {}, rgb = h => HX[h] || (HX[h] = [1, 3, 5].map(i => parseInt(h.substr(i, 2), 16)));
+const VIEW = c => c[0] === 232 ? [212, 198, -20, -2] : c[0] > 420 ? [396, 336, -22, -40] : [c[0], c[1], 0, 0], FL = {};
+const floorOf = (W0, H0) => FL[W0] || (FL[W0] = (() => { const F = new Uint8ClampedArray(W0 * H0 * 4), h = (a, b) => { const v = Math.sin(a * 91.7 + b * 47.3) * 9999; return v - Math.floor(v); }; for (let y = 0; y < H0; y++) for (let x = 0; x < W0; x++) { let best = 1e9, sec = 1e9, id = 0; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const c = Math.floor(x / 34) + i, r = Math.floor(y / 24) + j, d = Math.max(Math.abs(x - (c + .3 + h(c, r) * .4) * 34) * .75, Math.abs(y - (r + .3 + h(r, c + 9) * .4) * 24)); if (d < best) { sec = best; best = d; id = h(c, r + 3); } else if (d < sec) sec = d; } let q = id > .66 ? [33, 31, 33] : id > .3 ? [30, 28, 31] : [27, 25, 28]; if (sec - best < 1.2) q = [18, 17, 19]; F.set([...q, 255], (y * W0 + x) * 4); } return F; })());
+const CV = [0, 1].map(i => $('c' + i).getContext('2d'));
+window.GLOWK = window.GLOWK || .55; window.frame = (i, j, a, t) => { const J = JOB[j], [W0, H0, ox, oy] = VIEW(J.cv), cv = $('c' + i); if (cv.width !== W0) { cv.width = W0; cv.height = H0; } const view = i ? 'back' : 'front', { p } = poseAt(j, a, t), im = new ImageData(new Uint8ClampedArray(floorOf(W0, H0)), W0, H0), D = im.data, put = (x, y, c) => { y += oy; x += ox; if (x < 0 || y < 0 || x >= W0 || y >= H0) return; const q = rgb(c), k = (y * W0 + x) * 4; D[k] = q[0]; D[k + 1] = q[1]; D[k + 2] = q[2]; const l = q[0] * .3 + q[1] * .59 + q[2] * .11; if (l > 95) Glow.dot(gl, x, y, q[0], q[1], q[2], .75); }, gl = Glow.begin(W0, H0);
+  const S = render(j, view, p), k = i ? -1 : 1, [, , cx, gy] = J.cv || [0, 0, CX, GY], Z = J.z || 1, N0 = J.boss ? 1 : 2, P = (f, s, z) => [cx + (f * .86 - s * .66 * k) * Z, gy + (-z + f * .3 * k + s * .34) * Z], b = J.base || j, tip = S.K.foc && (b === 'mage' || b === 'summoner') ? S.K.foc : b === 'knight' ? S.K.wp(0, 22)[1] : null, tp = tip && S.z ? S.sc(tip) : tip, Pn = (f, s, z) => { const q = P(f, s, z); return [q[0] / N0, q[1] / N0]; }, fxd = () => fxLayer(put, W0, H0, ox, oy, N0, q => drawFx(q, j, view, p.fx, Pn, p.r, tp && [tp[0] / N0, tp[1] / N0], S)), big = (J.big || 1) * Z;
+  const g = P(p.r[0], 0, 0), rx = p.gone ? 0 : Math.round((J.quad ? 20 : 13) * (J.float ? .7 : 1) * (big > 1.5 ? big * .95 : big) * (p.r[1] > 6 ? .7 : 1)), ry = rx * .38; for (let y = -Math.ceil(ry); y <= ry; y++) for (let x = -rx; x <= rx; x++) if (x * x / (rx * rx) + y * y / (ry * ry) <= 1) { const q = (Math.round(g[1] + y + oy) * W0 + Math.round(g[0] + x + ox)) * 4; for (let c = 0; c < 3; c++) D[q + c] *= .42; }
+  const under = p.fx && ['ground', 'rune', 'ring', 'king', 'clone', 'fists', 'toll'].includes(p.fx[0]); if (under) fxd(); const ky = calm(H3.KEY[j] || H3.KEY[j.replace(/[45]$/, '')] || KEYC[j] || '#a8a090'); if (!p.gone) Aura(D, S, j, J, ox, oy, W0, H0, ky, t, (p.dim ? .4 : 1) * (p.lit ? 1.3 : 1));
+  if (!p.gone) for (let y = 0; y < S.h; y++) for (let x = 0; x < S.w; x++) { const q = (y * S.w + x) * 4; if (!S.d[q + 3] || (p.dim && (x + y) % 2)) continue; const X = x + ox, Y = y + oy; if (Y >= H0 || Y < 0 || X >= W0) continue; const o = (Y * W0 + X) * 4; for (let c = 0; c < 3; c++) D[o + c] = p.hurt ? Math.min(255, S.d[q + c] * 1.7 + 46) : S.d[q + c]; }
+  if (!under) fxd(); { const rank = /5$/.test(j) && J.h3 ? 1.25 : /4$/.test(j) && J.h3 ? 1.1 : 1; if (!p.gone) Glow.body(gl, S, ox, oy, W0, H0, ky, (p.dim ? .4 : 1) * (p.lit ? 1.25 : 1)); Glow.end(gl, D, W0, H0, window.GLOWK * rank * (1 + .16 * Math.sin(t * 2.2))); } const sh = p.shake || 0, q = Math.floor(t * 30); CV[i].putImageData(im, sh ? Math.round(Math.sin(q * 2.7) * sh) : 0, sh ? Math.round(Math.cos(q * 3.9) * sh * .8) : 0); };
+const btn = (box, L, cur, fn) => { $(box).innerHTML = L.map(([k, n]) => `<button aria-pressed="${k === cur}">${n}</button>`).join(''); [...$(box).children].forEach((b, i) => b.onclick = () => fn(L[i][0])); };
+const nm = k => N[k] || JOB[k].name, pick = k => { job = k; act = first(k); auto = 1; T = 0; ui(); };
+const ui = () => { btn('gp', Object.keys(G).map(k => [k, k]), grp, k => { grp = k; pick(G[k][0]); $('jb').scrollLeft = 0; }); btn('jb', G[grp].map(k => [k, nm(k)]), job, pick); $('nm').textContent = JOB[job].alias ? JOB[job].alias + ' ' + nm(job) : '앞'; btn('ac', [['', '서 있기'], ...Object.keys(acts(job)).map(k => [k, k])], act, k => { act = k; auto = 0; T = 0; ui(); }); btn('sp', [[1, '보통 속도'], [.35, '느리게']], slow, k => { slow = k; ui(); }); };
+const next = () => { T = 0; if (auto) { const K = Object.keys(acts(job)); act = K[(K.indexOf(act) + 1) % K.length]; ui(); } };
+const loop = now => { const dt = Math.min(.05, (now - last) / 1000); last = now; if (!window.HOLD) { T += dt * slow; const A = acts(job)[act], L = Array.isArray(A) ? A[A.length - 1][0] + .7 : 2.4; if (T > L && (act || auto)) next(); const fr = JOB[job].boss ? 12 : 18, q = Math.floor(T * fr) / fr + .001; frame(0, job, act, q); frame(1, job, act, q); } requestAnimationFrame(loop); };
+window.LIB = { JOB, ACT, G, acts }; ui(); requestAnimationFrame(loop); }
+</script></body></html>

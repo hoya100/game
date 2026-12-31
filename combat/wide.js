@@ -13,6 +13,7 @@ function widen(R, SX, SY) {
     if (LOOSE.includes(c)) out[midY(y)][midX(x)] = c;
     if (c === 'T' || c === 'G') out[y0(y + 1) - 1][midX(x)] = c;
     if (c === 'Q' && at(x - 1, y) !== 'Q') { let n = 1; while (at(x + n, y) === 'Q') n++; const s = Math.round((x0(x) + x0(x + n)) / 2 - n / 2); for (let i = 0; i < n; i++) out[y0(y + 1) - 1][s + i] = 'Q'; } }
+  out.forEach((r, y) => r.forEach((c, x) => { if (c === 'G') for (let j = 1; j <= 2; j++) for (let i = -1; i <= 1; i++) if (x + i > 0 && x + i < r.length - 1 && y + j < out.length - 1 && out[y + j][x + i] === '#') out[y + j][x + i] = '.'; }));   // 커진 문 앞은 세 칸을 비운다
   const map = out.map(r => r.join('')); if (m.cave) map.cave = true;
   const pt = p => [midX(p[0]), midY(p[1])];
   R.map = map; if (R.start) R.start = pt(R.start); if (R.chest) R.chest = pt(R.chest);

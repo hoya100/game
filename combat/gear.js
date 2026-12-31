@@ -115,26 +115,6 @@ function runeCv(id) { const R = RUNE[id], c = document.createElement('canvas'); 
 const runeImg = (id, s = 2) => `<img class="gr-px" width="${7 * s}" height="${9 * s}" alt="" src="${artUrl('rune' + id, () => runeCv(id))}">`;
 
 // ---------------- 캐릭터 그림: 두건을 쓴 이름 없는 자(직업 색) + 든 무기 ----------------
-function dollArt() {
-  const key = 'doll' + PROG.job + '|' + gearOn().map(o => o.k + o.t + o.b).join(); if (_gearArt.has(key)) return _gearArt.get(key);
-  const c = document.createElement('canvas'); c.width = 72; c.height = 76; const d = c.getContext('2d'), px = (x, y, w, h, col) => { d.fillStyle = col; d.fillRect(x, y, w, h); };
-  const C = { knight: ['#141b30', '#24365e', '#3f5f9e', '#6d90d0', '#c89c48'], mage: ['#1a1230', '#33245c', '#5a429a', '#8a70d0', '#c8b0ff'], rogue: ['#0e1a18', '#1c3630', '#30594c', '#548a74', '#98e0b8'], summoner: ['#22121e', '#46243c', '#7a4066', '#b06a94', '#ffb8dc'] }[PROG.job] || ['#14141c', '#282838', '#484860', '#707090', '#b0b0c0'];
-  const B = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + 0.5) / 16), cx = 36;
-  const body = (y0, y1, f, lit) => { for (let y = y0; y <= y1; y++) { const w = f((y - y0) / (y1 - y0)); for (let x = Math.round(-w); x <= w; x++) { const s = 0.5 - x / w * 0.42 + lit((y - y0) / (y1 - y0), x) + (B[(y & 3) * 4 + (x + 40 & 3)] - 0.5) * 0.3; px(cx + x, y, 1, 1, Math.abs(x) >= w - 0.8 ? C[0] : C[Math.max(0, Math.min(3, Math.floor(s * 3.4)))]); } } };
-  body(27, 72, q => 9 + 12 * Math.pow(q, 0.75) + (q > 0.93 ? Math.sin(q * 90) : 0), (q, x) => -q * 0.28 + (Math.abs((x + 60) % 7 - 3) < 1 ? -0.22 : 0.04));   // 망토(주름)
-  for (let y = 32; y < 73; y++) { const w = Math.max(0, (y - 34) * 0.1); for (let x = -w; x <= w; x++) px(cx + Math.round(x), y, 1, 1, '#09080c'); }   // 앞자락 틈
-  body(25, 34, q => 12 + 5 * Math.sin(q * 2.6), q => 0.18 - q * 0.3);   // 어깨 천
-  body(6, 27, q => 3 + 8.6 * Math.sin(Math.min(1, q * 1.12) * 1.75), q => 0.12 - q * 0.12);   // 두건
-  for (let y = 13; y <= 26; y++) { const q = (y - 13) / 13, w = 6.4 * Math.sin(0.5 + q * 2.35); for (let x = Math.round(-w); x <= w; x++) px(cx + x, y, 1, 1, '#060508'); }   // 얼굴은 어둠
-  for (const x of [-4, 2]) { px(cx + x, 19, 2, 1, C[4]); px(cx + x, 20, 2, 1, '#ffffff'); }
-  px(cx - 2, 30, 4, 3, C[4]); px(cx - 1, 31, 2, 1, '#ffffff'); for (let i = 3; i < 13; i++) { px(cx - i, 30 - (i > 8 ? 1 : 0), 1, 1, C[4]); px(cx + i - 1, 30 - (i > 8 ? 1 : 0), 1, 1, C[4]); }   // 목걸이 고리
-  if (PROG.job === 'knight') for (const s of [-1, 1]) for (let y = 0; y < 7; y++) for (let x = 0; x < 8; x++) if (Math.hypot(x - 3.5, y - 4) < 4.4) px(cx + s * 14 - 4 + x, 26 + y, 1, 1, y < 2 ? '#dfe6f4' : x + y > 9 ? '#4a5264' : '#97a2ba');   // 어깨 갑옷
-  const m = gearAt('main'), s = gearAt('sub'); d.imageSmoothingEnabled = false;
-  const hand = (x, y) => { px(x - 2, y - 2, 5, 5, C[0]); px(x - 1, y - 1, 3, 3, '#c0a088'); px(x - 1, y - 1, 2, 1, '#e0c4ac'); };
-  if (m) { const a = gearArt(m.k, m.t, m.b); if (m.k === 'book') { d.drawImage(a, 2, 34, 24, 24); hand(16, 56); } else { d.save(); d.translate(30, 0); d.scale(-1, 1); d.drawImage(a, 0, m.k === 'staff' ? 20 : 22, 30, 30); d.restore(); hand(m.k === 'dagger' ? 23 : 24, m.k === 'staff' ? 40 : 47); } }
-  if (s) { const a = gearArt(s.k, s.t, s.b); if (s.k === 'book') { d.drawImage(a, 47, 34, 22, 22); hand(56, 55); } else { d.drawImage(a, 45, s.k === 'staff' ? 22 : 30, 26, 26); hand(49, s.k === 'staff' ? 42 : 50); } }
-  _gearArt.set(key, c); return c;
-}
 // 발밑 마법진: 룬 여덟 글자가 도는 고리(천천히 돈다)
 function circleArt() {
   if (_gearArt.has('circle')) return _gearArt.get('circle'); const n = 132, c = document.createElement('canvas'); c.width = c.height = n; const d = c.getContext('2d'), o = n / 2, ring = (R, col, dash) => { for (let i = 0; i < R * 6.3; i++) { if (dash && i % dash[0] >= dash[1]) continue; const a = i / R; d.fillStyle = col; d.fillRect(Math.round(o + Math.cos(a) * R), Math.round(o + Math.sin(a) * R), 1, 1); } };
@@ -156,7 +136,7 @@ function gearHtml() {
       <p>${it.b ? GEAR_BOSS[it.b].desc : it.u && it.u.length ? '누군가 새겨 둔 룬이 아직 희미하게 빛난다.' : '새겨진 것이 없다. 그래도 빈손보다는 낫다.'}</p>
       <div class="inv-acts">${on ? '<button class="sm-item" disabled>쥐고 있다</button>' : `${s ? '<button class="sm-item t-go" data-ga="wear">쥔다</button>' : ''}<button class="sm-item" data-ga="melt">녹인다 <small>쇳조각 ${meltVal(it)}</small></button>`}</div>`; }
   const wk = gearWeak(), best = ['main', 'sub'].some(s => { const e = gearAt(s); return PROG.gear.items.some(o => gearSlotOf(o.k) === s && (!e || gearScore(o) > gearScore(e))); });
-  return `<div class="gr"><div class="gr-l"><div class="gr-dolls"><img class="gr-px gr-cir" alt="" src="${artUrl('circle', circleArt)}"><img class="gr-px gr-doll" alt="" src="${dollArt().toDataURL()}">${slot('main')}${slot('sub')}</div>
+  return `<div class="gr"><div class="gr-l"><div class="gr-dolls"><img class="gr-px gr-cir" alt="" src="${artUrl('circle', circleArt)}"><canvas class="gr-doll" width="400" height="330"></canvas>${slot('main')}${slot('sub')}</div>
       <div class="gr-nm"><b>${esc(PROG.name || '이름 없는 자')}</b><small>${lvLine()}</small></div>
       <div class="gr-st"><span>장비 위력</span>${dnum('+' + Math.round((gearPow() - 1) * 100), 2, 'gold')}<span>최대 체력</span>${dnum(maxHp(), 2)}</div></div>
     <div class="gr-m"><div class="gr-g">${cells}</div><div class="gr-b"><button class="sm-item" data-ga="best" ${best ? '' : 'disabled'}>좋은 것으로 쥔다</button><button class="sm-item" data-ga="weak" ${wk.length ? '' : 'disabled'}>약한 것 녹이기${wk.length ? ` <small>${wk.length}</small>` : ''}</button></div></div>
@@ -165,6 +145,7 @@ function gearHtml() {
 function gearWear(o) { const s = gearSlotOf(o.k); if (!s) return; PROG.gear.eq[s] = o.id; o.nw = 0; }
 function gearRefresh() { if (S && S.p) { const m = maxHp(); S.p.hp = Math.min(m, S.p.hp); S.p.maxHp = m; } saveProg(); }
 function gearBind(M) {
+  const dl = M.querySelector('.gr-doll'); if (dl) figPortrait(dl);   // 지금 직업·이명의 모습이 숨 쉬며 서 있다
   M.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { GV.sel = +b.dataset.g; const o = PROG.gear.items.find(q => q.id === GV.sel); if (o && o.nw) { o.nw = 0; saveProg(); } const y = M.querySelector('.gr-g').scrollTop; openInv(); const q = document.querySelector('.gr-g'); if (q) q.scrollTop = y; });
   M.querySelectorAll('[data-ga]').forEach(b => b.onclick = () => { const a = b.dataset.ga, it = PROG.gear.items.find(q => q.id === GV.sel);
     if (a === 'wear' && it) { gearWear(it); SND.play('level'); } if (a === 'melt' && it) { gearMelt(it); GV.sel = null; SND.play('fire'); }
