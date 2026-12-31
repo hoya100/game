@@ -8,14 +8,21 @@ let scale = 1, vw = 0, vh = 0, dpr = 1;
 const cam = { x: W / 2, y: H / 2, z: 1, shx: 0, shy: 0 };
 // v9.1 화면 크기 고정(사용자: 줌되거나 밀리지 않게). 처음 정한 크기를 계속 쓰고, 가로·세로가 바뀌거나 15% 넘게 달라질 때만 다시 정한다.
 // 주소창·상태바·키보드 때문에 생기는 작은 크기 변화는 무시한다. 캔버스는 그 크기 그대로 왼쪽 위에 붙는다.
+// v11.1 화질 자동 조절: 느린 폰이면 도트 밀도를 한 단계씩 낮춰 부드럽게 한다(2 → 1.5 → 1.2 → 1). 낮춰도 안 빨라지면 되돌리고 그만둔다.
+const QUAL = { k: 1, steps: [1, 0.75, 0.6, 0.5], i: 0, n: 0, sum: 0, was: 0, off: false };
+function sizeCv() { dpr = Math.max(1, Math.min(2, devicePixelRatio || 1) * QUAL.k); cv.style.width = vw + 'px'; cv.style.height = vh + 'px'; cv.width = Math.ceil(vw * dpr); cv.height = Math.ceil(vh * dpr); }
+function autoQual(ms) {
+  if (QUAL.off || PREF.low || ms > 180) return; if (QUAL.skip > 0) { QUAL.skip--; return; }
+  QUAL.sum += ms; if (++QUAL.n < 90) return; const avg = QUAL.sum / QUAL.n; QUAL.n = QUAL.sum = 0; const set = i => { QUAL.i = i; QUAL.k = QUAL.steps[i]; sizeCv(); QUAL.skip = 20; };
+  if (QUAL.was) { if (avg > QUAL.was * 0.93) { set(QUAL.i - 1); QUAL.off = true; return; } QUAL.was = 0; }   // 효과 없음 → 그림 탓이 아니다
+  if (avg > 21.5 && QUAL.i < QUAL.steps.length - 1) { const d = dpr; QUAL.was = avg; set(QUAL.i + 1); if (dpr === d) { QUAL.was = 0; QUAL.off = true; } }
+}
 function resize() {
   const iw = innerWidth, ih = innerHeight, land = iw >= ih;
   const big = !resize.w || land !== resize.land || Math.abs(iw - resize.w) > resize.w * 0.15 || Math.abs(ih - resize.h) > resize.h * 0.15;
   if (!big && resize.w) return;
   resize.w = iw; resize.h = ih; resize.land = land;
-  dpr = Math.min(2, devicePixelRatio || 1); vw = iw; vh = ih;
-  cv.style.width = vw + 'px'; cv.style.height = vh + 'px';
-  cv.width = Math.ceil(vw * dpr); cv.height = Math.ceil(vh * dpr);
+  vw = iw; vh = ih; sizeCv();
   scale = Math.min(vw / BASE_W, vh / (BASE_H * VIEW.K + VIEW.wallH)) * VIEW.zoom; cam.z = scale;
 }
 // 확대·축소 막기: 두 손가락 벌리기, 두 번 눌러 확대, Ctrl+휠
@@ -754,7 +761,8 @@ function draw() {
   const list = [];
   for (let ty = 0; ty < MAP.length - 1; ty++) list.push({ y: (ty + 1) * TILE - 0.5, f: () => { screenT(); ART.walls(g, MAP, V, ty, S.t); } });
   ART.propList(MAP).forEach(o => list.push({ y: o.y, f: () => { screenT(); ART.prop(g, o, V, S.t, S.p); } }));
-  for (const e of S.enemies) if (!e.hidden) list.push({ y: e.y, f: () => drawEnemyUp(e) });
+  const VR = viewRect(), inV = e => e.kind === 'boss' || (e.x > VR.x0 && e.x < VR.x1 && e.y > VR.y0 && e.y < VR.y1 + 60);   // 화면 밖 적은 그리지 않는다
+  for (const e of S.enemies) if (!e.hidden && inV(e)) list.push({ y: e.y, f: () => drawEnemyUp(e) });
   if (S.chest) list.push({ y: S.chest.y, f: () => { screenT(); ART.chest(g, V, S.chest, S.t, Math.hypot(S.chest.x - S.p.x, S.chest.y - S.p.y)); } });
   for (const r of S.runes) if (r.fist) list.push({ y: r.y, f: () => { standT(r.x, r.y, 0); ART.rune(g, r); } });
   list.push({ y: S.p.y, f: () => { const p = S.p; standT(p.x, p.y, p.size / 2 + (p.leap ? 30 * Math.sin(Math.PI * Math.min(1, p.leap.t / p.leap.max || 0)) : 0));
@@ -794,7 +802,7 @@ function draw() {
   FX2.draw(g);   // v5.8: 이펙트는 도트 층에서(고유 모양·성질 양식·합체 섞기)
   screenT(); for (const t of torches) ART.torch(g, V, t.x, S.t, t.y + 18); if (typeof DUN !== 'undefined') DUN.air(g, V, S.t);
   // 7) 어둠 위: 적 윤곽(어둠에 묻히지 않게), 공격 예고, 적 탄
-  for (const e of S.enemies) if (!e.hidden && e.state !== 'spawn') { const P = pose(e); standT(e.x + P.dx, e.y + P.dy, e.r * P.sy + P.lift); ART.rim(g, e, P); }
+  for (const e of S.enemies) if (!e.hidden && e.state !== 'spawn' && inV(e)) { const P = pose(e); standT(e.x + P.dx, e.y + P.dy, e.r * P.sy + P.lift); ART.rim(g, e, P); }
   if (typeof figGlow === 'function') figGlow(g);   // v11 주인공·소환수의 은은한 빛
   floorT(); g.globalAlpha = TA;
   for (const e of S.enemies) if (e.kind !== 'boss' && e.state === 'windup' && e.kind !== 'brute') {
@@ -916,6 +924,7 @@ function drawHud() {
 
 let last = performance.now(), skip = 0;
 function frame(now) {
+  if (!S.paused && !S.dead) autoQual(now - last);
   const rdt = Math.min(0.05, (now - last) / 1000);
   if (PREF.low && (skip ^= 1)) { requestAnimationFrame(frame); return; }   // 절전: 30fps
   last = now; if (S.finish && !S.paused) S.finish.t += rdt;

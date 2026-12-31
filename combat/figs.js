@@ -4,12 +4,29 @@
 const FIG = (() => {
   const SC = 0.62;   // 그림 1도트 = 세상 0.62px (모든 인물이 같은 굵기의 도트)
   const M = new Map(), T = FIGDATA.T;
+  // v11.1 그림 읽기: 게임 파일 안에 든 그림(window.FIGIN) → 따로 둔 파일 → 한 번 더 → 그래도 없으면 가까운 직업 그림.
+  // 몸만 오면 바로 쓴다(빛은 나중에 와도 된다).
+  const IN = window.FIGIN || null, stat = { ok: 0, bad: [] };
+  function inline(name) {   // 파일 안에 글자로 넣어 둔 그림을 꺼낸다(91진법)
+    const s = IN && IN[name]; if (!s) return ''; const n = s.length, o = new Uint8Array(Math.ceil(n * 7 / 8) + 2), D = inline.D || (inline.D = (() => { const d = new Uint8Array(128), A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!#$%&()*+,./:;-=>?@[]^_`{|}~ '; for (let i = 0; i < 91; i++) d[A.charCodeAt(i)] = i; return d; })());
+    let v = -1, b = 0, q = 0, k = 0; for (let i = 0; i < n; i++) { const c = D[s.charCodeAt(i)]; if (v < 0) { v = c; continue; } v += c * 91; b |= v << q; q += (v & 8191) > 88 ? 13 : 14; do { o[k++] = b & 255; b >>= 8; q -= 8; } while (q > 7); v = -1; }
+    if (v >= 0) o[k++] = (b | v << q) & 255; return URL.createObjectURL(new Blob([o.subarray(0, k)], { type: 'image/webp' }));
+  }
+  function fetchImg(name, ok, bad) {
+    const im = new Image(), src = [inline(name), 'fig/' + name + '.webp', 'fig/' + name + '.webp?r=1'].filter(Boolean); let i = 0;
+    const next = () => { if (i < src.length) im.src = src[i++]; else bad(); };
+    im.onload = () => { const u = im.src, go = () => { if (u.startsWith('blob:')) URL.revokeObjectURL(u); ok(); }; im.decode ? im.decode().then(go, go) : go(); }; im.onerror = next; next(); return im;
+  }
   function load(id) {
     let f = M.get(id); if (f) return f; const d = FIGDATA.F[id]; if (!d) { M.set(id, f = { ok: false }); return f; }
-    f = { ok: false, d, id, clips: T[d.clips] || {}, img: new Image(), hal: new Image() }; let n = 0; const done = () => { if (++n === 2) f.ok = true; };
-    for (const [k, u] of [['img', '.webp'], ['hal', '_h.webp']]) { f[k].onload = done; f[k].src = 'fig/' + d.f + u + '?v=11.0'; }
-    M.set(id, f); return f;
+    f = { ok: false, glow: false, bad: false, d, id, clips: T[d.clips] || {} }; M.set(id, f);
+    f.img = fetchImg(d.f, () => { f.ok = true; stat.ok++; }, () => { f.bad = true; stat.bad.push(id); }); f.hal = fetchImg(d.f + '_h', () => { f.glow = true; }, () => {});
+    return f;
   }
+  // 이명·진명 그림이 아직 없으면 같은 직업의 앞 단계, 그것도 없으면 처음 직업
+  function hero(id) { let f = load(id); if (f.ok) return f; const b = id.replace(/[45]$/, ''); if (b !== id && (f = load(b)).ok) return f; return (f = load(bodyOf(b))).ok ? f : load(id); }
+  // 지금 안 쓰는 보스·직업 그림은 내려놓는다(폰 메모리)
+  function drop(keep) { for (const id of [...M.keys()]) if (!keep.has(id) && (/^b\d+$/.test(id) || (HEROES.has(id)))) M.delete(id); }
   // ---- 지금 직업에 맞는 그림: 직업 → 전직 → 섞은 직업 → 이명 → 진명 ----
   function heroId() { const m = mix(); if (m) return m[2] + (trueOn() ? '5' : aliasOn() ? '4' : ''); const u = PROG.job && subOf(PROG.job); return u && FIGDATA.F[u.id] ? u.id : PROG.job || 'knight'; }
   const BASE_OF = { 심판관: 'knight', 사령기사: 'knight', 마검사: 'knight', 야만전사: 'knight', 거인기사: 'knight', 빙벽기사: 'knight', '빛의 사수': 'rogue', 서리살수: 'rogue', 정령검사: 'rogue', 혈마도사: 'mage', 연금술사: 'mage', 폭풍술사: 'mage', 암흑신도: 'mage', 역병의사: 'summoner' };
@@ -34,10 +51,10 @@ const FIG = (() => {
   }
   // 번지는 빛 + 대표색 아우라(어둠 위에 더하기로)
   function halo(g, f, c, x, y, o = {}) {
-    const s = SC * (o.s || 1), [, , , , ox, oy, bx, by, ax, ay, a, b] = c, [PX, PU] = f.d.pad, k = o.k == null ? 1 : o.k; if (k <= 0) return;
+    if (!f.glow) return; const s = SC * (o.s || 1), [, , , , ox, oy, bx, by, ax, ay, a, b] = c, [PX, PU] = f.d.pad, k = o.k == null ? 1 : o.k; if (k <= 0) return;
     g.save(); g.globalCompositeOperation = 'lighter'; g.translate(x, y); if (o.flip) g.scale(-1, 1); g.imageSmoothingEnabled = true;
     const X = (ox - PX) * s, Y = (oy - PU) * s, W = a * 4 * s, H = b * 4 * s; g.globalAlpha = Math.min(1, k * 0.9); g.drawImage(f.hal, bx + .7, by + .7, a - 1.4, b - 1.4, X, Y, W, H);
-    if (!PREF.low && a * 2 <= 280 && b * 2 <= 280) {   // 결을 흘려 보내며 일렁이게
+    if (!PREF.low && o.fine && QUAL.k > 0.6 && a * 2 <= 280 && b * 2 <= 280) {   // 결을 흘려 보내며 일렁이게
       if (!noise) noise = mkNoise(); const t = (S && S.t || 0) + (o.ph || 0), off = Math.floor(t * 26) % 256; ag.globalCompositeOperation = 'source-over'; ag.drawImage(f.hal, ax, ay, a, b, 0, 0, a * 2, b * 2); ag.globalCompositeOperation = 'multiply';
       for (let yy = -off; yy < b * 2; yy += 256) for (let xx = 0; xx < a * 2; xx += 128) ag.drawImage(noise, xx, yy);
       g.globalAlpha = Math.min(1, k * (0.9 + 0.1 * Math.sin(t * 1.9))); g.drawImage(ac, 1.4, 1.4, a * 2 - 2.8, b * 2 - 2.8, X, Y, W, H); if (k > 1) { g.globalAlpha = Math.min(1, k - 1); g.drawImage(ac, 1.4, 1.4, a * 2 - 2.8, b * 2 - 2.8, X, Y, W, H); }
@@ -53,6 +70,7 @@ const FIG = (() => {
   // 한 번 치는 동작: 벼르기 끝 → 치는 순간 → 멈칫 → 거둠. hit = 치는 장면의 번호
   function strike(f, clip, t, dur) { const h = (f.clips[clip] || {}).hit || 1, k = t / dur; return [clip, k < 0.07 ? h : k < 0.2 ? h + 1 : k < 0.36 ? h + 2 : k < 0.62 ? h + 3 : k < 0.82 ? h + 4 : h + 5]; }
   const wind = (f, clip, k) => { const h = (f.clips[clip] || {}).hit || 1; return [clip, Math.min(h - 1, Math.floor(k * 1.15 * h))]; };
+  const HEROES = new Set(Object.keys(FIGDATA.F).filter(id => { const b = id.replace(/[45]$/, ''); return JOBS[b] || BASE_OF[b] || Object.values(SUBS).some(L => L.some(s => s.id === b)); }));
   const HERO = {
     knight: { atk: '기본 공격', bolt: '기본 공격', cleave: '기본 공격', lance: '찌르기', spin: '회전베기', guard: '방패 막기', leap: '도약 내려찍기', stance: '반격 자세' },
     mage: { atk: '기본 공격', bolt: '기본 공격', fan: '부채', nova: '파동', spin: '파동', cleave: '부채', lance: '부채', blink: '순간이동', rune: '지연 폭발', meteor: '유성우', guard: '파동', stance: '파동', leap: '파동' },
@@ -114,11 +132,11 @@ const FIG = (() => {
     if (s.dash) { const h = (f.clips[D[1]] || {}).hit || 1; c = [D[1], h + 1]; } else if (q.act) c = strike(f, D[1], t - q.act.t0, q.act.d); else c = run ? walk(q, 50) : idle(q, D[2] > 0.8 && D[0].length > 5 ? 1.5 : 1);
     q.f = cellOf(f, c[0], c[1], q.back); return q;
   }
-  return { SC, load, heroId, bodyOf, body, halo, cellOf, heroPose, bossPose, mobPose, sumPose, sumOf, of, ENEMY, SUM, M };
+  return { SC, load, hero, drop, stat, heroId, bodyOf, body, halo, cellOf, heroPose, bossPose, mobPose, sumPose, sumOf, of, ENEMY, SUM, M };
 })();
 
 // ---- 주인공 ----
-const heroFig = () => { const f = FIG.load(FIG.heroId()); if (f.ok) { FIG.lastHero = f; return f; } return FIG.lastHero || f; };   // 바뀌는 순간에는 앞 모습을 잠깐 더 쓴다
+const heroFig = () => { const f = FIG.hero(FIG.heroId()); if (f.ok) { FIG.lastHero = f; return f; } return FIG.lastHero || f; };   // 바뀌는 순간에는 앞 모습을 잠깐 더 쓴다
 const _v11player = ART.player;
 ART.player = function (g, p, K) {
   const f = p === S.p ? heroFig() : null; if (!f || !f.ok) return _v11player(g, p, K);
@@ -159,10 +177,10 @@ const _v11rim = ART.rim;
 ART.rim = function (g, e, P) {
   if (e.kind === 'furnace' || e.kind === 'tomb') return; const f = figEnemy(e); if (!f || !f.ok) return _v11rim(g, e, P); const q = FIG.of(e); if (!q.f) return; const boss = e.kind === 'boss' || e.kind === 'illusion';
   const k = (boss ? (e.phase >= 2 ? 1.25 : 0.95) : 0.75) * (P.slump ? 0.45 : 1) + (P.glow || 0) * (boss ? 0.7 : 0.9);   // 치기 직전에 기운이 솟고, 틈에는 사그라든다
-  FIG.halo(g, f, q.f, e.x, figFoot(e, P), { flip: q.flip, s: 1.05, k: k * (e.kind === 'boss' ? bossAlpha(e) : 1), ph: q.ph });
+  FIG.halo(g, f, q.f, e.x, figFoot(e, P), { flip: q.flip, s: 1.05, fine: boss, k: k * (e.kind === 'boss' ? bossAlpha(e) : 1), ph: q.ph });
 };
 function figGlow(g) {   // 주인공·소환수·쓰러지는 적
-  if (!S.finish && S.p && !(S.stealth > 0)) { const f = heroFig(), p = S.p, q = FIG.of(p); if (f.ok && q.f && !(S.over === 'dead' && S.endT > 0.6)) { const lift = p.leap ? 30 * Math.sin(Math.PI * Math.min(1, p.leap.t / p.leap.max || 0)) : 0; standT(p.x, p.y, p.size / 2 + lift); FIG.halo(g, f, q.f, p.x, p.y + p.size / 2 + 5, { flip: q.flip, k: 0.85 + (p.casting > 0 ? 0.9 * (1 - p.casting / p.castMax) : 0) + (p.empower ? 0.4 : 0) }); } }
+  if (!S.finish && S.p && !(S.stealth > 0)) { const f = heroFig(), p = S.p, q = FIG.of(p); if (f.ok && q.f && !(S.over === 'dead' && S.endT > 0.6)) { const lift = p.leap ? 30 * Math.sin(Math.PI * Math.min(1, p.leap.t / p.leap.max || 0)) : 0; standT(p.x, p.y, p.size / 2 + lift); FIG.halo(g, f, q.f, p.x, p.y + p.size / 2 + 5, { flip: q.flip, fine: true, k: 0.85 + (p.casting > 0 ? 0.9 * (1 - p.casting / p.castMax) : 0) + (p.empower ? 0.4 : 0) }); } }
   if (!S.colossus && !S.march) for (const s of [S.golem, ...(S.summons || [])]) { if (!s) continue; const D = FIG.sumOf(s), f = D && FIG.load(D[0]), q = FIG.of(s); if (!f || !f.ok || !q.f || q.y == null) continue; const R = s === S.golem ? guardR(s) : SUMMON.kinds[s.kind].R * (s.big || 1) + 1; standT(s.x, s.y, R); FIG.halo(g, f, q.f, s.x, q.y, { flip: q.flip, s: q.k, k: 0.7, ph: q.ph }); }
 }
 // ---- 쓰러지는 몸: 무릎이 꺾이고 재가 되어 사라진다 ----
@@ -180,7 +198,7 @@ function figTip(g, b) {
 }
 function figPreload() {
   if (!PROG.job) { for (const j in JOBS) FIG.load(j); return; }
-  FIG.load(FIG.heroId()); if (PROG.job === 'summoner') { for (const s of S.golem ? [S.golem] : []) FIG.load(FIG.sumOf(s)[0]); for (const k of isNecro() ? ['wraith', 'skel', 'skelArcher', 'skelBrute'] : ['wisp', 'beast', 'griffin', 'boar', 'king0', 'stag', 'golem']) FIG.load(k); }
+  const me = FIG.heroId(); FIG.hero(me); FIG.drop(new Set([me, me.replace(/[45]$/, ''), FIG.bodyOf(me), 'b' + (S.mode === 'dungeon' ? S.stage : 0), FIG.lastHero && FIG.lastHero.id])); if (PROG.job === 'summoner') { for (const s of S.golem ? [S.golem] : []) FIG.load(FIG.sumOf(s)[0]); for (const k of isNecro() ? ['wraith', 'skel', 'skelArcher', 'skelBrute'] : ['wisp', 'beast', 'griffin', 'boar', 'king0', 'stag', 'golem']) FIG.load(k); }
   if (S.mode === 'dungeon') { for (const k in FIG.ENEMY) FIG.load(k); FIG.load('b' + S.stage); }
 }
 const _v11reset = reset; reset = function (...a) { const r = _v11reset(...a); S.fallen = []; for (const n of ['chains', 'scars', 'stuck', 'puffs', 'chunks', 'spouts', 'cuts', 'airs', 'winds']) S[n] = []; if (typeof DUN !== 'undefined') DUN.keep(); figPreload(); return r; };
@@ -188,11 +206,11 @@ const _v11room = enterRoom; enterRoom = function (i) { const r = _v11room(i); S.
 
 // ---- 장비 창·사원에 서 있는 내 모습: 직업·이명 그대로 숨 쉰다 ----
 function figPortrait(cv, id) {
-  const f = FIG.load(id || FIG.heroId()), g = cv.getContext('2d'); let n = 0;
+  let f = FIG.hero(id || FIG.heroId()); const g = cv.getContext('2d'); let n = 0;
   // 아우라는 검은 바탕에 더하는 그림이라, 밝기를 투명도로 바꿔 창 바탕 위에 얹는다
   const hc = document.createElement('canvas'), hg = hc.getContext('2d', { willReadFrequently: true }); hc.width = cv.width / 2; hc.height = cv.height / 2;
-  const glow = (f, c, k, W, H) => { const w = hc.width, h = hc.height; hg.globalCompositeOperation = 'source-over'; hg.fillStyle = '#000'; hg.fillRect(0, 0, w, h); hg.save(); hg.scale(k / 2, k / 2); FIG.halo(hg, f, c, W / 2 / k, (H - 14) / k, { k: 1.1 }); hg.restore(); const im = hg.getImageData(0, 0, w, h), d = im.data; for (let i = 0; i < d.length; i += 4) { const m = Math.max(d[i], d[i + 1], d[i + 2]); if (m) { const q = 255 / m; d[i] *= q; d[i + 1] *= q; d[i + 2] *= q; } d[i + 3] = m; } hg.putImageData(im, 0, 0); };
-  const tick = () => { if (!cv.isConnected && n > 3) return; n++;
+  const glow = (f, c, k, W, H) => { const w = hc.width, h = hc.height; hg.globalCompositeOperation = 'source-over'; hg.fillStyle = '#000'; hg.fillRect(0, 0, w, h); hg.save(); hg.scale(k / 2, k / 2); FIG.halo(hg, f, c, W / 2 / k, (H - 14) / k, { k: 1.1, fine: true }); hg.restore(); const im = hg.getImageData(0, 0, w, h), d = im.data; for (let i = 0; i < d.length; i += 4) { const m = Math.max(d[i], d[i + 1], d[i + 2]); if (m) { const q = 255 / m; d[i] *= q; d[i + 1] *= q; d[i + 2] *= q; } d[i + 3] = m; } hg.putImageData(im, 0, 0); };
+  const tick = () => { if (!cv.isConnected && n > 3) return; n++; if (!f.ok || n % 8 === 0) f = FIG.hero(id || FIG.heroId());
     if (f.ok) { const t = performance.now() / 1000, c = FIG.cellOf(f, 'i', Math.floor(t * 2) % 6, false), W = cv.width, H = cv.height; g.clearRect(0, 0, W, H); const k = Math.min(3, Math.max(1, Math.floor(Math.min(H / 160, W / 150)))) / FIG.SC, base = c; g.imageSmoothingEnabled = false;
       const save = S.t; S.t = t; g.save(); g.scale(k, k); glow(f, base, k, W, H); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.imageSmoothingEnabled = true; g.drawImage(hc, 0, 0, W, H); g.restore(); g.imageSmoothingEnabled = false; FIG.body(g, f, base, W / 2 / k, (H - 14) / k); g.restore(); S.t = save; }
     setTimeout(() => requestAnimationFrame(tick), 90); };
