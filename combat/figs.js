@@ -20,7 +20,7 @@ const FIG = (() => {
   function load(id) {
     let f = M.get(id); if (f) return f; const d = FIGDATA.F[id]; if (!d) { M.set(id, f = { ok: false }); return f; }
     f = { ok: false, glow: false, bad: false, d, id, clips: T[d.clips] || {} }; M.set(id, f);
-    f.img = fetchImg(d.f, () => { f.ok = true; stat.ok++; }, () => { f.bad = true; stat.bad.push(id); }); f.hal = fetchImg(d.f + '_h', () => { f.glow = true; }, () => {});
+    f.img = fetchImg(d.f, () => { f.ok = true; stat.ok++; if (S) S.drawnPaused = false; }, () => { f.bad = true; stat.bad.push(id); }); f.hal = fetchImg(d.f + '_h', () => { f.glow = true; }, () => {});
     return f;
   }
   // 이명·진명 그림이 아직 없으면 같은 직업의 앞 단계, 그것도 없으면 처음 직업

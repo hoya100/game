@@ -158,3 +158,6 @@ togglePause = function () {
     const lv = M.querySelector('[data-a=leave]'); if (lv) lv.onclick = () => { bankXp(); SND.boss(false); menuClose(); reset('town'); };
   });
 };
+
+// v11.1 뒤에 읽힌 새 그림으로 창 뒤 배경을 다시 그린다(첫 화면이 옛 그림으로 남지 않게)
+S.drawnPaused = false;
