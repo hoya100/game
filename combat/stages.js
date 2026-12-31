@@ -177,7 +177,7 @@ function freeSpot(minD = 150) { let x, y, k = 0; do { x = TILE * (2 + Math.rando
 function dashAt(b, t0, w = 0.55, sp = 640, time = 0.4, dmg = 30) {
   if (S.stage >= 4 && Math.random() < 0.3) w += 0.4;   // 멈칫하는 박자(딜레이 공격): 뒤 단계에서만 가끔
   at(b, t0, b => { b.aim = toPl(b); S.tells.push({ k: 'line', x: b.x, y: b.y, aim: b.aim, len: sp * time, w: b.r * 2, sp, t: w, max: w, b }); });
-  at(b, t0 + w, b => { b.vx = Math.cos(b.aim) * sp; b.vy = Math.sin(b.aim) * sp; b.moveT = time; b.hitDone = false; b.dashDmg = dmg; });
+  at(b, t0 + w, b => { b.vx = Math.cos(b.aim) * sp; b.vy = Math.sin(b.aim) * sp; b.moveT = time; SND.play('bDash'); b.hitDone = false; b.dashDmg = dmg; });
 }
 const slamAt = (x, y, r, w, dmg, extra) => S.slams.push(Object.assign({ x, y, r, t: w, max: w, dmg }, extra));
 function ringFrom(b, t0, x, y, o = {}) {   // 예고(0.5초) 뒤 퍼지는 파동

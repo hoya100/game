@@ -17,10 +17,20 @@ const FIG = (() => {
     const next = () => { if (i < src.length) im.src = src[i++]; else bad(); };
     im.onload = () => { const u = im.src, go = () => { if (u.startsWith('blob:')) URL.revokeObjectURL(u); ok(); }; im.decode ? im.decode().then(go, go) : go(); }; im.onerror = next; next(); return im;
   }
+  // v11.4 어둠은 배경에만: 던전 어둠은 그대로 덮이므로, 인물 그림은 읽을 때 한 번 그늘을 들어 올리고
+  // 달빛을 등진 것처럼 윤곽에 얇은 빛을 둘러 둔다(나·소환수 = 직업 색, 몬스터 = 탁한 붉은빛, 보스 = 대표색). 매 장면 드는 비용은 없다.
+  const RIMC = { knight: '#ffd49a', mage: '#a9c4ff', rogue: '#c8f0dc', summoner: '#8ff0dc' }, SUMS = new Set(['golem', 'treant', 'fortress', 'stag', 'wraith', 'wisp', 'beast', 'skel', 'skelArcher', 'skelBrute', 'griffin', 'boar', 'king0']), BOSSC = [0, '#ffb27a', '#b8e07a', '#7cc8ff', '#dfe6ff', '#d6a4ff', '#ff9a4a', '#a9a6ff', '#ffe0ea', '#b48aff', '#ffd870'];
+  function lit(im, id) {
+    const w = im.naturalWidth, h = im.naturalHeight, [c, x] = mk(w, h), [t, y] = mk(w, h), [e, z] = mk(w, h), bn = /^b(\d+)$/.exec(id), mine = SUMS.has(id), hero = !bn && !mine && !FIG.ENEMY[id];
+    x.drawImage(im, 0, 0); x.globalCompositeOperation = 'screen'; for (const k of bn ? [.62] : hero ? [.9, .3] : [1, .55]) { x.globalAlpha = k; x.drawImage(im, 0, 0); } x.globalAlpha = 1;
+    y.fillStyle = bn ? BOSSC[bn[1]] : mine ? RIMC.summoner : hero ? RIMC[bodyOf(id)] : '#ff7a5c';
+    for (const [dx, dy] of [[0, 2], [2, 0], [-2, 0], [0, 1], [1, 0], [-1, 0]]) { y.globalCompositeOperation = 'source-over'; y.clearRect(0, 0, w, h); y.drawImage(im, 0, 0); y.globalCompositeOperation = 'source-in'; y.fillRect(0, 0, w, h); y.globalCompositeOperation = 'destination-out'; y.drawImage(im, dx, dy); z.globalAlpha = Math.abs(dx + dy) > 1 ? .4 : 1; z.drawImage(t, 0, 0); }
+    x.globalCompositeOperation = 'source-atop'; x.globalAlpha = bn ? .8 : .95; x.drawImage(e, 0, 0); t.width = e.width = 0; return c;
+  }
   function load(id) {
     let f = M.get(id); if (f) return f; const d = FIGDATA.F[id]; if (!d) { M.set(id, f = { ok: false }); return f; }
     f = { ok: false, glow: false, bad: false, d, id, clips: T[d.clips] || {} }; M.set(id, f);
-    f.img = fetchImg(d.f, () => { f.ok = true; stat.ok++; if (S) S.drawnPaused = false; }, () => { f.bad = true; stat.bad.push(id); }); f.hal = fetchImg(d.f + '_h', () => { f.glow = true; }, () => {});
+    f.img = fetchImg(d.f, () => { try { f.raw = f.img; f.img = lit(f.img, id); } catch (e) {} f.ok = true; stat.ok++; if (S) S.drawnPaused = false; }, () => { f.bad = true; stat.bad.push(id); }); f.hal = fetchImg(d.f + '_h', () => { f.glow = true; }, () => {});
     return f;
   }
   // 이명·진명 그림이 아직 없으면 같은 직업의 앞 단계, 그것도 없으면 처음 직업
@@ -44,7 +54,7 @@ const FIG = (() => {
   const cellOf = (f, clip, i, back) => { const F = f.d.frames, L = F[clip + (back ? 'b' : '')] || F.i; return f.d.c[L[Math.max(0, Math.min(L.length - 1, i))]]; };
   // 한 장 그리기. (x, y) = 발이 닿는 자리. o: flip, alpha, white(맞은 순간), s 크기, tint
   function body(g, f, c, x, y, o = {}) {
-    const s = SC * (o.s || 1), [sx, sy, w, h, ox, oy] = c, ga = g.globalAlpha, tr = g.getTransform(), px = Math.abs(tr.a) * s; let img = f.img, ux = sx, uy = sy;
+    const s = SC * (o.s || 1), [sx, sy, w, h, ox, oy] = c, ga = g.globalAlpha, tr = g.getTransform(), px = Math.abs(tr.a) * s; let img = (o.raw && f.raw) || f.img, ux = sx, uy = sy;
     if (o.white || o.tint) { tg.globalCompositeOperation = 'source-over'; tg.clearRect(0, 0, w + 1, h + 1); tg.drawImage(img, sx, sy, w, h, 0, 0, w, h); tg.globalCompositeOperation = 'source-atop'; tg.fillStyle = o.tint || 'rgba(255,240,222,0.78)'; tg.fillRect(0, 0, w, h); img = tc; ux = uy = 0; }
     g.save(); g.translate(x, y); if (o.flip) g.scale(-1, 1); if (o.sx) g.scale(o.sx, o.sy); g.imageSmoothingEnabled = px < 1.15; g.imageSmoothingQuality = 'high'; g.globalAlpha = ga * (o.alpha == null ? 1 : o.alpha);
     g.drawImage(img, ux, uy, w, h, ox * s, oy * s, w * s, h * s); g.restore();
@@ -218,7 +228,7 @@ function figPortrait(cv, id) {
   const glow = (f, c, k, W, H) => { const w = hc.width, h = hc.height; hg.globalCompositeOperation = 'source-over'; hg.fillStyle = '#000'; hg.fillRect(0, 0, w, h); hg.save(); hg.scale(k / 2, k / 2); FIG.halo(hg, f, c, W / 2 / k, (H - 14) / k, { k: 1.1, fine: true }); hg.restore(); const im = hg.getImageData(0, 0, w, h), d = im.data; for (let i = 0; i < d.length; i += 4) { const m = Math.max(d[i], d[i + 1], d[i + 2]); if (m) { const q = 255 / m; d[i] *= q; d[i + 1] *= q; d[i + 2] *= q; } d[i + 3] = m; } hg.putImageData(im, 0, 0); };
   const tick = () => { if (!cv.isConnected && n > 3) return; n++; if (!f.ok || n % 8 === 0) f = FIG.hero(id || FIG.heroId());
     if (f.ok) { const t = performance.now() / 1000, c = FIG.cellOf(f, 'i', Math.floor(t * 2) % 6, false), W = cv.width, H = cv.height; g.clearRect(0, 0, W, H); const k = Math.min(3, Math.max(1, Math.floor(Math.min(H / 160, W / 150)))) / FIG.SC, base = c; g.imageSmoothingEnabled = false;
-      const save = S.t; S.t = t; g.save(); g.scale(k, k); glow(f, base, k, W, H); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.imageSmoothingEnabled = true; g.drawImage(hc, 0, 0, W, H); g.restore(); g.imageSmoothingEnabled = false; FIG.body(g, f, base, W / 2 / k, (H - 14) / k); g.restore(); S.t = save; }
+      const save = S.t; S.t = t; g.save(); g.scale(k, k); glow(f, base, k, W, H); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.imageSmoothingEnabled = true; g.drawImage(hc, 0, 0, W, H); g.restore(); g.imageSmoothingEnabled = false; FIG.body(g, f, base, W / 2 / k, (H - 14) / k, { raw: true }); g.restore(); S.t = save; }
     setTimeout(() => requestAnimationFrame(tick), 90); };
   tick();
 }

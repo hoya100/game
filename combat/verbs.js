@@ -55,7 +55,8 @@ castSkill = function (i) {
       (ts.length ? ts : [null, null]).forEach((e, i) => carrier(dir + (i ? 0.7 : -0.7), { homing: true, life: 1.4, r: 7, onEnd: (x, y, d) => cast(x, y, d, 0.7) })); break; }
     case 'erupt': { const ts = S.enemies.filter(e => e.state !== 'spawn').sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y)).slice(0, 2);
       if (!ts.length) ts.push({ x: p.x + Math.cos(dir) * 140, y: p.y + Math.sin(dir) * 140 });
-      ts.forEach((e, i) => { S.runes.push({ x: e.x, y: e.y, t: 0.3, max: 0.3, r: 40, dmg: 0, els: [el], fist: true }); vq(0.3 + i * 0.1, () => cast(e.x, e.y, dir, 0.7)); }); break; }
+      ts.forEach((e, i) => { S.runes.push({ x: e.x, y: e.y, t: 0.3, max: 0.3, r: 46, dmg: 0, els: [el], pillar: true });   // v11.4 주먹 대신 성질마다 다른 기둥(skillfx.js pillar)
+         vq(0.3 + i * 0.1, () => cast(e.x, e.y, dir, 0.7)); }); break; }
     case 'dash': p.lunge = { dir, left: 220, speed: 1300, dmg: 10 * mul, els: [el], hit: new Set(), width: 34, pl: null, plD: 0, plN: 0, onEnd: () => cast(p.x, p.y, dir, 1.2) }; p.invuln = Math.max(p.invuln, 0.3); break;
     case 'pull': { cast(p.x, p.y, dir, 1, true); const cx = p.x + Math.cos(dir) * 90, cy = p.y + Math.sin(dir) * 90;
       vq(0.25, () => { for (const e of S.enemies) if (e.state !== 'spawn' && e.kind !== 'boss' && Math.hypot(e.x - cx, e.y - cy) < 280) { moveBody(e, (cx - e.x) * 0.65, (cy - e.y) * 0.65, e.r);
