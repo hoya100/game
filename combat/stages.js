@@ -215,7 +215,7 @@ const PAT = {
     at(b, 0, () => { SND.play('summon'); spots.forEach(s => S.tells.push({ k: 'circle', x: s.x, y: s.y, t: 0.9, max: 0.9 })); });
     at(b, 0.9, () => list.forEach((k, i) => spawnEnemy(k, spots[i].x, spots[i].y, 0.3))); return 1.4; },
   blink(b) { const s = freeSpot(180); at(b, 0, () => { SND.play('enemyCircle', { d: 0.4 }); S.tells.push({ k: 'circle', x: s.x, y: s.y, t: 0.4, max: 0.4 }); });
-    at(b, 0.4, b => { burstParts(b.x, b.y, b.r, 12, '#b070ff', 0.6); b.x = s.x; b.y = s.y; S.fx.push({ type: 'ring', x: b.x, y: b.y, t: 0.4, max: 0.4 }); }); return 0.8; },
+    at(b, 0.4, b => { burstParts(b.x, b.y, b.r, 12, '#b070ff', 0.6); BFX.air(b.x, b.y, 60); b.x = s.x; b.y = s.y; BFX.air(b.x, b.y, 100); }); return 0.8; },
   // 6 대장장이: 검 → 망치 → 창으로 모습이 바뀐다
   form(b) { const f = ['sword', 'hammer', 'spear'][b.form++ % 3], w = 0.6; b.formNow = f; S.tells.push({ k: 'form', b, f, t: w + 0.3, max: w + 0.3 });   // 먼저 무기 모양이 달아오른다
     if (f === 'sword') { fanAt(b, w, 7, 0.2, 340, 22, { col: '#ff9a40' }); fanAt(b, w + 0.8, 7, 0.2, 340, 22, { col: '#ff9a40' }); return w + 1.8; }
@@ -245,7 +245,7 @@ function genPhase(b) {
   const B = BOSSN[b.stage], next = B.phases[b.phase - 1];
   if (next == null || b.hp > b.maxHp * next) return;
   b.phase++; SND.phase2(); b.invuln = 1.6; b.state = 'roar'; b.timer = 1.6; b.q = []; b.moveT = 0; b.parry = 0; S.slams = []; S.tells = [];
-  S.rings.push({ x: b.x, y: b.y, r: b.r, speed: 420, band: 14, maxR: 260, damage: 10, hitDone: false, soft: true });
+  BFX.PHASE[b.stage](b);   // v11 페이즈가 넘어가면 보스마다 다른 큰 공격(같은 파동 대신)
   if (b.stage === 6 || (b.stage === 10 && b.phase === 2)) placeProps('furnace', 2);   // 화로를 다시 지핀다
 }
 // 보스가 맞을 때(game.js damage에서 부름). false = 막힘
@@ -287,12 +287,11 @@ function genThreat(b, win, hitPath) {
 // ---------------- 그리기 ----------------
 function drawStageFloor(g) {   // 바닥에 깔리는 것(무너지는 바닥·순간이동 판·빛 웅덩이·시선)
   if (S.mode !== 'dungeon') return;
+  BFX.scars(g);
   if (S.arena) TELL.abyss(g, S.arena);
-  for (const q of S.pads) { g.strokeStyle = 'rgba(160,140,255,0.8)'; g.lineWidth = 2; g.beginPath(); g.arc(q.x, q.y, 16 + Math.sin(S.t * 4) * 2, 0, 7); g.stroke(); }
-  if (S.lights7) for (const l of S.lights7) { const gr = g.createRadialGradient(l.x, l.y, 0, l.x, l.y, l.r); gr.addColorStop(0, 'rgba(255,225,160,0.32)'); gr.addColorStop(1, 'rgba(255,225,160,0.08)');   // 빛 웅덩이: 여기서만 그림자를 벨 수 있다
-    g.fillStyle = gr; g.beginPath(); g.arc(l.x, l.y, l.r, 0, 7); g.fill(); g.setLineDash([9, 6]); g.strokeStyle = 'rgba(255,220,150,0.4)'; g.lineWidth = 3; g.beginPath(); g.arc(l.x, l.y, l.r, 0, 7); g.stroke(); g.setLineDash([]); }
-  for (const e of S.enemies) if (e.kind === 'eye' && e.state !== 'spawn') { const c = CFG.enemies.eye;
-    g.fillStyle = e.seen > 0 ? 'rgba(255,190,90,0.34)' : 'rgba(255,230,150,0.12)'; g.beginPath(); g.moveTo(e.x, e.y); g.arc(e.x, e.y, c.range, e.look - c.half, e.look + c.half); g.closePath(); g.fill(); }
+  for (const q of S.pads) BFX.pad(g, q);
+  BFX.lightFloor(g);   // 빛 웅덩이: 여기서만 그림자를 벨 수 있다
+  for (const e of S.enemies) if (e.kind === 'eye' && e.state !== 'spawn') BFX.eyeCone(g, e);
 }
 function drawStageTells(g) {   // 예고(어둠 위)
   if (S.mode !== 'dungeon') return;
@@ -300,35 +299,18 @@ function drawStageTells(g) {   // 예고(어둠 위)
     if (t.k === 'line') ART.telegraph(g, t.x, t.y, t.aim, t.len, t.w, k);
     if (t.k === 'ring') ART.ringTell(g, { x: t.x, y: t.y, r: t.r }, k);
     if (t.k === 'fan') for (let i = 0; i < t.n; i++) ART.telegraph(g, t.x, t.y, t.aim + (i - (t.n - 1) / 2) * t.spread, 260, 5, k);
-    if (t.k === 'bell') { const age = t.max - t.t, left = t.rings ? t.rings.filter(r => r > age).length : 3, sw = Math.sin(S.t * 10) * 0.25;   // 종: 남은 울림만큼 금빛 점
-      g.save(); g.translate(t.x, t.y - 4); g.rotate(sw); g.fillStyle = '#b8964a'; g.beginPath(); g.moveTo(-13, 8); g.quadraticCurveTo(-11, -18, 0, -20); g.quadraticCurveTo(11, -18, 13, 8); g.closePath(); g.fill();
-      g.strokeStyle = '#5a4520'; g.lineWidth = 2; g.stroke(); g.restore();
-      for (let i = 0; i < 3; i++) { g.fillStyle = i < left ? '#ffd678' : 'rgba(255,214,120,0.18)'; g.beginPath(); g.arc(t.x - 12 + i * 12, t.y + 16, 3.5, 0, 7); g.fill(); } }
-    if (t.k === 'circle') { g.strokeStyle = `rgba(176,112,255,${0.4 + k * 0.6})`; g.lineWidth = 2; g.beginPath(); g.arc(t.x, t.y, 26, 0, 7); g.stroke();   // 소환진: 안쪽 별이 그려진다
-      g.beginPath(); for (let i = 0; i <= 5 * k; i++) { const a = -Math.PI / 2 + i * 4 * Math.PI / 5; i ? g.lineTo(t.x + Math.cos(a) * 22, t.y + Math.sin(a) * 22) : g.moveTo(t.x + Math.cos(a) * 22, t.y + Math.sin(a) * 22); } g.stroke(); }
-    if (t.k === 'shade') { g.fillStyle = `rgba(10,10,20,${0.35 + k * 0.5})`; g.beginPath(); g.ellipse(t.x, t.y, 20 + k * 18, (20 + k * 18) * 0.6, 0, 0, 7); g.fill();   // 그림자 웅덩이
-      g.strokeStyle = `rgba(150,160,200,${k})`; g.lineWidth = 1.5; g.stroke(); }
-    if (t.k === 'form' && S.enemies.includes(t.b)) drawForm(g, t.b, t.f, k); }
-  for (const e of S.enemies) if (e.kind === 'furnace' && e.state !== 'spawn') { const b = S.enemies.find(o => o.kind === 'boss'); if (!b) break;   // 화로 → 보스로 이어진 불의 사슬
-    g.strokeStyle = `rgba(255,${120 + Math.sin(S.t * 12 + e.x) * 40 | 0},40,0.55)`; g.lineWidth = 3; g.setLineDash([8, 6]); g.lineDashOffset = -S.t * 40;
-    g.beginPath(); g.moveTo(e.x, e.y); g.lineTo(b.x, b.y); g.stroke(); g.setLineDash([]); }
-  for (const b of S.enemies) if (b.kind === 'boss' && b.gen) {
-    if (b.parry > 0) { const a = toPl(b), x = b.x + Math.cos(a) * (b.r + 10), y = b.y + Math.sin(a) * (b.r + 10);   // 받아치기 자세: 칼을 앞에 세우고 번뜩인다 — 치면 반격
-      g.strokeStyle = 'rgba(220,230,255,0.9)'; g.lineWidth = 3; g.beginPath(); g.arc(b.x, b.y, b.r + 8, a - 1.2, a + 1.2); g.stroke();
-      g.strokeStyle = '#f4f8ff'; g.lineWidth = 4; g.beginPath(); g.moveTo(x - Math.sin(a) * 20, y + Math.cos(a) * 20); g.lineTo(x + Math.sin(a) * 20, y - Math.cos(a) * 20); g.stroke();
-      const s = 5 + Math.abs(Math.sin(S.t * 8)) * 6; g.fillStyle = '#fff'; g.beginPath(); g.moveTo(x, y - s); g.lineTo(x + 2, y); g.lineTo(x, y + s); g.lineTo(x - 2, y); g.fill(); }
-    if (furnaceArmor(b)) { g.strokeStyle = `rgba(255,140,50,${0.45 + Math.sin(S.t * 10) * 0.2})`; g.lineWidth = 3; g.beginPath(); g.arc(b.x, b.y, b.r + 6, 0, 7); g.stroke(); }   // 불꽃 갑옷
-    if (b.groggy > 0) { g.fillStyle = '#ffd27a'; for (let i = 0; i < 3; i++) { const a = S.t * 4 + i * 2.1; g.fillRect(b.x + Math.cos(a) * 20 - 3, b.y - (b.r * 2.4) / VIEW.K + Math.sin(a) * 5, 6, 6); } }
+    if (t.k === 'bell') BFX.bell(g, t);   // 종: 남은 울림만큼 촛불
+    if (t.k === 'circle') BFX.circle(g, t, k);
+    if (t.k === 'shade') BFX.shade(g, t, k);
+    if (t.k === 'form' && S.enemies.includes(t.b)) BFX.form(g, t.b, t.f, k); }
+  BFX.lightUp(g);
+  const boss = S.enemies.find(o => o.kind === 'boss' && !o.hidden && o.state !== 'spawn');
+  if (boss) for (const e of S.enemies) if (e.state !== 'spawn') { if (e.kind === 'furnace') BFX.fireChain(g, e, boss); if (e.kind === 'tomb') BFX.soul(g, e, boss); }
+  for (const b of S.enemies) if (b.kind === 'boss' && b.gen && !b.hidden) {
+    if (b.parry > 0) BFX.parry(g, b);   // 받아치기 자세: 치면 반격
+    if (furnaceArmor(b)) BFX.fireArmor(g, b);   // 불꽃 갑옷
+    if (b.groggy > 0) BFX.groggy(g, b);
   }
-}
-// 대장장이 무기 예고: 보스 앞에 검·망치·창 모양이 달아오른다
-function drawForm(g, b, f, k) {
-  const a = toPl(b), c = `rgba(255,${150 + 80 * k | 0},60,${0.5 + 0.5 * k})`; g.save(); g.translate(b.x + Math.cos(a) * (b.r + 18), b.y + Math.sin(a) * (b.r + 18)); g.rotate(a);
-  g.strokeStyle = c; g.fillStyle = c; g.lineWidth = 4; g.lineCap = 'round'; g.shadowColor = '#ff8030'; g.shadowBlur = 10 * k;
-  if (f === 'sword') { g.beginPath(); g.moveTo(-6, 0); g.lineTo(34, 0); g.stroke(); g.beginPath(); g.moveTo(0, -9); g.lineTo(0, 9); g.stroke(); }
-  if (f === 'hammer') { g.beginPath(); g.moveTo(-6, 0); g.lineTo(24, 0); g.stroke(); g.fillRect(20, -12, 12, 24); }
-  if (f === 'spear') { g.beginPath(); g.moveTo(-10, 0); g.lineTo(36, 0); g.stroke(); g.beginPath(); g.moveTo(44, 0); g.lineTo(32, -6); g.lineTo(32, 6); g.fill(); }
-  g.restore();
 }
 // 진짜 보스 판별용: 환영은 그림자가 없다(art.js enemy에서 씀)
 const castsShadow = e => e.kind !== 'illusion';

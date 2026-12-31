@@ -83,10 +83,10 @@ const TELL = (() => {
     L.push(Object.assign({ t: 0, max: 0.62, pts }, o));
     const K = KIND[o.kind], A = o.arc; for (let i = 0; i < 12; i++) { const a = A ? o.a + (Math.random() - 0.5) * 2 * A : Math.random() * 6.283, q = Math.random() * o.r; addPart(o.x + Math.cos(a) * q, o.y + Math.sin(a) * q, 4, Math.cos(a) * 90, Math.sin(a) * 90, 90 + Math.random() * 170, 0.45 + Math.random() * 0.4, i % 3 ? K.dust : K.crack[2], 2.4, i % 2 === 0); }
   }
-  function drawImpactFloor(g) { for (const o of S.impacts || []) drawDecal(g, o.kind, o.x, o.y, o.r, o.arc, o.a, 0.99, Math.max(0, 1 - o.t / o.max) * (o.arc ? 0.5 : 0.9));
+  function drawImpactFloor(g) { if (typeof BFX !== 'undefined') return BFX.impFloor(g); for (const o of S.impacts || []) drawDecal(g, o.kind, o.x, o.y, o.r, o.arc, o.a, 0.99, Math.max(0, 1 - o.t / o.max) * (o.arc ? 0.5 : 0.9));
     for (const o of S.impacts || []) if (o.arc && o.t < 0.2) { const k = o.t / 0.2, e = o.a - o.arc + o.arc * 2 * Math.min(1, k * 1.6);   // 칼날이 지나간 흰 자국
       g.setLineDash([9, 3]); for (let i = 0; i < 4; i++) { g.strokeStyle = i ? `rgba(200,214,240,${(1 - k) * (0.7 - i * 0.15)})` : `rgba(255,255,255,${1 - k})`; g.lineWidth = 4; g.beginPath(); g.arc(o.x, o.y, Math.max(4, o.r - 4 - i * 9), Math.max(o.a - o.arc, e - 0.9 + i * 0.12), Math.max(o.a - o.arc, e)); g.stroke(); } g.setLineDash([]); } }
-  function drawImpactUp(g) { const sm = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false;
+  function drawImpactUp(g) { if (typeof BFX !== 'undefined') { BFX.overSlams(g); return BFX.impUp(g); } const sm = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false;
     for (const o of S.impacts || []) for (const q of o.pts) { const t = o.t - q.dl; if (t < 0 || t > 0.52) continue; const c = rise(o.kind, Math.min(FR - 1, Math.floor(t / 0.52 * FR)), q.v), s = U * q.s; standT(q.x, q.y, 0); g.drawImage(c, q.x - c.width * s / 2, q.y - c.height * s + 4, c.width * s, c.height * s); }
     g.imageSmoothingEnabled = sm; }
   // ---- 돌진 길: 발밑에서 앞으로 땅이 갈라진다 ----
@@ -124,12 +124,13 @@ const TELL = (() => {
   // ---- 연결: 갱신 ----
   const _haz = updateHazards;
   updateHazards = function (dt) {
-    for (const s of S.slams) { const K = KIND[kindOf(s)]; if (s.t - dt <= 0) { impact({ x: s.x, y: s.y, r: s.r, arc: s.arc, a: s.a, kind: kindOf(s) }); if (s.fire) SND.burst('fire', 40); }
+    for (const s of S.slams) { const K = KIND[kindOf(s)]; if (s.t - dt <= 0) { if (typeof BFX !== 'undefined') { BFX.impact(s); if (s.sword) BFX.push('stuck', { x: s.x, y: s.y, t: 0, max: 5 }, 14); } else impact({ x: s.x, y: s.y, r: s.r, arc: s.arc, a: s.a, kind: kindOf(s) }); if (s.fire) SND.burst('fire', 40); }
       else if (Math.random() < dt * 22) { const a = s.arc ? s.a + (Math.random() - 0.5) * 2 * s.arc : Math.random() * 6.283, q = Math.sqrt(Math.random()) * s.r, k = 1 - s.t / s.max; addPart(s.x + Math.cos(a) * q, s.y + Math.sin(a) * q, 2, 0, 0, 30 + 90 * k, 0.45, Math.random() < 0.3 ? K.crack[2] : K.dust, 2, !!K.glow || Math.random() < 0.3); } }
     _haz(dt);
     for (const h of S.rings) if (!h.soft && Math.random() < dt * 60) { const K = KIND[stageKind()], a = Math.random() * 6.283; addPart(h.x + Math.cos(a) * h.r, h.y + Math.sin(a) * h.r, 3, Math.cos(a) * 40, Math.sin(a) * 40, 80 + Math.random() * 70, 0.4, h.bell ? '#ffe0a0' : K.dust, 2.4, h.bell); }
     for (const e of S.enemies) if ((e.state === 'windup' || e.state === 'dash') && Math.random() < dt * 26) { const K = KIND[stageKind()], b = (e.state === 'dash' ? Math.atan2(e.vy, e.vx) : e.aim) + Math.PI + (Math.random() - 0.5); addPart(e.x, e.y + e.r * 0.4, 2, Math.cos(b) * 110, Math.sin(b) * 110, 40, 0.4, K.dust, 3, false, true); }   // 뒷발이 땅을 긁는다
     for (const o of S.impacts || []) o.t += dt; if (S.impacts) S.impacts = S.impacts.filter(o => o.t < o.max);
+    if (typeof BFX !== 'undefined') { BFX.tick(dt); if (S.stuck) { for (const o of S.stuck) o.t += dt; S.stuck = S.stuck.filter(o => o.t < o.max); } }
     ambient(dt);
   };
   // ---- 단계마다 떠도는 것: 늪 거품, 물결, 불티, 촛불, 거울빛, 새는 밤 ----
@@ -147,6 +148,7 @@ const TELL = (() => {
   function drawRipples(g) { for (const o of S.ripples || []) { const k = o.t / 0.7, K = KIND[o.kind]; g.setLineDash([9, 6]); g.globalAlpha = (1 - k) * 0.8; g.strokeStyle = K.crack[2]; g.lineWidth = 3; g.beginPath(); g.arc(o.x, o.y, 8 + k * 30, 0, 7); g.stroke(); g.strokeStyle = K.crack[1]; g.beginPath(); g.arc(o.x, o.y, 4 + k * 18, 0, 7); g.stroke(); } g.setLineDash([]); g.globalAlpha = 1; }
   // 무너지는 바닥(4·10단계): 붉은 원 대신 끝이 부서진 낭떠러지
   function abyss(g, A) {
+    if (typeof BFX !== 'undefined') return BFX.abyss(g, A);
     const n = 72, rn = rng(41), edge = i => A.r + ((i * 7919) % 13 - 6) * 1.6; g.save();
     const ring = off => { for (let i = 0; i <= n; i++) { const a = -(i % n) / n * 6.283, q = edge(i % n) + off; g.lineTo(Math.round((A.x + Math.cos(a) * q) / U) * U, Math.round((A.y + Math.sin(a) * q) / U) * U); } g.closePath(); };
     for (const [off, col] of [[0, '#4a4238'], [9, '#221e1a'], [21, '#0a090b']]) { g.fillStyle = col; g.beginPath(); g.rect(-300, -300, W + 600, H + 600); ring(off); g.fill('evenodd'); }

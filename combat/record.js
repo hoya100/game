@@ -24,9 +24,9 @@ const FINISH = (() => {
     screenT(); g.fillStyle = bg; g.fillRect(0, 0, vw, vh); const x = scrX(F.x), y = scrY(F.y) - F.r * cam.z, U = 4;
     g.fillStyle = fg; const n = F.ult ? 46 : 30, step = Math.floor(F.t * 24);   // 한 점에서 뻗는 빛살(도트)
     for (let i = 0; i < n; i++) { const q = i / n * 6.283 + ((i * 37 + step * 11) % 7) * 0.02, r0 = 70 + ((i * 53 + step * 29) % 90) + F.t * 260, w = 1 + (i * 17 % 4); for (let r = r0; r < Math.max(vw, vh); r += U * 1.6) { const s = U * (0.6 + (r - r0) / 420 * w); g.fillRect(Math.round((x + Math.cos(q) * r) / U) * U, Math.round((y + Math.sin(q) * r) / U) * U, s, s); } }
-    const p = S.p, gap = 8 + F.t * 40, c = Math.cos(F.a + 1.2), s = Math.sin(F.a + 1.2), R = F.r * cam.z * 1.15;   // 둘로 갈라진 보스
-    for (const h of [-1, 1]) { g.save(); g.translate(x - s * gap * h * 0.5, y + c * gap * h * 0.5); g.rotate(F.a + 1.2); g.beginPath(); g.arc(0, 0, R, h > 0 ? 0 : Math.PI, h > 0 ? Math.PI : 6.2832); g.fill(); g.restore(); }
-    standT(p.x, p.y, p.size / 2); g.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size); screenT();
+    const V11 = (S.fallen || []).find(o => o.boss), p = S.p, gap = 8 + F.t * 40, c = Math.cos(F.a + 1.2), s = Math.sin(F.a + 1.2), R = F.r * cam.z * 1.15;   // 둘로 갈라진 보스
+    for (const h of [-1, 1]) { g.save(); g.translate(x - s * gap * h * 0.5, y + c * gap * h * 0.5); g.rotate(F.a + 1.2); if (V11) { g.beginPath(); g.rect(-900, h > 0 ? 0 : -900, 1800, 900); g.clip(); g.rotate(-F.a - 1.2); g.scale(cam.z, cam.z); FIG.body(g, V11.f, FIG.cellOf(V11.f, '쓰러짐', 0, V11.back), 0, F.r + 14, { flip: V11.flip, s: 1.05, tint: fg }); g.restore(); continue; } g.beginPath(); g.arc(0, 0, R, h > 0 ? 0 : Math.PI, h > 0 ? Math.PI : 6.2832); g.fill(); g.restore(); }
+    standT(p.x, p.y, p.size / 2); { const f = heroFig(), q = FIG.of(p); if (f.ok && q.f) FIG.body(g, f, q.f, p.x, p.y + p.size / 2 + 5, { flip: q.flip, tint: fg }); else g.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size); } screenT();
     g.save(); g.translate(x, y); g.rotate(F.a + 1.2); g.fillStyle = lit ? '#c02020' : '#fff'; const L = Math.max(vw, vh) * Math.min(1, F.t / 0.07); g.fillRect(-L, -(F.ult ? 5 : 3), L * 2, F.ult ? 10 : 6); g.restore(); return true;
   }
   // 2) 충격이 퍼지고 3) 고요: 화면 가장자리가 어두워지고 내 캐릭터만 빛 속에 선다
