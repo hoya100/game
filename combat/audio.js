@@ -231,8 +231,8 @@ const SND = (() => {
     if (!on() || typeof S === 'undefined' || !S || !S.p) return;
     const p = S.p, dun = S.mode === 'dungeon';
     bedOn(S.dead ? 0.006 : dun ? (drone ? 0.03 : 0.045) : 0.02);
-    // 걸음: 움직인 거리만큼(구르는 중엔 없음)
-    if (px != null) { const d = Math.hypot(p.x - px, p.y - py); if (d < 40 && !(p.dodging > 0) && !S.dead) { stepD += d; if (stepD > 46) { stepD = 0; play('step'); } } else stepD = 20; }
+    // 걸음: 그림의 발이 닿을 때(figs.js footfall, 구르는 중엔 없음)
+    if (px != null) { const d = Math.hypot(p.x - px, p.y - py); if (S.footfall) { S.footfall = false; if (d < 40 && !(p.dodging > 0) && !S.dead) play('step'); } }
     px = p.x; py = p.y;
     // 숨이 찼을 때 한 번
     const w = (p.winded || 0) > 0; if (w && !wasWinded) play('winded'); wasWinded = w;

@@ -191,7 +191,7 @@ function addPart(x, y, z, vx, vy, vz, life, color, size, glow, dust) {
 }
 function burstParts(x, y, r, n, color, sp = 1, dir) {
   for (let i = 0; i < n; i++) { const a = dir != null ? dir + (Math.random() - 0.5) * 1.8 : Math.random() * 6.28, v = (90 + Math.random() * 220) * sp;
-    addPart(x + Math.cos(a) * r * 0.5, y + Math.sin(a) * r * 0.5, r * 0.9, Math.cos(a) * v, Math.sin(a) * v, 60 + Math.random() * 160, 0.25 + Math.random() * 0.3, color, 2 + Math.random() * 2.5, true); }
+    addPart(x + Math.cos(a) * r * 0.5, y + Math.sin(a) * r * 0.5, r * 0.9, Math.cos(a) * v, Math.sin(a) * v, 60 + Math.random() * 160, 0.25 + Math.random() * 0.3, color, 1.3 + Math.random() * 1.5, true); }
 }
 function deathParts(e) {   // 쓰러지면 재가 되어 흩어진다(보스는 오래, 많이)
   const boss = e.kind === 'boss', n = boss ? 90 : 22, col = boss ? (BOSS_COLOR[e.stage] || '#8e1b22') : '#a85a50';

@@ -107,7 +107,7 @@ const FX3 = (() => {
   function draw(g) {
     if (S.winT > 0 && !bossSeen && S.lastKill && S.lastKill.kind === 'boss') { bossSeen = true; list.push({ k: 'boss', t0: clock(), max: 2.3, x: S.lastKill.x, y: S.lastKill.y, seed: 9173 + (S.stage | 0) }); }
     if (!(S.winT > 0)) bossSeen = false;
-    const now = clock(), casting = S.p && S.p.casting > 0;
+    const now = clock(), casting = typeof SFX === 'undefined' && S.p && S.p.casting > 0;   // 시전 그림은 skillfx.js
     for (let i = list.length - 1; i >= 0; i--) if (now - list[i].t0 > list[i].max) list.splice(i, 1);
     if (!list.length && !casting) return;
     PX = Math.max(3, Math.round(3 * cam.z * 0.85));

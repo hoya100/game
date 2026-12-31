@@ -65,8 +65,12 @@ const FIG = (() => {
   const now = () => S.t, st = new WeakMap(), of = o => { let q = st.get(o); if (!q) st.set(o, q = { x: o.x, y: o.y, d: 0, mv: 0, back: false, flip: false, ph: Math.random() * 9 }); return q; };
   const side = (q, a) => { const c = Math.cos(a), s = Math.sin(a); if (Math.abs(c) > 0.12) q.flip = c < 0; if (s < -0.34) q.back = true; else if (s > -0.2) q.back = false; };
   function moved(q, o) {   // 지난번 그린 뒤 움직인 거리로 걸음을 잰다(미끄러지지 않게)
-    const t = now(), dt = t - (q.t || 0); if (dt > 0) { const d = Math.hypot(o.x - q.x, o.y - q.y); q.vx = o.x - q.x; q.vy = o.y - q.y; if (d < 60) q.d += d; const v = d / Math.max(dt, 1e-3); q.mv += ((v > 14 ? 1 : 0) - q.mv) * Math.min(1, dt * 14); q.x = o.x; q.y = o.y; q.t = t; } return q.mv > 0.45; }
-  const idle = (q, big = 1) => ['i', Math.floor((now() + q.ph) * 2 / Math.sqrt(big)) % 6], walk = (q, stride) => ['w', Math.floor(q.d / stride * 8) % 8];
+    const t = now(), dt = t - (q.t || 0); if (dt > 0) { const d = Math.hypot(o.x - q.x, o.y - q.y); q.vx = o.x - q.x; q.vy = o.y - q.y; if (d < 60) q.d += d; const v = d / Math.max(dt, 1e-3); if (d < 60) q.v = (q.v || 0) + (v - (q.v || 0)) * Math.min(1, dt * 8); q.mv += ((v > 14 ? 1 : 0) - q.mv) * Math.min(1, dt * 14); q.x = o.x; q.y = o.y; q.t = t; } return q.mv > 0.45; }
+  const idle = (q, big = 1) => ['i', Math.floor((now() + q.ph) * 2 / Math.sqrt(big)) % 6], clipW = [[.34, 2], [.52, 3], [.8, 4], [1, 5]];
+  // 걸음: 발이 닿는 장면(2·6번)에 오래 머물고 떼는 장면은 빨리 지난다. 빨리 움직여도 발을 더 자주 구르지 않고 보폭을 넓힌다(cap = 1초에 도는 걸음 수의 한도)
+  function walk(q, stride, cap = 1.3) {
+    const h = ((q.w || 0) * 2) % 2, u = h % 1, L = Math.max(stride, (q.v || 0) / cap), n = h >= 1 ? 1 : 0; q.w = (q.w || 0) + Math.max(0, q.d - (q.wd == null ? q.d : q.wd)) / L; q.wd = q.d;
+    if (n !== q.foot) { q.foot = n; q.land = true; } q.bob = Math.sin(Math.max(0, (u - .24) / .76) * Math.PI) * 2.2; return ['w', (clipW.find(c => u < c[0]) || clipW[3])[1] + n * 4 & 7]; }
   // 한 번 치는 동작: 벼르기 끝 → 치는 순간 → 멈칫 → 거둠. hit = 치는 장면의 번호
   function strike(f, clip, t, dur) { const h = (f.clips[clip] || {}).hit || 1, k = t / dur; return [clip, k < 0.07 ? h : k < 0.2 ? h + 1 : k < 0.36 ? h + 2 : k < 0.62 ? h + 3 : k < 0.82 ? h + 4 : h + 5]; }
   const wind = (f, clip, k) => { const h = (f.clips[clip] || {}).hit || 1; return [clip, Math.min(h - 1, Math.floor(k * 1.15 * h))]; };
@@ -77,6 +81,8 @@ const FIG = (() => {
     rogue: { atk: '기본 공격', dagger: '투척', lance: '찌르기', fan: '투척', bolt: '투척', smoke: '연막', knives: '표창', clone: '그림자 분신', cleave: '기본 공격', spin: '기본 공격', leap: '찌르기', guard: '그림자 분신', stance: '그림자 분신' },
     summoner: { atk: '기본 공격', sprite: '정령 부르기', fist: '골렘 주먹', charge: '짐승 정령', taunt: '골렘 도발', golemUp: '골렘 거대화', king: '정령왕' } };
   const DUR = { atk: 0.36, cleave: 0.44, lance: 0.42, spin: 0.55, knives: 0.4, dagger: 0.38, blink: 0.34, meteor: 0.75, king: 0.75 };
+  // 발이 닿을 때: 소리 한 번과 발밑 먼지 조금
+  function footfall(p) { S.footfall = true; for (let i = 0; i < 3; i++) addPart(p.x + (Math.random() - .5) * 12, p.y + p.size / 2 + 3, 1, (Math.random() - .5) * 34, (Math.random() - .5) * 14, 16 + Math.random() * 14, .36, '#5a5560', 2, false, true); }
   function heroPose(p, f) {
     const q = of(p), H = HERO[bodyOf(f.id)], t = now(), run = moved(q, p); let clip = null;
     if (q.cd == null) { q.cd = p.atkCd; q.sk = [...S.skillCd]; }
@@ -95,9 +101,9 @@ const FIG = (() => {
     else if (p.hurt > CFG.hurtInvuln - 0.24) clip = ['맞음', p.hurt > CFG.hurtInvuln - 0.1 ? 0 : 1];
     else if (q.act) clip = strike(f, q.act.c, t - q.act.t0, q.act.d);
     else if (p.guard) clip = [p.guard.omni ? H.stance || H.atk : H.guard || H.atk, 1];
-    else if (run) clip = walk(q, 74);
+    else if (run) { clip = walk(q, 104, p.drink > 0 ? 1 : 1.32); if (q.land) footfall(p); }
     else clip = idle(q);
-    q.f = cellOf(f, clip[0], clip[1], q.back); return q;
+    if (clip[0] !== 'w') q.bob = 0; q.land = false; q.f = cellOf(f, clip[0], clip[1], q.back); return q;
   }
   const ENEMY = { charger: '돌진', shooter: '석궁 쏘기', shield: '찌르기', brute: '내려찍기', corpse: '할퀴기', eye: '응시' };
   // 보스의 패턴마다 어느 동작을 쓰나(없으면 첫 동작)
@@ -111,7 +117,7 @@ const FIG = (() => {
     if (q.act && t - q.act.t0 > q.act.d) q.act = null; if (!(q.act || c) || e.state === 'act') side(q, Math.atan2(S.p.y - e.y, S.p.x - e.x)); if (e.moveT > 0 || e.state === 'dash') side(q, Math.atan2(e.vy, e.vx));
     if (e.state === 'roar') c = wind(f, BOSS[e.stage || 1].b, 0.9); else if (e.groggy > 0) c = ['쓰러짐', 1]; else if (q.act) c = strike(f, q.act.c, t - q.act.t0, q.act.d); else if (!c && e.parry > 0) c = [BOSS[4].b, 1];
     if (!c && e.opening > 0) { const cl = q.cl || bossClip(e), h = (f.clips[cl] || {}).hit || 1; c = [cl, e.opening > 0.45 ? h + 3 : h + 5]; }   // 틈: 무기를 내린 채 숨을 고른다
-    if (!c) c = run ? walk(q, 120) : idle(q, 2); q.f = cellOf(f, c[0], c[1], q.back); return q;
+    if (!c) c = run ? walk(q, 120, .9) : idle(q, 2); q.f = cellOf(f, c[0], c[1], q.back); return q;
   }
   function mobPose(e, f) {
     const q = of(e), t = now(), run = moved(q, e), cl = ENEMY[e.kind], C = CFG.enemies[e.kind] || {}; let c = null;
@@ -120,7 +126,7 @@ const FIG = (() => {
     if (e.state === 'windup') { side(q, e.aim); c = wind(f, cl, 1 - e.timer / (C.windup || 1)); }
     else if (e.state === 'dash') { side(q, e.aim); const h = (f.clips[cl] || {}).hit || 1; c = [cl, h + 1 + (Math.floor(t * 10) & 1)]; }
     else if (q.act) c = strike(f, cl, t - q.act.t0, q.act.d);
-    else { side(q, e.kind === 'eye' ? e.look || 0 : e.kind === 'shield' && e.aimF != null ? e.aimF : Math.atan2(S.p.y - e.y, S.p.x - e.x)); c = run ? walk(q, e.kind === 'brute' ? 62 : 46) : idle(q); }
+    else { side(q, e.kind === 'eye' ? e.look || 0 : e.kind === 'shield' && e.aimF != null ? e.aimF : Math.atan2(S.p.y - e.y, S.p.x - e.x)); c = run ? e.kind === 'brute' ? walk(q, 72, .8) : walk(q, 66, 1.2) : idle(q); }
     q.f = cellOf(f, c[0], c[1], q.back); return q;
   }
   const SUM = { golem: ['golem', '내려찍기', 0.78], treant: ['treant', '뿌리 일격', 0.86], fortress: ['fortress', '내려찍기', 0.95], stag: ['stag', '돌진', 0.8], wraith: ['wraith', '처형', 0.82], wraith2: ['wraith', '처형', 0.7], wisp: ['wisp', '쏘기', 0.8], beast: ['beast', '물어뜯기', 0.85], skel: ['skel', '찌르기', 0.85], skelArcher: ['skelArcher', '쏘기', 0.85], skelBrute: ['skelBrute', '내려찍기', 0.85], bigwisp: ['king0', '땅 터뜨리기', 0.5], alpha: ['stag', '돌진', 0.62], griffin: ['griffin', '덮치기', 0.85], boar: ['boar', '돌진', 0.85], twin: ['golem', '내려찍기', 0.62], king: ['king0', '땅 터뜨리기', 0.7] };
@@ -129,7 +135,7 @@ const FIG = (() => {
   function sumPose(s, f, D) {
     const q = of(s), run = S.p ? moved(q, s) : false, sw = Math.max(s.swing || 0, s.bite || 0), t = now(); let c; if (s.face != null) side(q, s.face);
     if (sw > (q.sw || 0) + 0.02 || (s.cd > (q.cd || 0) + 0.3 && D[0] !== 'golem')) q.act = { t0: t, d: 0.5 }; q.sw = sw; q.cd = s.cd; if (q.act && t - q.act.t0 > q.act.d) q.act = null;
-    if (s.dash) { const h = (f.clips[D[1]] || {}).hit || 1; c = [D[1], h + 1]; } else if (q.act) c = strike(f, D[1], t - q.act.t0, q.act.d); else c = run ? walk(q, 50) : idle(q, D[2] > 0.8 && D[0].length > 5 ? 1.5 : 1);
+    if (s.dash) { const h = (f.clips[D[1]] || {}).hit || 1; c = [D[1], h + 1]; } else if (q.act) c = strike(f, D[1], t - q.act.t0, q.act.d); else c = run ? walk(q, 72, /beast|stag|boar|griffin|alpha/.test(D[0]) ? 1.9 : D[2] >= .78 && s !== S.golem ? 1.4 : 1.1) : idle(q, D[2] > 0.8 && D[0].length > 5 ? 1.5 : 1);
     q.f = cellOf(f, c[0], c[1], q.back); return q;
   }
   return { SC, load, hero, drop, stat, heroId, bodyOf, body, halo, cellOf, heroPose, bossPose, mobPose, sumPose, sumOf, of, ENEMY, SUM, M };
@@ -140,7 +146,7 @@ const heroFig = () => { const f = FIG.hero(FIG.heroId()); if (f.ok) { FIG.lastHe
 const _v11player = ART.player;
 ART.player = function (g, p, K) {
   const f = p === S.p ? heroFig() : null; if (!f || !f.ok) return _v11player(g, p, K);
-  const q = FIG.heroPose(p, f), y = p.y + p.size / 2 + 5, ga = g.globalAlpha; if (p.invuln > 0 && p.dodging > 0) g.globalAlpha = ga * 0.72;
+  const q = FIG.heroPose(p, f), y = p.y + p.size / 2 + 5 - (q.bob || 0), ga = g.globalAlpha; if (p.invuln > 0 && p.dodging > 0) g.globalAlpha = ga * 0.72;
   FIG.body(g, f, q.f, p.x, y, { flip: q.flip, white: p.hurt > CFG.hurtInvuln - 0.09 }); g.globalAlpha = ga;
 };
 const _v11shatter = ART.shatter;
@@ -180,7 +186,7 @@ ART.rim = function (g, e, P) {
   FIG.halo(g, f, q.f, e.x, figFoot(e, P), { flip: q.flip, s: 1.05, fine: boss, k: k * (e.kind === 'boss' ? bossAlpha(e) : 1), ph: q.ph });
 };
 function figGlow(g) {   // 주인공·소환수·쓰러지는 적
-  if (!S.finish && S.p && !(S.stealth > 0)) { const f = heroFig(), p = S.p, q = FIG.of(p); if (f.ok && q.f && !(S.over === 'dead' && S.endT > 0.6)) { const lift = p.leap ? 30 * Math.sin(Math.PI * Math.min(1, p.leap.t / p.leap.max || 0)) : 0; standT(p.x, p.y, p.size / 2 + lift); FIG.halo(g, f, q.f, p.x, p.y + p.size / 2 + 5, { flip: q.flip, fine: true, k: 0.85 + (p.casting > 0 ? 0.9 * (1 - p.casting / p.castMax) : 0) + (p.empower ? 0.4 : 0) }); } }
+  if (!S.finish && S.p && !(S.stealth > 0)) { const f = heroFig(), p = S.p, q = FIG.of(p); if (f.ok && q.f && !(S.over === 'dead' && S.endT > 0.6)) { const lift = p.leap ? 30 * Math.sin(Math.PI * Math.min(1, p.leap.t / p.leap.max || 0)) : q.bob || 0; standT(p.x, p.y, p.size / 2 + lift); FIG.halo(g, f, q.f, p.x, p.y + p.size / 2 + 5, { flip: q.flip, fine: true, k: 0.85 + (p.casting > 0 ? 0.9 * (1 - p.casting / p.castMax) : 0) + (p.empower ? 0.4 : 0) }); } }
   if (!S.colossus && !S.march) for (const s of [S.golem, ...(S.summons || [])]) { if (!s) continue; const D = FIG.sumOf(s), f = D && FIG.load(D[0]), q = FIG.of(s); if (!f || !f.ok || !q.f || q.gy == null) continue; const R = s === S.golem ? guardR(s) : SUMMON.kinds[s.kind].R * (s.big || 1) + 1; standT(s.x, s.y, R); FIG.halo(g, f, q.f, s.x, q.gy, { flip: q.flip, s: q.k, k: 0.7, ph: q.ph }); }
 }
 // ---- 쓰러지는 몸: 무릎이 꺾이고 재가 되어 사라진다 ----
