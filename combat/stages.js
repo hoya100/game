@@ -4,21 +4,21 @@
 // ---------------- 던전 정보 ----------------
 const STAGE_INFO = {
   1: { name: '잿빛 통로', gim: '길을 지키는 갑옷', lv: 1 },
-  2: { name: '잊혀진 지하묘지', gim: '독이 고인 늪, 다시 일어서는 시체', lv: 3 },
-  3: { name: '고요한 저수지', gim: '발이 미끄러지는 물바닥', lv: 5, dark: 0.84 },
-  4: { name: '부러진 성채', gim: '발밑부터 무너지는 바닥', lv: 6, dark: 0.82 },
-  5: { name: '잠든 대성당', gim: '기둥 뒤의 기도, 불려 나오는 것들', lv: 8, dark: 0.84 },
-  6: { name: '붉은 용광로', gim: '바닥을 뚫고 솟는 불길', lv: 9, dark: 0.78 },
-  7: { name: '빛바랜 옥좌의 회랑', gim: '순찰하는 눈, 빛 밖에 숨은 것', lv: 11, dark: 0.9 },
-  8: { name: '깨진 거울 회랑', gim: '자리를 바꾸는 판, 거짓 모습', lv: 12, dark: 0.86 },
-  9: { name: '눈 먼 심연', gim: '빛이 먹힌다', lv: 14, dark: 0.95 },
-  10: { name: '왕관의 방', gim: '지나온 모든 것', lv: 15, dark: 0.88 },
+  2: { name: '잊혀진 지하묘지', gim: '독이 고인 늪, 다시 일어서는 시체', lv: 5 },
+  3: { name: '고요한 저수지', gim: '발이 미끄러지는 물바닥', lv: 8, dark: 0.84 },
+  4: { name: '부러진 성채', gim: '발밑부터 무너지는 바닥', lv: 10, dark: 0.82 },
+  5: { name: '잠든 대성당', gim: '기둥 뒤의 기도, 불려 나오는 것들', lv: 13, dark: 0.84 },
+  6: { name: '붉은 용광로', gim: '바닥을 뚫고 솟는 불길', lv: 15, dark: 0.78 },
+  7: { name: '빛바랜 옥좌의 회랑', gim: '순찰하는 눈, 빛 밖에 숨은 것', lv: 17, dark: 0.9 },
+  8: { name: '깨진 거울 회랑', gim: '자리를 바꾸는 판, 거짓 모습', lv: 19, dark: 0.86 },
+  9: { name: '눈 먼 심연', gim: '빛이 먹힌다', lv: 21, dark: 0.95 },
+  10: { name: '왕관의 방', gim: '지나온 모든 것', lv: 24, dark: 0.88 },
 };
 const stageOpen = n => n === 1 || PROG.frags.includes(n - 1);
-const STAGE_HP = n => 1 + 0.3 * (n - 1);   // 단계마다 적 체력 배율
+const STAGE_HP = n => 1 + 0.34 * (n - 1);   // 단계마다 적 체력 배율
 const STAGE_DMG = n => 1 + 0.1 * (n - 1);   // 단계마다 적 공격력 배율(10단계 ×1.9)
 // 뒤 단계일수록 바닥 예고가 흐려진다(몸짓을 읽게). 1~3단계는 그대로
-const tellAlpha = () => S && S.mode === 'dungeon' && S.stage > 3 ? Math.max(0.45, 1 - (S.stage - 3) * 0.08) : 1;
+const tellAlpha = () => S && S.mode === 'dungeon' && S.stage > 5 ? Math.max(0.8, 1 - (S.stage - 5) * 0.05) : 1;   // v10 바닥 전조로 바뀌어 원래 은은하다. 더 흐리면 못 읽는다
 
 // ---------------- 지도 만들기 (고정 맵) ----------------
 // W 물바닥(미끄러움), S 독 늪, O 순간이동 판, P 기둥(막힘), R 무덤(막힘)
@@ -73,7 +73,7 @@ Object.assign(CFG.enemies, {
   illusion: { hp: 1, r: 26, life: 9, fire: 2.2 },                            // 왕비의 환영: 한 대에 깨지지만 깨질 때 파동
   furnace: { hp: 90, r: 22 },                                                // 대장장이의 화로: 부수면 보스가 휘청인다
 });
-const STAGE_CFG = { swampTick: 0.5, collapse: { r0: 430, min: 170, speed: 2.4, tick: 0.5, dmg: 6 }, erupt: { every: 2.2, n: 4, r: 46, windup: 1.0, dmg: 22 },
+const STAGE_CFG = { swampTick: 0.5, collapse: { r0: 640, min: 250, speed: 3.6, tick: 0.5, dmg: 6 }, erupt: { every: 2.2, n: 6, r: 54, windup: 1.0, dmg: 22 },
   pad: { cd: 1.2 }, furnaceArmor: 0.4, blind: { drain: 0.025, min: 0.35, gain: 0.04 }, silence: 3, weak: 5, weakMul: 0.7 };
 
 // ---------------- 보스 수치 ----------------
@@ -112,6 +112,7 @@ const slideIdle = (p, dt) => { if (S.mode === 'dungeon' && onTile(p.x, p.y, 'W')
 // ---------------- 매 프레임: 단계 기믹 ----------------
 function updateStage(dt) {
   if (S.mode !== 'dungeon') return;
+  if (S.fight && !S.finish && S.enemies.some(e => e.kind === 'boss' && e.state !== 'spawn')) S.fight.t += dt / (S.timeScale || 1);   // 기록 시간(느려진 동안도 실제 시간으로)
   const p = S.p, C = STAGE_CFG;
   p.silenced = (p.silenced || 0) - dt; p.weak = (p.weak || 0) - dt;
   for (const t of S.tells || []) t.t -= dt; if (S.tells) S.tells = S.tells.filter(t => t.t > 0);
@@ -123,7 +124,7 @@ function updateStage(dt) {
     S.eruptT -= dt;
     if (S.eruptT <= 0) { S.eruptT = C.erupt.every;
       for (let i = 0; i < C.erupt.n; i++) { let x = p.x, y = p.y, k = 0;
-        if (i) do { x = MAP.cave ? p.x + (Math.random() - 0.5) * TILE * 12 : TILE * (1.5 + Math.random() * (ROOM_W - 3)); y = MAP.cave ? p.y + (Math.random() - 0.5) * TILE * 8 : TILE * (1.5 + Math.random() * (ROOM_H - 3)); k++; } while (hitsWall(x, y, 10) && k < 30);   // 긴 동굴에선 내 주변에만
+        if (i) do { x = p.x + (Math.random() - 0.5) * TILE * 14; y = p.y + (Math.random() - 0.5) * TILE * 11; k++; } while (hitsWall(x, y, 10) && k < 30);   // 긴 동굴에선 내 주변에만
         S.slams.push({ x, y, r: C.erupt.r, t: C.erupt.windup, max: C.erupt.windup, dmg: C.erupt.dmg, fire: true }); } }
   }
   if (S.pads.length > 1) {   // 순간이동 판: 밟으면 다른 판으로
@@ -286,13 +287,12 @@ function genThreat(b, win, hitPath) {
 // ---------------- 그리기 ----------------
 function drawStageFloor(g) {   // 바닥에 깔리는 것(무너지는 바닥·순간이동 판·빛 웅덩이·시선)
   if (S.mode !== 'dungeon') return;
-  if (S.arena) { g.save(); g.fillStyle = 'rgba(70,10,10,0.55)'; g.beginPath(); g.rect(-200, -200, W + 400, H + 400); g.arc(S.arena.x, S.arena.y, S.arena.r, 0, 7, true); g.fill('evenodd');
-    g.strokeStyle = 'rgba(255,120,80,0.6)'; g.lineWidth = 2; g.beginPath(); g.arc(S.arena.x, S.arena.y, S.arena.r, 0, 7); g.stroke(); g.restore(); }
+  if (S.arena) TELL.abyss(g, S.arena);
   for (const q of S.pads) { g.strokeStyle = 'rgba(160,140,255,0.8)'; g.lineWidth = 2; g.beginPath(); g.arc(q.x, q.y, 16 + Math.sin(S.t * 4) * 2, 0, 7); g.stroke(); }
   if (S.lights7) for (const l of S.lights7) { const gr = g.createRadialGradient(l.x, l.y, 0, l.x, l.y, l.r); gr.addColorStop(0, 'rgba(255,225,160,0.32)'); gr.addColorStop(1, 'rgba(255,225,160,0.08)');   // 빛 웅덩이: 여기서만 그림자를 벨 수 있다
-    g.fillStyle = gr; g.beginPath(); g.arc(l.x, l.y, l.r, 0, 7); g.fill(); g.strokeStyle = 'rgba(255,220,150,0.75)'; g.lineWidth = 2; g.beginPath(); g.arc(l.x, l.y, l.r, 0, 7); g.stroke(); }
+    g.fillStyle = gr; g.beginPath(); g.arc(l.x, l.y, l.r, 0, 7); g.fill(); g.setLineDash([9, 6]); g.strokeStyle = 'rgba(255,220,150,0.4)'; g.lineWidth = 3; g.beginPath(); g.arc(l.x, l.y, l.r, 0, 7); g.stroke(); g.setLineDash([]); }
   for (const e of S.enemies) if (e.kind === 'eye' && e.state !== 'spawn') { const c = CFG.enemies.eye;
-    g.fillStyle = e.seen > 0 ? 'rgba(255,80,60,0.25)' : 'rgba(255,230,150,0.12)'; g.beginPath(); g.moveTo(e.x, e.y); g.arc(e.x, e.y, c.range, e.look - c.half, e.look + c.half); g.closePath(); g.fill(); }
+    g.fillStyle = e.seen > 0 ? 'rgba(255,190,90,0.34)' : 'rgba(255,230,150,0.12)'; g.beginPath(); g.moveTo(e.x, e.y); g.arc(e.x, e.y, c.range, e.look - c.half, e.look + c.half); g.closePath(); g.fill(); }
 }
 function drawStageTells(g) {   // 예고(어둠 위)
   if (S.mode !== 'dungeon') return;
@@ -346,7 +346,7 @@ function openStageSelect() {
     <div class="sm-body">
       <div class="sm-h">${I.name}</div><div class="sm-sub">지하 ${stPick}층</div><hr>
       <table class="sm-st"><tr><td>위협</td><td>${I.gim}</td></tr><tr><td>주인</td><td>${done ? '<s class="sm-gone">' + BOSSES[stPick].name + '</s> <span class="sm-dim">· 이름을 삼켰다</span>' : BOSSES[stPick].name}</td></tr>
-        <tr><td>권장</td><td>Lv ${I.lv} <span class="${my >= I.lv ? 'sm-dim' : 'sm-warn'}">· 나는 Lv ${my}</span></td></tr>
+        ${recRow(stPick)}<tr><td>권장</td><td>Lv ${I.lv} <span class="${my >= I.lv ? 'sm-dim' : 'sm-warn'}">· 나는 Lv ${my}</span></td></tr>
         ${st ? `<tr><td>두고 온 것</td><td>경험치 ${st.xp} <span class="sm-dim">· ${st.room + 1}번째 방</span></td></tr>` : ''}</table>
       ${done && typeof LORE !== 'undefined' && LORE[stPick] ? `<p class="sm-dim">${LORE[stPick].clue}</p>` : ''}
       <div class="sm-btns">${lit ? '<button class="sm-item" data-a="fire">화톳불에서</button>' : ''}<button class="sm-item t-go" data-a="go">입구에서</button></div>

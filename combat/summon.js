@@ -13,7 +13,7 @@ const golemMaxHp = () => guardDef().hp * (T('summoner', 10, 'b') ? SUMMON.rockMu
 function summonCap() {
   if (PROG.job !== 'summoner') return 0;
   const lv = jobLv('summoner');
-  let c = trueOn() ? 5 : aliasOn() ? 4 : lv >= 10 ? 3 : lv >= 5 ? 2 : 1;
+  let c = trueOn() ? 5 : aliasOn() ? 4 : lv >= 20 ? 3 : lv >= 10 ? 2 : 1;
   return c + (T('summoner', 10, 'a') ? 1 : 0) + (T('summoner', 15, 'a') ? 1 : 0);
 }
 const capUsed = () => S.summons.reduce((n, s) => n + (s.cost ?? 1), 0);

@@ -652,7 +652,7 @@ const STAGE_LIGHT = {
   9: { c: '140,90,210', a: 0.12, grade: '#a8a2bc', darkK: 1.04 },    // 심연: 빛이 먹힌 보라
   10: { c: '255,210,90', a: 0.2, grade: '#c4bca4', darkK: 0.96 },    // 왕관의 방: 금빛
 };
-const PACK_R = 300;   // 이만큼 다가가면 무리가 일어난다
+const PACK_R = 430;   // 이만큼 다가가면 무리가 일어난다
 // 첫 방 바닥 새김 글 자리(동굴 입구)
 FLOOR_MSGS[0].x = TILE * 5.5; FLOOR_MSGS[0].y = TILE * 9.4;
 FLOOR_MSGS[1].x = TILE * 9.5; FLOOR_MSGS[1].y = TILE * 10.4;
@@ -671,17 +671,19 @@ stageEnter = function (R) {
 function wakePack(k) {
   k.on = true;
   k.kinds.forEach((kind, i) => { let x, y, n = 0;
-    do { const a = i / k.kinds.length * 6.283 + Math.random() * 0.6, d = 20 + Math.random() * 50; x = (k.at[0] + 0.5) * TILE + Math.cos(a) * d; y = (k.at[1] + 0.5) * TILE + Math.sin(a) * d; n++; }
+    do { const a = i / k.kinds.length * 6.283 + Math.random() * 0.6, d = 40 + Math.random() * 90; x = (k.at[0] + 0.5) * TILE + Math.cos(a) * d; y = (k.at[1] + 0.5) * TILE + Math.sin(a) * d; n++; }
     while (hitsWall(x, y, 22) && n < 40);
     if (n >= 40) { x = (k.at[0] + 0.5) * TILE; y = (k.at[1] + 0.5) * TILE; }
     spawnEnemy(kind, x, y, 0.35 + i * 0.2); });
 }
 // ---------------- 떨군 것 ----------------
-const DROP = { iron: { charger: 0.35, shooter: 0.35, shield: 0.6, brute: 1, corpse: 0.3 }, relic: { charger: 0.02, shooter: 0.02, shield: 0.04, brute: 0.2 } };
+const DROP = { iron: { charger: 0.35, shooter: 0.35, shield: 0.6, brute: 1, corpse: 0.3 }, relic: { charger: 0.02, shooter: 0.02, shield: 0.04, brute: 0.2 },
+  gear: { charger: 0.09, shooter: 0.09, corpse: 0.07, shield: 0.18, brute: 0.55 } };   // v10 장비
 function dropLoot(e) {
   if (S.mode !== 'dungeon' || S.bossSpawned || e.noLoot || (e.kind === 'corpse' && onSwamp(e.x, e.y) && !(e.onFire > 0)) || e.kind === 'boss' || e.kind === 'illusion' || e.kind === 'tomb' || e.kind === 'furnace') return;
   const own = new Set([...(PROG.relics || []), ...S.loot.filter(l => l.relic).map(l => l.relic)]), left = Object.keys(RELICS).filter(id => !own.has(id) && !RELICS[id].boss && (!RELICS[id].job || RELICS[id].job === PROG.job));
   if (left.length && Math.random() < (DROP.relic[e.kind] || 0)) { S.loot.push(lootSpot({ x: e.x, y: e.y, relic: left[Math.floor(Math.random() * left.length)], t: 0 })); return; }
+  if (PROG.job && Math.random() < (DROP.gear[e.kind] || 0)) S.loot.push(lootSpot({ x: e.x - 12, y: e.y + 4, gear: gearRoll(S.stage), t: 0 }));
   const n = e.kind === 'brute' ? 2 : Math.random() < (DROP.iron[e.kind] || 0) ? 1 : 0;
   for (let i = 0; i < n; i++) S.loot.push(lootSpot({ x: e.x + (i ? 14 : 0), y: e.y + (i ? 6 : 0), iron: 1, t: 0 }));
 }
@@ -701,6 +703,7 @@ updateStage = function (dt) {
   for (const l of S.loot || []) { l.t += dt;
     if (l.t > 0.4 && Math.hypot(l.x - p.x, l.y - p.y) < 30) { l.got = true; SND.play('pickup');
       if (l.iron) { PROG.mats.iron = (PROG.mats.iron || 0) + 1; S.runIron = (S.runIron || 0) + 1; }
+      if (l.gear) { gearAdd(l.gear); p.maxHp = maxHp(); if (S.runNew.length < 4) S.runNew.push(gearName(l.gear)); S.relicNote = { text: gearName(l.gear), t: 2.2 }; }
       if (l.relic && !PROG.relics.includes(l.relic)) { PROG.relics.push(l.relic); S.runNew.push(RELICS[l.relic].name); p.maxHp = maxHp();
         S.fx.push({ type: 'nova', x: l.x, y: l.y, R: 60, color: '#ffd88a', t: 0.45, max: 0.45 }); S.relicNote = { text: RELICS[l.relic].name, t: 2.6 }; }
       saveProg(); } }
@@ -713,6 +716,7 @@ drawStageTells = function (g) {
   _caveTells(g);
   for (const l of S.loot || []) {
     const tw = 0.6 + 0.4 * Math.sin(S.t * 5 + l.x), up = Math.min(1, l.t * 4), s = l.relic ? 7 : 4.5, c = l.relic ? '#ffd88a' : '#c8ccd8';
+    if (l.gear) { drawGearDrop(g, l, up); continue; }
     g.globalAlpha = 0.25 * up; g.fillStyle = c; g.beginPath(); g.arc(l.x, l.y, s * 3, 0, 7); g.fill();
     g.globalAlpha = up * tw; g.fillStyle = c; g.fillRect(l.x - s, l.y - 1, s * 2, 2); g.fillRect(l.x - 1, l.y - s * 1.4, 2, s * 2.8);
     g.globalAlpha = up; g.fillStyle = '#fff'; g.fillRect(l.x - 1.5, l.y - 1.5, 3, 3); g.globalAlpha = 1; }
@@ -723,11 +727,16 @@ drawStageTells = function (g) {
 const _caveGain = gainXp;
 gainXp = function (kind) {
   _caveGain(kind);
-  if (kind !== 'boss' && hasRelic('tooth') && S.p.hp > 0) S.p.hp = Math.min(S.p.maxHp, S.p.hp + 3);
+  if (kind !== 'boss' && S.p.hp > 0) S.p.hp = Math.min(S.p.maxHp, S.p.hp + (hasRelic('tooth') ? 3 : 0) + (gearHas(2) ? 4 : 0) + gearRune('thirst'));
   if (kind === 'boss') for (const id in RELICS) if (RELICS[id].boss === S.stage && !PROG.relics.includes(id)) { PROG.relics.push(id); S.runNew.push(RELICS[id].name); saveProg(); }
 };
 const _caveJust = justDodge;
-justDodge = function () { const fresh = !S.p.justUsed; _caveJust(); if (fresh && hasRelic('wick')) S.p.hp = Math.min(S.p.maxHp, S.p.hp + 4); };
+justDodge = function () { const fresh = !S.p.justUsed; _caveJust(); if (fresh && hasRelic('wick')) S.p.hp = Math.min(S.p.maxHp, S.p.hp + 4);
+  if (fresh && gearHas(3)) { burst(S.p.x, S.p.y, 130, 24 * skillDmgMul(), []); SND.play('bell'); } };
+// 떨어진 장비: 등급 색 빛기둥 위에 무기가 천천히 떠 있다
+function drawGearDrop(g, l, up) { const c = GEAR_RANK[l.gear.r].c, h = 96 + l.gear.r * 20; standT(l.x, l.y, 0); g.imageSmoothingEnabled = false;
+  for (let i = 0; i < h; i += 3) { g.globalAlpha = up * (1 - i / h) * (0.3 + 0.12 * Math.sin(S.t * 6 + i * 0.2)); g.fillStyle = c; const w = i % 9 < 6 ? 9 : 3; g.fillRect(l.x - w / 2, l.y - i, w, 3); }
+  g.globalAlpha = up; g.drawImage(gearArt(l.gear.k, l.gear.t, 0), l.x - 17, l.y - 44 + Math.round(Math.sin(S.t * 2.4 + l.x) * 3), 34, 34); g.imageSmoothingEnabled = true; g.globalAlpha = 1; floorT(); }
 // ---------------- 끝 화면: 주운 쇳조각 ----------------
 const _caveEnd = endLines;
 endLines = function () { const out = _caveEnd(); if (S.runIron) out.splice(Math.min(out.length, 2), 0, `쇳조각 +${S.runIron}`); return out; };
