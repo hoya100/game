@@ -7,7 +7,7 @@ function jobXpFrac(id) { let xp = PROG.xp[id] || 0, lv = 1; while (lv < JOB_CFG.
 // 부품이 지금 직업에서 열리는 레벨 (그 직업 것이 아니면 null)
 function partLv(kind, key) {
   if (kind === 'el') { const u = sub(); if (u) return key === u.el ? 1 : null; return PROG.job === 'mage' ? ELEM_LV[key] : key === 'none' ? 1 : null; }   // 1차 전직 뒤엔 그 속성 하나만, 그 전엔 마법사만 성질을 고른다
-  const sh = curJob().shapes; for (const l in sh) if (sh[l] === key) return +l; return null;
+  const sh = curJob().shapes; for (const l in sh) if (sh[l] === key) return LVS.shape[l]; return null;
 }
 function partOpen(kind, key) { const l = partLv(kind, key); return l != null && curLv() >= l; }
 const jobShapes = () => Object.values(curJob().shapes);
@@ -33,7 +33,7 @@ function sanitizeLoadout() {   // 잠겼거나 다른 직업 것은 그 직업 �
 const curJob = () => JOBS[PROG.job || 'knight'], curLv = () => PROG.job ? jobLv(PROG.job) : 1;
 // 단련: 지금 직업이 lv 갈림길에서 opt를 골랐고 그 레벨에 닿았는가
 // 1차 전직: Lv5에 고른 하위 직업(지금 직업 것만). isSub('paladin') 처럼 확인
-const subOf = j => { const id = (PROG.train[j] || {})[5]; return id && jobLv(j) >= 5 ? (SUBS[j] || []).find(o => o.id === id) || null : null; };
+const subOf = j => { const id = (PROG.train[j] || {})[5]; return id && jobLv(j) >= LVS.sub ? (SUBS[j] || []).find(o => o.id === id) || null : null; };
 // 섞인 직업(3단): 지금 2단 + 전직서 상대. isSub는 섞은 상대 직업의 효과도 참으로 본다
 const mixOf = j => { const u = subOf(j), m = PROG.mix[j]; return u && m ? MIXES.find(x => (x[0] === u.id && x[1] === m) || (x[1] === u.id && x[0] === m)) || null : null; };
 const mixFor = (subId, scroll) => MIXES.find(x => (x[0] === subId && x[1] === scroll) || (x[1] === subId && x[0] === scroll)) || null;
@@ -50,17 +50,17 @@ const jobTitle = () => (sub() || curJob()).name;
 // 진화 배율: tierMul('hp') 처럼. 4단·5단이 겹쳐 곱해진다
 const tierMul = k => PROG.job === 'summoner' && (k === 'atk' || k === 'skill') ? 1 : (aliasOn() ? NAME_CFG.tier4[k] : 1) * (trueOn() ? NAME_CFG.tier5[k] : 1);   // v8.5 소환사는 4·5단에 공격 배율 대신 계약 칸이 는다
 const awaken = () => aliasOn() ? AWAKEN_OF[mix()[2]] : null, awk = k => awaken() === k;
-const ultMulNow = () => SKILL_CFG.ultMul * tierMul('ult');
-const T = (job, lv, opt) => PROG.job === job && (PROG.train[job] || {})[lv] === opt && jobLv(job) >= lv;
-const nextHitMul = () => CFG.just.nextHit, atkDmgMul = () => tierMul('atk');
-const maxHp = () => Math.round(CFG.player.hp * (curJob().hpMul || 1) * tierMul('hp')) + (T('knight', 10, 'a') ? 30 : 0) + (T(PROG.job, 15, 'a') && PROG.job !== 'summoner' ? 40 : 0) + relicHp(), ultCut = () => T('knight', 10, 'b') ? 30 : CFG.just.ultCut;
-const rangedMul = () => 1, skillDmgMul = () => (PROG.job === 'mage' ? 1 : 1.2) * (mix() ? MIX_CFG.skillMul : 1) * tierMul('skill');   // 성질 없는 직업은 스킬 위력 +20%
+const ultMulNow = () => SKILL_CFG.ultMul * tierMul('ult') * (1 + gearRune('ember') / 100) * (gearHas(10) ? 1.25 : 1);
+const T = (job, lv, opt) => PROG.job === job && (PROG.train[job] || {})[lv] === opt && jobLv(job) >= LVS.train[lv];
+const nextHitMul = () => CFG.just.nextHit, lvPow = () => 1 + JOB_CFG.powPer * (curLv() - 1), atkDmgMul = () => tierMul('atk') * lvPow() * gearPow();
+const maxHp = () => Math.round(CFG.player.hp * (curJob().hpMul || 1) * tierMul('hp')) + (T('knight', 10, 'a') ? 30 : 0) + (T(PROG.job, 15, 'a') && PROG.job !== 'summoner' ? 40 : 0) + relicHp() + JOB_CFG.hpPer * (curLv() - 1) + gearRune('life'), ultCut = () => T('knight', 10, 'b') ? 30 : CFG.just.ultCut;
+const rangedMul = () => 1, skillDmgMul = () => (PROG.job === 'mage' ? 1 : 1.2) * (mix() ? MIX_CFG.skillMul : 1) * tierMul('skill') * lvPow() * gearPow();   // 성질 없는 직업은 스킬 위력 +20%
 const ultCast = () => T('mage', 10, 'a') ? 0.4 : CFG.ult.cast, rangedCount = () => T('mage', 10, 'b') ? 2 : 1;
-const critChance = A => (A.crit || 0) + (isSub('blade') ? SUB_CFG.bladeCrit : 0), moveMul = () => tierMul('move');
+const critChance = A => (A.crit || 0) + (isSub('blade') ? SUB_CFG.bladeCrit : 0) + gearRune('edge') / 100, moveMul = () => tierMul('move') * (S && S.mode === 'dungeon' && !S.enemies.length ? 1.25 : 1);   // 적이 없으면 넓은 길을 조금 빨리 걷는다
 const iframeMul = () => (T('rogue', 10, 'a') ? 1.5 : 1) * (awk('stam') ? AWAKEN.stam.iframe : 1), atkCdMul = () => (T('rogue', 10, 'b') ? 0.7 : 1) * (isSub('blade') ? SUB_CFG.bladeCd : 1);
 // 1차 전직 상시 효과: 광전사(잃은 체력만큼 위력), 암살자(회피 직후 위력), 수호기사(받는 피해 감소)
 const subDmgMul = () => relicDmg() * weakMul() * (isSub('berserk') ? 1 + SUB_CFG.bloodMax * Math.max(0, 1 - S.p.hp / S.p.maxHp) : 1) * (isSub('assassin') && S.p.dodgeAge < SUB_CFG.shadowTime ? SUB_CFG.shadowMul : 1);
-const takenMul = () => relicTaken() * (isSub('guardian') ? SUB_CFG.earthTaken : 1) * (awk('lowArmor') && S.p.hp <= S.p.maxHp * AWAKEN.lowArmor.at ? AWAKEN.lowArmor.mul : 1);
+const takenMul = () => relicTaken() * (1 - gearRune('ward') / 100) * (gearHas(7) ? 0.9 : 1) * (isSub('guardian') ? SUB_CFG.earthTaken : 1) * (awk('lowArmor') && S.p.hp <= S.p.maxHp * AWAKEN.lowArmor.at ? AWAKEN.lowArmor.mul : 1);
 // 직업 고유 스킬: 칸에는 [모양, 성질, 'job:lv'] 로 들어간다
 const uniqueDef = uid => { const [j, l] = uid.split(':'); return JOBS[j].skills[l]; };
 const slotIcon = s => s[2] ? 'J:' + uniqueDef(s[2]).act : s[0];   // 직업 스킬 아이콘은 동작마다 룬 문자
@@ -70,18 +70,18 @@ const linkMove = s => !s[3] ? null : s[3][0] === 's' ? [s[3].slice(2), s[1]] : [
 const slotCd = s => moveCd(s) + (s[3] ? moveCd(linkMove(s)) * SKILL_CFG.linkCd : 0);
 // 섞은 상대(3단)의 기초 직업: 섞으면 그 직업의 고유 스킬 3개도 내 레벨에 맞춰 쓸 수 있다
 const partnerJob = () => { const m = mix(); if (!m) return null; const id = PROG.mix[PROG.job]; for (const j in SUBS) if (SUBS[j].some(o => o.id === id)) return j !== PROG.job ? j : null; return null; };
-const uniqueOpen = uid => { const [j, l] = uid.split(':'); return (j === PROG.job || j === partnerJob()) && curLv() >= +l; };   // 내 직업(+섞은 상대 직업)일 때만
+const uniqueOpen = uid => { const [j, l] = uid.split(':'); return (j === PROG.job || j === partnerJob()) && curLv() >= LVS.skill[l]; };   // 내 직업(+섞은 상대 직업)일 때만
 let slotName = s => (s[2] ? uniqueDef(s[2]).name : skillName(s[0], s[1])) + (s[3] ? ' + ' + moveName(linkMove(s)) : '');
 const slotMods = s => s[2] ? {} : {};
-const justWin = () => CFG.just.window + (PROG.job === 'knight' ? 0.05 : 0) + (hasRelic('grip') ? 0.03 : 0);
+const justWin = () => CFG.just.window + (PROG.job === 'knight' ? 0.05 : 0) + (hasRelic('grip') ? 0.03 : 0) + (gearHas(8) ? 0.04 : 0);
 const stamMax = () => CFG.dodge.staminaMax + (PROG.job === 'rogue' ? 1 : 0) + (awk('stam') ? 1 : 0);
-const cdMul = () => (hasRelic('tallow') ? 0.94 : 1) * (PROG.job === 'mage' ? 0.9 : 1) * (T(PROG.job, 15, 'b') && PROG.job !== 'summoner' ? 0.85 : 1) * tierMul('cd');
+const cdMul = () => (1 - gearRune('haste') / 100) * (gearHas(5) ? 0.9 : 1) * (hasRelic('tallow') ? 0.94 : 1) * (PROG.job === 'mage' ? 0.9 : 1) * (T(PROG.job, 15, 'b') && PROG.job !== 'summoner' ? 0.85 : 1) * tierMul('cd');
 function gainXp(kind) {
   if (awk('killHeal')) S.p.hp = Math.min(S.p.maxHp, S.p.hp + AWAKEN.killHeal.heal);
   if (awk('killBurst') && S.lastKill) burst(S.lastKill.x, S.lastKill.y, AWAKEN.killBurst.r, AWAKEN.killBurst.dmg * skillDmgMul(), [sub().el]);
   if (PROG.job === 'summoner' && isSub('necro')) necroRaise(S.lastKill);   // v8.5 네크로맨서(소환사): 쓰러진 적이 해골로 일어난다
   else if (isSub('necro')) addSpirit(['death'], 1.2 * sumPow(), SUB_CFG.necroLife);   // 다른 직업이 섞은 네크로: 망령
-  S.held += JOB_CFG.killXp[kind] || 0; S.runXp += JOB_CFG.killXp[kind] || 0;   // 아직 새기지 않은 숙련: 화톳불·보스 처치·마을로 돌아갈 때 새긴다
+  { const x = Math.round((JOB_CFG.killXp[kind] || 0) * JOB_CFG.stageXp(S.stage || 1)); S.held += x; S.runXp += x; }   // 아직 새기지 않은 숙련: 화톳불·보스 처치·마을로 돌아갈 때 새긴다
   if (kind === 'boss') { dropScroll(); const n = S.stage || 1; if (!PROG.frags.includes(n)) { PROG.frags.push(n); S.runNew.push(BOSSES[n].name + '의 이름 조각'); } }   // 그 단계 보스의 이름 조각
   saveProg();
 }
@@ -92,9 +92,10 @@ function bankXp() {
   PROG.xp[PROG.job] = (PROG.xp[PROG.job] || 0) + S.held; S.banked += S.held; S.held = 0;
   const after = jobLv(PROG.job);
   for (let lv = before + 1; lv <= after; lv++) {
-    const J = curJob(); if (J.shapes[lv]) S.runNew.push(SHAPES[J.shapes[lv]].name);
+    const J = curJob(); for (const l in J.shapes) if (LVS.shape[l] === lv) S.runNew.push(SHAPES[J.shapes[l]].name);
     if (PROG.job === 'mage') for (const k in ELEM_LV) if (ELEM_LV[k] === lv) S.runNew.push(ELEMENTS[k].name);
-    if (J.skills[lv]) S.runNew.push(J.skills[lv].name);
+    for (const l in J.skills) if (LVS.skill[l] === lv) S.runNew.push(J.skills[l].name);
+    if (lv === LVS.sub) S.runNew.push('사원에서 전직할 수 있다'); if (lv === LVS.train[10] || lv === LVS.train[15]) S.runNew.push('사원에서 단련할 수 있다');
   }
   if (after > before) { S.runLvUp = after; SND.play('level'); }
   saveProg();

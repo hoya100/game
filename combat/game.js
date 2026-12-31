@@ -30,7 +30,7 @@ function standT(x, y, lift) { const z = cam.z; g.setTransform(dpr * z, 0, 0, dpr
 function screenT() { g.setTransform(dpr, 0, 0, dpr, 0, 0); }
 function updateCam(dt) {
   const boss = S.enemies.find(e => e.kind === 'boss' && !e.hidden), k0 = dt > 0 ? Math.min(1, dt * 3) : 1;
-  cam.zm = (cam.zm || 1) + ((boss ? 0.86 : 1) - (cam.zm || 1)) * k0; cam.z = scale * cam.zm;   // 보스방은 조금 물러나 둘 다 보이게
+  cam.zm = (cam.zm || 1) + ((S.finish && S.finish.t > 0.3 ? 1.12 : S.mode !== 'dungeon' ? 1 : boss ? VIEW.boss : VIEW.dungeon) - (cam.zm || 1)) * k0; cam.z = scale * cam.zm;   // 보스방은 조금 물러나 둘 다 보이게
   const z = cam.z, visW = vw / z, visH = vh / (z * VIEW.K), top = -VIEW.wallH * (MAP.cave ? 2.4 : 1) / VIEW.K - 10, bot = H + 6;   // 동굴 보스방 성문은 벽보다 높다
   let tx = S.p.x, ty = S.p.y;
   if (boss) { tx += (boss.x - tx) * 0.45; ty += (boss.y - boss.r * 1.5 - ty) * 0.45; }   // 다크소울 락온 카메라처럼 나와 보스 사이
@@ -103,7 +103,7 @@ function enterRoom(i) {   // 방 옮기기: 숙련·체력·쿨은 그대로, �
   stageEnter(R);
   S.summons = keepSum; keepSum.forEach(s => { const at = summonSpot(s.slot + 1); Object.assign(s, at, { tpCd: 0, lastD: 0, stuck: false }); });
   if (S.golem) Object.assign(S.golem, summonSpot(0), { tpCd: 0, lastD: 0, stuck: false });
-  if (R.boss) { S.bossSpawned = true; if (S.stage >= 3) spawnBossN(S.stage); else if (S.stage === 2) spawnBoss2(); else spawnBoss(); S.lock = S.enemies.find(e => e.kind === 'boss'); SND.boss(true); SND.play('fog'); }
+  if (R.boss) { S.bossSpawned = true; if (S.stage >= 3) spawnBossN(S.stage); else if (S.stage === 2) spawnBoss2(); else spawnBoss(); S.lock = S.enemies.find(e => e.kind === 'boss'); bossFightStart(); SND.boss(true); SND.play('fog'); }
   else { SND.boss(false); if (!R.rest) nextWave(); }
 }
 // 첫 방 바닥의 희미한 새김 글(밟고 서면 화면 위쪽에 한 줄). 첫 보스를 쓰러뜨리면 사라진다
@@ -227,13 +227,13 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyL') press('ult');
   if (e.code === 'KeyU') press('skill0'); if (e.code === 'KeyI') press('skill1'); if (e.code === 'KeyO') press('skill2');
   if (e.code === 'Escape' || e.code === 'KeyP') togglePause();
-  if (e.code === 'KeyB' && S && !S.paused && !S.dead) openInv('bag');
+  if (e.code === 'KeyB' && S && !S.paused && !S.dead) openInv('gear');
   // v8.3 컴퓨터 배치: 왼손은 WASD 주변(Q·E·R 기술, F 궁극기, C 회복약, Shift도 구르기, Tab 가방), 오른손은 마우스(왼쪽 클릭 공격, 오른쪽 클릭 구르기)
   if (!e.repeat && S && !S.paused && !S.dead) {
     const K = { KeyQ: 'skill0', KeyE: 'skill1', KeyR: 'skill2', KeyF: 'ult', KeyC: 'potion', ShiftLeft: 'dodge', ShiftRight: 'dodge' }[e.code];
     if (K === 'potion') { if (S.mode === 'dungeon') press('potion'); } else if (K) press(K);
   }
-  if (e.code === 'Tab') { e.preventDefault(); if (S && !S.paused && !S.dead) openInv('bag'); }
+  if (e.code === 'Tab') { e.preventDefault(); if (S && !S.paused && !S.dead) openInv('gear'); }
   if (!PC.on && /^(Key|Digit|Arrow|Space|Shift)/.test(e.code)) PC.on = true;   // 키보드를 쓰면 버튼에 키 이름을 붙인다
   if (S.dead && S.endT > 2.4 && e.code === 'Enter') afterEnd();
 });
@@ -268,7 +268,7 @@ cv.addEventListener('pointerdown', e => {
   if (S.paused) return;
   if (S.dead) { if (S.endT > 2.4) afterEnd(); return; }
   const pb = pauseBtn(); if (Math.hypot(e.clientX - pb.x, e.clientY - pb.y) < 26) { togglePause(); return; }
-  const bb = bagBtn(); if (Math.hypot(e.clientX - bb.x, e.clientY - bb.y) < 28) { openInv('bag'); return; }
+  const bb = bagBtn(); if (Math.hypot(e.clientX - bb.x, e.clientY - bb.y) < 28) { openInv('gear'); return; }
   const b = buttons().find(b => Math.hypot(e.clientX - b.x, e.clientY - b.y) < b.r * 1.15);
   if (b) { press(b.id); return; }
   if (e.pointerType === 'mouse') {   // v8.3 컴퓨터: 왼쪽 클릭 = 공격(적을 누르면 그 적을 노림), 오른쪽 클릭 = 구르기. 이동은 키보드
@@ -343,7 +343,7 @@ function tryAct(id) {
     if (A.kind === 'ranged') {
       const c = rangedCount(), sp = A.speed * rangedMul();
       for (let i = 0; i < c; i++) { const a = p.face + (i - (c - 1) / 2) * 0.12;
-        S.pshots.push({ x: p.x, y: p.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: power ? 9 : 6, dmg, els: [], life: 1.1 * rangedMul(), pierce: false, hit: new Set(), dir: a }); }
+        S.pshots.push({ x: p.x, y: p.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: power ? 9 : 6, dmg, els: basicEls(), life: 1.1 * rangedMul(), pierce: false, hit: new Set(), dir: a }); }
       return true;
     }
     S.fx.push({ type: 'slash', x: p.x, y: p.y, dir: p.face, t: 0.15, max: 0.15, power, range: A.range, arc: A.arc });
@@ -352,7 +352,7 @@ function tryAct(id) {
     for (const e of S.enemies) {
       if (e.state === 'spawn') continue;
       const d = Math.hypot(e.x - p.x, e.y - p.y), a = Math.abs(angDiff(Math.atan2(e.y - p.y, e.x - p.x), p.face));
-      if (d < A.range + e.r && (a < A.arc / 2 || d < e.r + p.size / 2 + 4)) { damage(e, dmg, p.face, power ? 1.8 : 1); hit = true; }
+      if (d < A.range + e.r && (a < A.arc / 2 || d < e.r + p.size / 2 + 4)) { damage(e, dmg, p.face, power ? 1.8 : 1); if (basicEls().length) basicMark(e); hit = true; }
     }
     if (hit) { S.hitstop = CFG.feel.hitStop * (power ? 1.6 : 1); S.shake = Math.max(S.shake, CFG.feel.shakeHit * (power ? 1.8 : 1)); }
     return true;
@@ -364,6 +364,9 @@ function tryAct(id) {
   }
   return true;
 }
+// 보스 무기의 힘: 불꽃을 삼킨 것은 기본 공격이 태우고, 빛을 먹는 것은 맞힐 때마다 체력 1
+const basicEls = () => [...(gearHas(6) ? ['fire'] : []), ...(gearHas(9) ? ['holy'] : [])];
+function basicMark(e) { if (gearHas(6)) { e.onFire = e.burn = SKILL_CFG.burnTime; e.burnDmg = SKILL_CFG.burnDmg; e.burnT = e.burnT || SKILL_CFG.burnTick; } if (gearHas(9)) S.p.hp = Math.min(S.p.maxHp, S.p.hp + 1); }
 function justDodge() {
   const p = S.p; if (p.justUsed) return;
   p.justUsed = true; S.stats.just++;
@@ -413,6 +416,7 @@ function damage(e, dmg, dir, kb = 1) {
   if (e.gen && genOnHit(e, dmg, dir) === false) return;
   if (e.groggy > 0) dmg *= 2;   // 휘청일 때 두 배
   if (e.kind === 'boss' && furnaceArmor(e)) { dmg *= STAGE_CFG.furnaceArmor; S.fx.push({ type: 'spark', x: e.x, y: e.y, dir, t: 0.12, max: 0.12, dim: true }); }   // 화로가 타는 동안 불꽃 갑옷
+  if (e.kind === 'boss' && gearHas(1)) dmg *= 1.12;
   if (e.opening > 0) dmg *= CFG.bossOpen.mul;   // 보스가 숨 고르는 틈
   if (e.kind === 'boss' && S.ultT > 0) dmg *= CFG.bossUlt.mul;   // 궁극기는 보스에게 절반
   if (e.kind === 'shield' && e.state !== 'rest' && e.state !== 'dash' && Math.abs(angDiff(dir + Math.PI, e.aimF ?? 0)) < CFG.enemies.shield.arc / 2) {   // 방패병: 앞은 막힌다
@@ -545,7 +549,7 @@ function update(rdt) {
   S.enemies = S.enemies.filter(e => e.hp > 0); S.stats.kills += before - S.enemies.length;
   if (S.lock && !S.enemies.includes(S.lock)) S.lock = null;
   if (S.mode === 'dungeon' && S.bossSpawned && !S.winT && !S.enemies.some(e => e.kind === 'boss')) {   // 보스가 쓰러짐: 남은 것은 사라지고, 잠깐 느려진 정적 뒤 끝
-    S.enemies = []; S.shots = []; S.slams = []; S.rings = []; S.tells = []; S.pools = []; S.winT = 1.8; S.slowLeft = 1.0; S.hitstop = 0.2; SND.boss(false); }
+    S.enemies = []; S.shots = []; S.slams = []; S.rings = []; S.tells = []; S.pools = []; S.p.dodging = 0; SND.boss(false); bossFinish(); }
   if (S.winT > 0) { S.winT -= rdt; if (S.winT <= 0) { bankXp(); S.over = 'won'; S.dead = true; SND.play('victory'); } }
   if (S.mode === 'dungeon' && !S.enemies.length && !S.bossSpawned) nextWave();
   // 남긴 숙련 되찾기
@@ -553,7 +557,7 @@ function update(rdt) {
     S.held += st.xp; PROG.stain = null; saveProg(); S.fx.push({ type: 'ring', x: p.x, y: p.y, t: 0.6, max: 0.6 }); SND.play('pickup'); }
   // 숨은 상자: 닿으면 열린다
   if (S.chest && !S.dead && Math.hypot(S.chest.x - p.x, S.chest.y - p.y) < 34) { PROG.chests.push(S.stage);
-    if (S.stage % 2) { PROG.flask++; S.potions++; S.runNew.push('약병 조각(회복약 +1)'); } else { S.held += 20 * S.stage; S.runNew.push('경험치 덩어리'); }
+    if (S.stage % 2) { PROG.flask++; S.potions++; S.runNew.push('약병 조각(회복약 +1)'); } else { S.held += 60 * S.stage; S.runNew.push('경험치 덩어리'); }
     saveProg(); S.fx.push({ type: 'nova', x: S.chest.x, y: S.chest.y, R: 70, color: '#ffd88a', t: 0.5, max: 0.5 }); S.chestOpen = { ...S.chest, t: 2 }; S.chest = null; SND.play('pickup'); }
   S.msg = (S.msgs || []).find(m => Math.hypot(m.x - p.x, m.y - p.y) < 40) || null;
   for (const f of S.fx) {
@@ -700,7 +704,7 @@ function updateBoss2(b, dt, d, toP) {
     if (b.timer <= 0) { SND.play('pool'); S.pools.push({ x: p.x + (Math.random() - 0.5) * 60, y: p.y + (Math.random() - 0.5) * 60, r: B.pool.r, t: B.pool.life, max: B.pool.life });
       if (--b.count > 0) b.timer = 0.45; else bossRest(b, P2 ? B.idle2 : B.idle); }
   } else if (b.state === 'raise') {
-    if (b.timer <= 0) { const n = P2 ? B.raise.n2 : B.raise.n;
+    if (b.timer <= 0) { const n = Math.min(P2 ? B.raise.n2 : B.raise.n, Math.max(0, 4 - S.enemies.filter(e => e.kind === 'corpse').length));   // 시체가 끝없이 쌓여 보스를 가리지 않게
       for (let i = 0; i < n; i++) { const a = Math.random() * 6.28; spawnEnemy('corpse', b.x + Math.cos(a) * 70, b.y + Math.sin(a) * 70, 0.9); }
       bossRest(b, (P2 ? B.idle2 : B.idle) + 0.5); }
   }
@@ -732,7 +736,7 @@ function draw() {
   for (const m of S.msgs || []) ART.floorMsg(g, m, S.t, m === S.msg);
   { const gt = spots.find(q => q.id === 'gate'); if (gt && (gt.fog || S.mode === 'town')) ART.fogSpill(g, gt.x, gt.y + TILE / 2, S.t, gt.fog ? 1 : 0.4); }
   const st = PROG.stain; if (S.mode === 'dungeon' && st && st.stage === S.stage && st.room === S.room) ART.stain(g, st, S.t);
-  for (const q of S.pools) { g.globalAlpha = Math.min(1, q.t) * 0.55; g.fillStyle = '#4e7a2c'; g.beginPath(); g.arc(q.x, q.y, q.r, 0, 7); g.fill(); g.globalAlpha = 1; }   // 독 웅덩이
+  for (const q of S.pools) { g.globalAlpha = Math.min(1, q.t); ART.slam(g, { x: q.x, y: q.y, r: q.r }, 0.6 + 0.3 * Math.sin(S.t * 3 + q.x)); g.globalAlpha = 1; }   // 독 웅덩이
   drawStageFloor(g);
   // 마법진은 FX2 도트 층에서 그린다(v5.9)
   for (const e of S.enemies) if (!e.hidden && castsShadow(e)) ART.shadow(g, e.x, e.y, e.r * (e.kind === 'tomb' ? 0.9 : 1));
@@ -772,8 +776,8 @@ function draw() {
   if (!S.dead && MAP.cave) { const p = S.p; standT(p.x, p.y, p.size / 2); g.globalAlpha = 0.3; ART.player(g, p, VIEW.K); g.globalAlpha = 1; }   // 벽 뒤에 가려져도 내 몸은 흐릿하게 보인다
   // 6) 어둠: 횃불·주인공·화톳불 주변만 밝다
   const LK = S.mode === 'dungeon' ? S.lightK ?? 1 : 1;   // 9단계: 빛을 먹혀 시야가 준다
-  const lights = torches.map(t => ({ x: t.x, y: t.y + 4, r: 300 * LK, warm: true }));
-  lights.push({ x: S.p.x, y: S.p.y - 10, r: 240 * LK });
+  const lights = torches.map(t => ({ x: t.x, y: t.y + 4, r: 390 * LK, warm: true }));
+  lights.push({ x: S.p.x, y: S.p.y - 10, r: 350 * LK });
   if (S.lights7) for (const l of S.lights7) lights.push({ x: l.x, y: l.y, r: l.r * 1.4, warm: true });
   for (const s of spots) lights.push({ x: s.x, y: s.y + (s.id === 'gate' ? 40 : 0), r: s.locked ? 70 : s.id === 'fire' ? 230 : 150, warm: s.id === 'forge' || s.id === 'fire' });
   for (const e of S.enemies) if (!e.hidden) lights.push({ x: e.x, y: e.y - e.r, r: e.kind === 'boss' ? 120 : 64 });
@@ -798,13 +802,13 @@ function draw() {
   drawStageTells(g);
   for (const s of S.slams) ART.slam(g, s, 1 - s.t / s.max);
   for (const h of S.rings) ART.hazRing(g, h);
-  g.globalAlpha = 1;
+  g.globalAlpha = 1; if (typeof TELL !== 'undefined') TELL.drawOver(g);   // 뒤 파일이 아직 안 읽혔을 때도 화면은 돈다
   for (const b of S.shots) { standT(b.x, b.y, 14); ART.shot(g, b); }
   if (S.timeScale < 1) { screenT(); g.fillStyle = 'rgba(120,160,255,0.10)'; g.fillRect(0, 0, vw, vh); }
   if (S.fadeIn > 0) { screenT(); g.fillStyle = `rgba(0,0,0,${Math.min(1, S.fadeIn / 0.6)})`; g.fillRect(0, 0, vw, vh); }   // 방에 들어설 때 어둠에서 서서히
   screenT();
   if (S.mode === 'town' || S.cleared) { const n = nearSpot(); if (n) ART.spotLabel(g, V, n); }
-  drawHud();
+  if (!S.dead && S.finish) FINISH.draw(g); else drawHud();   // 결정타 뒤에는 조작 버튼도 체력바도 사라진다
 }
 // 몸짓 예고: 공격 직전에 뒤로 젖히고(부풀고), 돌진 땐 늘어나고, 틈에는 주저앉는다. 그림이 생기면 이 값으로 동작을 고른다
 function pose(e) {
@@ -911,7 +915,7 @@ let last = performance.now(), skip = 0;
 function frame(now) {
   const rdt = Math.min(0.05, (now - last) / 1000);
   if (PREF.low && (skip ^= 1)) { requestAnimationFrame(frame); return; }   // 절전: 30fps
-  last = now;
+  last = now; if (S.finish && !S.paused) S.finish.t += rdt;
   if (S.paused) { if (!S.drawnPaused) { draw(); S.drawnPaused = true; } requestAnimationFrame(frame); return; }   // 창이 열리면 그리기 멈춤
   S.drawnPaused = false;
   if (!S.dead) { update(rdt); updateCam(rdt); } else S.endT += rdt;

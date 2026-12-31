@@ -17,7 +17,7 @@ const choiceKey = s => s[2] ? 'u:' + s[2] : 's:' + s[0];
 function lockedHint() {
   const sh = jobShapes().filter(k => !partOpen('shape', k)).map(k => `${SHAPES[k].name} Lv${partLv('shape', k)}`);
   const el = Object.keys(ELEMENTS).filter(k => partLv('el', k) != null && !partOpen('el', k)).map(k => `${ELEMENTS[k].name} Lv${partLv('el', k)}`);
-  const j = PROG.job || 'knight', us = Object.keys(JOBS[j].skills).filter(l => !uniqueOpen(j + ':' + l)).map(l => `${JOBS[j].skills[l].name} Lv${l}`);
+  const j = PROG.job || 'knight', us = Object.keys(JOBS[j].skills).filter(l => !uniqueOpen(j + ':' + l)).map(l => `${JOBS[j].skills[l].name} Lv${LVS.skill[l]}`);
   const all = [...sh, ...us, ...el];
   return all.length ? `<div class="lo-hint">아직 닫혀 있다 · ${all.join(' · ')}</div>` : '';
 }
@@ -38,7 +38,7 @@ function slotCost(s) {   // 이 기술이 계약 칸을 몇 개 쓰나(소환사
 const pips = (n, on, cls = '') => Array.from({ length: n }, (_, i) => `<i class="wk-pip${i < on ? ' on' : ''}${cls}"></i>`).join('');
 const powerOf = s => s[2] || slotCost(s) || s[0] === 'fist' && sumJob() ? null : Math.round(SHAPES[s[0]].dmg * skillDmgMul());
 const guardShort = () => SUMMON.guard[guardKind()].short;
-function nextCapHint() { const lv = jobLv('summoner'); return lv < 5 ? 'Lv5에 2칸' : lv < 10 ? 'Lv10에 3칸' : !aliasOn() ? '별칭을 얻으면 4칸' : !trueOn() ? '진명을 지으면 5칸' : ''; }
+function nextCapHint() { const lv = jobLv('summoner'); return lv < 10 ? 'Lv10에 2칸' : lv < 20 ? 'Lv20에 3칸' : !aliasOn() ? '별칭을 얻으면 4칸' : !trueOn() ? '진명을 지으면 5칸' : ''; }
 function capNeed() { return LOADOUT.skills.reduce((n, s) => n + slotCost(s), 0); }
 function summonBar() {   // 위쪽 띠: 계약 칸
   if (!sumJob()) return '';
@@ -188,17 +188,17 @@ function shrineNodes() {
   const N = {}, add = (id, o) => (N[id] = Object.assign({ id }, o));
   // 기본 직업
   add('job', { hex: true, title: J.name, cap: J.fam + ' 계열', got: true, color: J.color, desc: `기본 공격: ${J.atkDesc}.` });
-  Object.keys(J.shapes).forEach(l => add('sh' + l, { icon: J.shapes[l], els: [el], lv: +l, title: SHAPES[J.shapes[l]].name, cap: '기초 기술', got: lv >= l, desc: SHAPES[J.shapes[l]].desc + '.', need: needLv(l) }));
-  Object.keys(J.skills).forEach(l => { const k = J.skills[l]; add('sk' + l, { icon: 'J:' + k.act, els: [el], lv: +l, title: k.name, cap: `직업 기술 · 쿨 ${k.cd}초`, got: lv >= l, desc: k.desc + '.', need: needLv(l) }); });
+  Object.keys(J.shapes).forEach(l => add('sh' + l, { icon: J.shapes[l], els: [el], lv: LVS.shape[l], title: SHAPES[J.shapes[l]].name, cap: '기초 기술', got: lv >= LVS.shape[l], desc: SHAPES[J.shapes[l]].desc + '.', need: needLv(LVS.shape[l]) }));
+  Object.keys(J.skills).forEach(l => { const k = J.skills[l]; add('sk' + l, { icon: 'J:' + k.act, els: [el], lv: LVS.skill[l], title: k.name, cap: `직업 기술 · 쿨 ${k.cd}초`, got: lv >= LVS.skill[l], desc: k.desc + '.', need: needLv(LVS.skill[l]) }); });
   add('pa', { icon: 'passive', els: ['none'], title: '타고난 힘', cap: '패시브', got: true, desc: J.passive + '.' });
   [10, 15].forEach(l => { const opts = l === 10 ? J.train[10] : J.train[15] || TRAIN15, o = opts.find(x => x.id === tr[l]);
-    add('tr' + l, { icon: 'train', els: ['none'], lv: l, title: o ? '단련: ' + o.name : '단련', cap: `Lv${l} 단련 · 언제든 고쳐 익힐 수 있다`, got: lv >= l && !!o, open: lv >= l && !o,
-      desc: o ? o.desc + '.' : '둘 가운데 하나를 몸에 익힌다.', need: needLv(l), train: l, opts }); });
+    add('tr' + l, { icon: 'train', els: ['none'], lv: LVS.train[l], title: o ? '단련: ' + o.name : '단련', cap: `Lv${LVS.train[l]} 단련 · 언제든 고쳐 익힐 수 있다`, got: lv >= LVS.train[l] && !!o, open: lv >= LVS.train[l] && !o,
+      desc: o ? o.desc + '.' : '둘 가운데 하나를 몸에 익힌다.', need: needLv(LVS.train[l]), train: l, opts }); });
   // 전직(2단 → 3단 섞임 → 4단 별칭 → 5단 진명)
   const tier = !u ? '전직' : trueOn() ? '5단 · 진명' : aliasOn() ? '4단 · 별칭' : m ? '3단 · 섞인 직업' : '2단 · 전직';
-  add('sub', { hex: true, title: u ? sub().name : '전직', cap: tier, got: !!u, open: !u && lv >= 5, color: u ? ELEMENTS[sub().el].color : '#8a7c5c',
+  add('sub', { hex: true, title: u ? sub().name : '전직', cap: tier, got: !!u, open: !u && lv >= LVS.sub, color: u ? ELEMENTS[sub().el].color : '#8a7c5c',
     desc: u ? `${ELEMENTS[sub().el].name} 속성이 모든 기술에 깃든다.` : '네 갈래 길 가운데 하나를 걷는다. 고른 길은 되돌릴 수 없고, 그 길의 속성이 모든 기술에 깃든다.',
-    need: needLv(5), pick: !u && lv >= 5 ? SUBS[j].map(o => ({ key: 'sub:' + o.id, name: o.name, sub: ELEMENTS[o.el].name, desc: o.desc })) : null });
+    need: needLv(LVS.sub), pick: !u && lv >= LVS.sub ? SUBS[j].map(o => ({ key: 'sub:' + o.id, name: o.name, sub: ELEMENTS[o.el].name, desc: o.desc })) : null });
   add('sp', { icon: 'passive', els: [u ? u.el : 'none'], title: u ? u.name + '의 힘' : '전직의 힘', cap: '전직 패시브', got: !!u, desc: u ? u.desc + '.' : '길을 고르면 그 길의 힘이 깃든다.', need: '먼저 전직해야 한다' });
   add('mx', { icon: 'mixn', els: [m ? m[3] : 'none'], title: '섞인 피', cap: '3단', got: !!m, desc: '두 직업의 힘을 모두 갖는다. 기술 위력 +15%. 섞은 직업의 기술도 쓸 수 있다.',
     need: u ? `Lv${MIX_CFG.lv}과 다른 길의 전직서가 필요하다. 전직서는 보스가 남긴다` : '먼저 전직해야 한다' });
@@ -218,8 +218,8 @@ function shrineNodes() {
     pick: opts.length && lv >= MIX_CFG.lv ? opts.map(([s, x]) => ({ key: 'mix:' + s, name: x[2], sub: ELEMENTS[x[3]].name, desc: `${u.name} + ${subName(s)}. 두 길의 힘을 모두 갖는다` })) : null });
   add('mp', { icon: 'passive', els: [ps ? ps.el : 'none'], title: ps ? ps.name + '의 힘' : '섞은 길의 힘', cap: '섞은 직업 패시브', got: !!ps, desc: ps ? ps.desc + '.' : '피가 섞이면 그 길의 힘도 함께 깃든다.', need: '먼저 섞여야 한다' });
   [1, 5, 10].forEach(l => { const k = pj ? JOBS[pj].skills[l] : null;
-    add('mk' + l, { icon: k ? 'J:' + k.act : 'unknown', els: [el], lv: l, title: k ? k.name : '섞은 직업의 기술', cap: k ? `${JOBS[pj].name}의 기술 · 쿨 ${k.cd}초` : '섞은 직업 기술', got: !!k && lv >= l,
-      desc: k ? k.desc + '. 공방에서 칸에 넣어 쓴다.' : '섞은 직업의 기술을 내 레벨에 맞게 쓸 수 있다.', need: k ? needLv(l) : '먼저 섞여야 한다' }); });
+    add('mk' + l, { icon: k ? 'J:' + k.act : 'unknown', els: [el], lv: LVS.skill[l], title: k ? k.name : '섞은 직업의 기술', cap: k ? `${JOBS[pj].name}의 기술 · 쿨 ${k.cd}초` : '섞은 직업 기술', got: !!k && lv >= LVS.skill[l],
+      desc: k ? k.desc + '. 공방에서 칸에 넣어 쓴다.' : '섞은 직업의 기술을 내 레벨에 맞게 쓸 수 있다.', need: k ? needLv(LVS.skill[l]) : '먼저 섞여야 한다' }); });
   return { N, cols: [['job', [['sh1', 'sh3', 'sh7'], ['sk1', 'sk5', 'sk10'], ['pa', 'tr10', 'tr15']]],
     ['sub', [['sp', 'mx'], ['aw', 'tn']]], ['mate', [['mp'], ['mk1', 'mk5', 'mk10']]]] };
 }
@@ -231,7 +231,7 @@ function renderShrine() {
   let act = '';
   if (n && n.pick) act = n.pick.map(p => `<button class="sh-opt${shPend === p.key ? ' on' : ''}" data-p="${p.key}"><b>${p.name}</b> <i>${p.sub}</i><small>${p.desc}</small></button>`).join('')
     + (shPend && n.pick.some(p => p.key === shPend) ? `<button class="sh-go" data-go>${n.id === 'sub' ? '이 길을 걷는다' : '피를 섞는다'} · 되돌릴 수 없다</button>` : '');
-  if (n && n.train && lv >= n.train) act = n.opts.map(o => `<button class="sh-opt${(PROG.train[j] || {})[n.train] === o.id ? ' on' : ''}" data-tr="${n.train},${o.id}"><b>${o.name}</b><small>${o.desc}</small></button>`).join('');
+  if (n && n.train && lv >= LVS.train[n.train]) act = n.opts.map(o => `<button class="sh-opt${(PROG.train[j] || {})[n.train] === o.id ? ' on' : ''}" data-tr="${n.train},${o.id}"><b>${o.name}</b><small>${o.desc}</small></button>`).join('');
   if (n && n.alias) act = `<button class="sh-go" data-alias>별칭을 얻는다</button>`;
   if (n && n.id === 'tn' && trueOn() && PROG.job === 'summoner') act = `<p class="sh-need" style="color:#d8c08a">이름을 나눠 줄 소환수: 칸을 쓰지 않고, 크고 강하며, 쓰러져도 물러났다가 돌아온다.</p>` + NAMED_OPTS().map(k => `<button class="sh-opt${namedKind() === k ? ' on' : ''}" data-nm="${k}"><b>${kindName(k)}</b></button>`).join('');
   if (n && n.name) act = `<div class="sh-sug">${trueSuggest().map(w => `<button class="sh-opt" data-sug="${esc(w)}"><b>${esc(w)}</b></button>`).join('')}</div>
@@ -365,8 +365,8 @@ function openCreate() {
     </div><div class="sm-body">${J ? `
       <div class="sm-h" style="color:${J.color}">${J.name}</div><div class="sm-sub">${J.fam} 계열</div>
       <table class="sm-st"><tr><td>공격</td><td>${J.atkDesc}</td></tr><tr><td>패시브</td><td>${J.passive}</td></tr>
-        <tr><td>기술</td><td>${Object.keys(J.skills).map(l => `Lv${l} ${J.skills[l].name}`).join(' · ')}</td></tr>
-        <tr><td>전직</td><td>Lv5에 ${SUBS[crPick].map(o => o.name).join(' · ')} 중 하나</td></tr></table>
+        <tr><td>기술</td><td>${Object.keys(J.skills).map(l => `Lv${LVS.skill[l]} ${J.skills[l].name}`).join(' · ')}</td></tr>
+        <tr><td>전직</td><td>Lv${LVS.sub}에 ${SUBS[crPick].map(o => o.name).join(' · ')} 중 하나</td></tr></table>
       <div class="sm-dim">한 번 고른 길은 되돌릴 수 없다. 전직으로만 나아간다.</div>
       <button class="sm-item t-go" data-a="start" style="--c:${J.color}">${roJosa(J.name)} 깨어난다</button>` : `
       <div class="sm-h">길을 고른다</div><div class="sm-sub">왼쪽에서 하나를 누른다</div>
@@ -378,11 +378,11 @@ function openCreate() {
     if (st) st.onclick = () => {
       if (!crPick || !JOBS[crPick]) return;
       PROG.name = inp.value.trim().slice(0, 10) || '이름 없는 자'; PROG.job = crPick; if (PROG.xp[PROG.job] === undefined) PROG.xp[PROG.job] = 0;
-      saveProg(); useJobLoadout(); saveLoadout(); menuClose(); reset('town'); };
+      gearStart(); saveProg(); useJobLoadout(); saveLoadout(); menuClose(); reset('town'); };
   });
 }
 
 // 모든 스크립트가 읽힌 뒤 게임 시작 (먼저 시작하면 다른 파일의 함수가 아직 없어서 검은 화면이 됨)
 useJobLoadout();
 reset(); requestAnimationFrame(frame);
-openTitle();   // 타이틀 → (처음이면) 캐릭터 만들기 → 마을 화톳불 앞
+gearStart(); openTitle();   // 타이틀 → (처음이면) 캐릭터 만들기 → 마을 화톳불 앞

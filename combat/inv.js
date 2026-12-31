@@ -1,7 +1,7 @@
 // v7.9 지닌 것 창: 상태 · 가방 · 약병을 한 창의 탭으로. 화면 오른쪽 위 주머니 단추(또는 B)로 바로 연다.
 // 화톳불·일시정지의 "상태 / 가방 / 약병"도 이 창의 해당 탭을 연다. 저장 구조(PROG)는 그대로.
 'use strict';
-const INV = { tab: 'bag', sel: 0, back: null, flash: 0 };
+const INV = { tab: 'gear', sel: 0, back: null, flash: 0 };
 
 // ---- 도트 숫자(HUD.num)를 창 안에 그림으로 ----
 const DN_CACHE = new Map();
@@ -32,13 +32,13 @@ const atFire = () => { const s = S && !S.dead && nearSpot(); return !!(s && s.id
 // ---- 창 ----
 function openInv(tab, back) {
   if (tab) INV.tab = tab; if (back !== undefined) INV.back = back;
-  const tabs = [['status', '상태'], ['bag', '가방'], ['flask', '약병']];
-  const body = INV.tab === 'status' ? `<div class="sm-body">${statusHtml()}</div>` : INV.tab === 'flask' ? invFlaskHtml() : invBagHtml();
+  const tabs = [['gear', '장비'], ['status', '상태'], ['bag', '가방'], ['flask', '약병']];
+  const body = INV.tab === 'gear' ? gearHtml() : INV.tab === 'status' ? `<div class="sm-body">${statusHtml()}</div>` : INV.tab === 'flask' ? invFlaskHtml() : invBagHtml();
   menuOpen('panel', `<div class="sm-panel inv"><div class="inv-top">${tabs.map(([k, t]) => `<button class="inv-tab${k === INV.tab ? ' on' : ''}" data-t="${k}">${t}</button>`).join('')}
     <button class="sm-x inv-x" data-a="back">닫기</button></div>${body}</div>`, M => {
     M.querySelector('[data-a=back]').onclick = () => { const b = INV.back; INV.back = null; b ? b() : menuClose(); };
     M.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { if (b.dataset.t !== INV.tab) openInv(b.dataset.t); });
-    if (INV.tab === 'bag') invBagBind(M); if (INV.tab === 'flask') invFlaskBind(M);
+    if (INV.tab === 'gear') gearBind(M); if (INV.tab === 'bag') invBagBind(M); if (INV.tab === 'flask') invFlaskBind(M);
   });
 }
 
@@ -105,7 +105,7 @@ function openSettings(back) {
     ['low', '절전(30fps)', ['끔', '켬'], PREF.low ? 1 : 0]];
   menuOpen('panel', `<div class="sm-panel inv"><div class="inv-top"><span class="sm-cap">설정</span><button class="sm-x inv-x" data-a="back">닫기</button></div>
     <div class="sm-body inv-set">${rows.map(([k, t, opts, cur]) => `<div class="inv-row"><span>${t}</span><div class="inv-seg">${opts.map((o, i) => `<button class="${i === cur ? 'on' : ''}" data-k="${k}" data-v="${i}">${o}</button>`).join('')}</div></div>`).join('')}
-      ${PC.on ? `<div class="inv-row inv-keys"><span>키보드</span><div class="sm-dim">왼손: 이동 WASD · 구르기 Space(또는 Shift) · 기술 Q E R · 궁극기 F · 회복약 C · 가방 Tab · 일시정지 Esc<br>오른손: 마우스 왼쪽 클릭 공격(문·화톳불 앞에선 들어가기, 적을 누르면 그 적을 노림) · 오른쪽 클릭 구르기</div></div>` : ''}
+      ${PC.on ? `<div class="inv-row inv-keys"><span>키보드</span><div class="sm-dim">왼손: 이동 WASD · 구르기 Space(또는 Shift) · 기술 Q E R · 궁극기 F · 회복약 C · 장비 Tab · 일시정지 Esc<br>오른손: 마우스 왼쪽 클릭 공격(문·화톳불 앞에선 들어가기, 적을 누르면 그 적을 노림) · 오른쪽 클릭 구르기</div></div>` : ''}
       <div class="inv-row inv-wipe"><span>기록</span><div class="inv-seg"><button data-a="wipe">처음부터 다시</button></div></div></div></div>`, M => {
     M.querySelector('[data-a=back]').onclick = () => back ? back() : menuClose();
     M.querySelector('[data-a=wipe]').onclick = () => openWipe(() => { mnKind = null; S.paused = false; openSettings(back); });
@@ -128,7 +128,7 @@ function wipeSave() {
 function openWipe(back) {
   menuOpen('panel', `<div class="sm-panel inv"><div class="inv-top"><span class="sm-cap">처음부터 다시</span></div>
     <div class="sm-body"><div class="sm-h">모든 기록을 지운다</div>
-      <div class="sm-dim">직업·레벨·이름 조각·전직서·유물·기술 구성이 모두 사라진다. 되돌릴 수 없다.</div>
+      <div class="sm-dim">직업·레벨·장비·기록·이름 조각·전직서·유물·기술 구성이 모두 사라진다. 되돌릴 수 없다.</div>
       <div class="sm-dim">소리와 버튼 크기 설정은 남는다. 지우면 직업 고르기부터 다시 시작한다.</div>
       <div class="inv-seg inv-wipe-q"><button data-a="no">그만둔다</button><button data-a="yes" class="inv-danger">지우고 다시 시작</button></div></div></div>`, M => {
     M.querySelector('[data-a=no]').onclick = () => back ? back() : menuClose();
@@ -145,11 +145,12 @@ togglePause = function () {
   if (mnKind === 'pause') return menuClose();
   if (S.paused) return;
   const again = () => { mnKind = null; S.paused = false; togglePause(); };
-  const items = [['resume', '계속'], ['bag', '가방'], ['status', '상태'], ['set', '설정']];
+  const items = [['resume', '계속'], ['gear', '장비'], ['bag', '가방'], ['status', '상태'], ['set', '설정']];
   if (S.mode === 'dungeon') items.push(['leave', '야영지로']);
   menuOpen('pause', `<div class="sm-list"><div class="sm-cap">일시정지</div>${items.map(([a, t]) => `<button class="sm-item" data-a="${a}">${t}</button>`).join('')}</div>
     <div class="sm-side">${S.mode === 'dungeon' ? `<div class="sm-sub">${STAGE_INFO[S.stage].name} · ${S.room + 1}번째 방</div>` : '<div class="sm-sub">이름 없는 야영지</div>'}<div class="sm-dim">지닌 경험치 ${S.held || 0}${S.mode === 'dungeon' ? ' · 돌아가면 레벨로 바뀐다' : ''}</div></div>`, M => {
     M.querySelector('[data-a=resume]').onclick = menuClose;
+    M.querySelector('[data-a=gear]').onclick = () => openInv('gear', again);
     M.querySelector('[data-a=bag]').onclick = () => openInv('bag', again);
     M.querySelector('[data-a=status]').onclick = () => openInv('status', again);
     M.querySelector('[data-a=set]').onclick = () => openSettings(again);

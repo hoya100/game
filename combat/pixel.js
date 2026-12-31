@@ -128,7 +128,7 @@ const PIX = (() => {
       }
     }
     if (th.carpet && !map.cave) {   // 회랑: 문까지 이어지는 붉은 융단
-      const x0 = 8.5 * PT, x1 = 11.5 * PT;
+      const x0 = Math.round((ROOM_W / 2 - 1.5) * PT), x1 = x0 + 3 * PT;
       for (let y = PT; y < Hd - PT; y++) for (let x = x0; x < x1; x++) { const u = x - x0, v = y;
         let c = '#4a1619'; if (u < 2 || u >= x1 - x0 - 2) c = '#7a5a26'; else if (u === 2 || u === x1 - x0 - 3) c = '#2a0c0e';
         else { const m = Math.abs(((u - 24) % 12 + 12) % 12 - 6) + Math.abs((v % 12) - 6); if (m === 5) c = '#6a2a24'; }

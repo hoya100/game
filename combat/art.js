@@ -254,7 +254,7 @@ const ART = (() => {
   }
 
   function spotLabel(g, V, s) {   // 가까이 간 곳의 이름만(다크소울처럼 다가가야 보인다)
-    const x = V.sx(s.x), y = s.id === 'gate' ? V.sy(TILE) + 22 : V.sy(s.y + TILE / 2) - 62 * V.z;
+    const x = V.sx(s.x), y = s.id === 'gate' ? V.sy(s.y + TILE / 2) + 22 : V.sy(s.y + TILE / 2) - 62 * V.z;
     g.font = '13px ' + FONT; const tw = g.measureText(s.name).width;
     g.fillStyle = 'rgba(0,0,0,0.5)'; g.fillRect(x - tw / 2 - 8, y - 13, tw + 16, 19);
     g.fillStyle = s.locked ? 'rgba(150,150,160,0.7)' : '#e8d6a8'; g.textAlign = 'center'; g.fillText(s.name, x, y + 1);

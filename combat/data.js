@@ -138,7 +138,8 @@ const DUNGEON = DUNGEONS[1];
 const SPOTS = { F: { id: 'forge', name: '공방', act: '공방' }, G: { id: 'gate', name: '던전 입구', act: '내려가기' }, H: { id: 'shrine', name: '사원', act: '사원' },
   C: { id: 'fire', name: '화톳불', act: '화톳불' } };
 // 시점: 살짝 비스듬히 내려다보는 3/4 시점(2D). K = 바닥 세로 압축, zoom = 방 전체 맞춤 대비 확대, wallH = 벽 높이(px)
-const VIEW = { K: 0.7, zoom: 1.35, wallH: 46, lipH: 14, pillarH: 70 };
+const VIEW = { K: 0.7, zoom: 1.35, dungeon: 0.82, boss: 0.72,   // v10 던전은 카메라가 더 물러나 기술이 다 보인다
+  wallH: 46, lipH: 14, pillarH: 70 };
 const CFG = {
   player: { hp: 100, speed: 175, size: 26 },
   dodge: { speed: 620, time: 0.18, iframe: 0.28, cooldown: 0.6, staminaMax: 3, regen: 1.4 },
@@ -236,7 +237,9 @@ function saveLoadout() { try { localStorage.setItem('combat_loadout_v2', JSON.st
 // 직업 = 표 한 줄: 기본 공격, 패시브, 모양 3개, 고유 스킬 3개, 단련.
 // 직업마다 쓸 수 있는 모양 3개(숙련 Lv1/3/7에 열림). 성질은 직업마다 Lv1 화염, Lv2 냉기, Lv4 번개, Lv6 바람.
 // 직업 고유 스킬도 그 직업일 때만. 기사가 마법을 쓰는 식의 어색함을 막는다(개연성).
-const ELEM_LV = { fire: 1, ice: 2, bolt: 4, wind: 6 };
+const ELEM_LV = { fire: 1, ice: 3, bolt: 7, wind: 12 };
+// v10 성장 속도: 최고 Lv30. 표(JOBS·SUBS)의 열쇠 1/3/5/7/10/15는 '몇 번째 것'이라는 이름표로만 쓰고, 실제로 열리는 레벨은 여기서 정한다(2~3레벨마다 하나씩)
+const LVS = { shape: { 1: 1, 3: 5, 7: 14 }, skill: { 1: 1, 5: 8, 10: 23 }, train: { 10: 17, 15: 26 }, sub: 10 };
 // skills: 숙련 Lv1/5/10에 얻는 직업 고유 동작 스킬(act). 성질은 공방에서 따로 골라 붙인다. 얻은 스킬은 다른 직업에서도 장착·궁극기 재료로 사용 가능(궁극기면 크게 발동).
 // train: Lv10 단련 갈림길(둘 중 하나, 언제든 바꿀 수 있음). Lv5는 1차 전직(SUBS), Lv15는 TRAIN15.
 const JOBS = {
@@ -266,7 +269,7 @@ const JOBS = {
   // 균형: 소환수를 모두 채웠을 때 화력 ≈ 기사 기본 공격 수준. 소환수는 맞으면 죽고 다시 불러야 한다. 체력 85%, 골렘은 보스를 끌지 못함.
   summoner: { name: '소환사', fam: '소환', color: '#ff9ad0', atkDesc: '표식 화살(아주 약함): 맞힌 적을 모든 소환수가 노리고, 소환수 피해 +30%',
               attack: { kind: 'command', dmg: 3, cd: 0.45, speed: 480 }, hpMul: 0.85,
-              passive: '수호수가 늘 함께한다(Lv1~4 골렘, 전직하면 바뀐다). 계약 칸 Lv1 1 · Lv5 2 · Lv10 3 · 별칭 4 · 진명 5. 소환수는 멀어지면 곁으로 순간이동한다', shapes: { 1: 'sprite', 3: 'fist', 7: 'charge' },
+              passive: '수호수가 늘 함께한다(전직 전엔 골렘, 전직하면 바뀐다). 계약 칸 Lv1 1 · Lv10 2 · Lv20 3 · 별칭 4 · 진명 5. 소환수는 멀어지면 곁으로 순간이동한다', shapes: { 1: 'sprite', 3: 'fist', 7: 'charge' },
               skills: { 1: { name: '골렘 도발', act: 'taunt', cd: 10, desc: '4초 동안 주변 적이 골렘만 노린다. 골렘이 받는 피해 절반' },
                         5: { name: '골렘 거대화', act: 'golemUp', cd: 14, desc: '골렘을 살리고 8초 동안 키운다. 위력 2배' },
                         10: { name: '정령왕', act: 'king', cd: 20, desc: '8초 동안 정령왕이 나와 표식 붙은 적 자리를 크게 터뜨린다' } },
@@ -340,10 +343,10 @@ const MIXES = [
   ['guardian', 'golemer', '거인기사', 'earth', '성채를 짊어진', 4], ['guardian', 'cryo', '빙벽기사', 'ice', '겨울을 맹세한', 3], ['pyro', 'poisoner', '연금술사', 'fire', '업화를 빚는', 6],
   ['cryo', 'assassin', '서리살수', 'ice', '숨결을 얼리는', 3], ['storm', 'hunter', '폭풍술사', 'wind', '하늘을 찢는', 8], ['warlock', 'assassin', '암흑신도', 'dark', '심연에 기도하는', 5],
   ['necro', 'poisoner', '역병의사', 'plague', '죽음을 처방하는', 2], ['blade', 'elemnt', '정령검사', 'nature', '숲의 분노를 휘두르는', 8] ];
-const MIX_CFG = { lv: 10, skillMul: 1.15 };
+const MIX_CFG = { lv: 20, skillMul: 1.15 };
 // 4단 별칭: 섞인 직업 + Lv15 + 그 보스의 이름 조각 → 궁극기 위력 +30%. 5단 진명: 별칭 앞부분을 유저가 짓는다(한 번) → 스킬 위력 +10%
 // 진화급: 단계마다 능력치가 통째로 오른다(곱). 4단은 섞인 직업마다 각성 패시브 하나, 5단은 '이름을 지킨다'(죽음을 한 번 버팀)
-const NAME_CFG = { aliasLv: 15, maxLen: 14,
+const NAME_CFG = { aliasLv: 30, maxLen: 14,
   tier4: { hp: 1.3, atk: 1.3, skill: 1.25, ult: 1.4, cd: 0.9, move: 1.05 },
   tier5: { hp: 1.2, atk: 1.2, skill: 1.2, ult: 1.3, cd: 0.9, move: 1.03 },
   rebornHp: 0.3 };
@@ -367,11 +370,16 @@ const subName = id => { for (const j in SUBS) for (const o of SUBS[j]) if (o.id 
 const SUB_CFG = { holyHeal: 1, darkR: 70, darkMul: 0.4, bloodMax: 0.5, earthTaken: 0.75, curseTime: 3, curseMul: 1.25,
   shadowTime: 1, shadowMul: 1.6, poisonTime: 3, poisonDmg: 4, bladeCd: 0.75, bladeCrit: 0.15, necroLife: 6 };
 const TRAIN15 = [{ id: 'a', name: '불굴', desc: '최대 체력 +40' }, { id: 'b', name: '숙달', desc: '쿨타임 -15%' }];
-const JOB_CFG = { maxLv: 15, xpPer: lv => 25 * lv, killXp: { charger: 8, shooter: 8, corpse: 8, eye: 6, furnace: 10, shield: 12, brute: 18, boss: 80 } };
+const JOB_CFG = { maxLv: 30, xpPer: lv => Math.round(90 + 9 * Math.pow(lv, 1.5)), stageXp: n => 1 + 0.25 * (n - 1), hpPer: 2, powPer: 0.015,   // 레벨마다 체력 +2, 위력 +1.5%
+  killXp: { charger: 8, shooter: 8, corpse: 8, eye: 6, furnace: 10, shield: 12, brute: 18, boss: 80 } };
 let PROG = (() => { try { const v = JSON.parse(localStorage.getItem('combat_prog_v2')); if (v && v.xp) { v.train = v.train || {};
   for (const j in v.train) { const t = v.train[j]; if (!(SUBS[j] || []).some(o => o.id === t[5])) delete t[5]; for (const l of [10, 15]) if (t[l] === 'c') delete t[l]; }   // 옛 저장(단련 a/b·옛 전직 c) 정리
   return v; } } catch (e) {} return { job: null, xp: {}, train: {} }; })();
 PROG.mats = PROG.mats || {}; PROG.relics = PROG.relics || []; PROG.flaskLv = PROG.flaskLv || 0; PROG.scrolls = PROG.scrolls || []; PROG.chests = PROG.chests || []; PROG.lit = PROG.lit || []; PROG.flask = PROG.flask || 0; PROG.mix = PROG.mix || {}; PROG.frags = PROG.frags || []; PROG.alias = PROG.alias || {}; PROG.trueName = PROG.trueName || {};   // 가진 전직서(2단 직업 id), 직업별 섞은 상대   // 처음엔 직업 없음 → 시작할 때 고름
+if (!PROG.v10) {   // v10 레벨 곡선이 바뀜: 예전 레벨에서 열어 둔 것을 잃지 않게 새 레벨로 옮긴다
+  const MAP = [0, 1, 3, 5, 8, 10, 12, 14, 17, 20, 23, 24, 26, 27, 28, 30];
+  for (const j in PROG.xp) { let xp = PROG.xp[j] || 0, lv = 1; while (lv < 15 && xp >= 25 * lv) { xp -= 25 * lv; lv++; } let n = 0; for (let l = 1; l < MAP[lv]; l++) n += JOB_CFG.xpPer(l); PROG.xp[j] = n; }
+  PROG.v10 = true; }
 function saveProg() { try { localStorage.setItem('combat_prog_v2', JSON.stringify(PROG)); } catch (e) {} }
 
 // 설정(소리·절전) — 일시정지 창에서 바꾼다
@@ -398,8 +406,8 @@ const RELICS = {
 };
 const JOB_NAME = { knight: '기사', mage: '마법사', rogue: '도적', summoner: '소환사' };
 const hasRelic = id => (PROG.relics || []).includes(id) && (!RELICS[id].job || RELICS[id].job === PROG.job);   // 다른 길의 유물은 지녀도 힘이 없다
-const relicHp = () => hasRelic('ring') ? 10 : 0, relicRegen = () => hasRelic('button') ? 1.1 : 1;
+const relicHp = () => hasRelic('ring') ? 10 : 0, relicRegen = () => (hasRelic('button') ? 1.1 : 1) * (1 + gearRune('breath') / 100);
 const relicTaken = () => (hasRelic('cloth') ? 0.94 : 1) * (hasRelic('visor') && S && S.enemies && S.enemies.some(e => e.kind === 'boss') ? 0.9 : 1);
-const relicDmg = () => (hasRelic('bead') && S.p.hp <= S.p.maxHp / 2 ? 1.1 : 1) * (hasRelic('sheath') && S.p.dodgeAge < 1 ? 1.12 : 1);
+const relicDmg = () => (hasRelic('bead') && S.p.hp <= S.p.maxHp / 2 ? 1.1 : 1) * (hasRelic('sheath') && S.p.dodgeAge < 1 ? 1.12 : 1) * (gearHas(4) && S.p.dodgeAge < 1 ? 1.15 : 1);
 const FLASK_COST = [3, 5, 8, 12, 16], FLASK_STEP = 8;   // 약병 데우기: 쇳조각 비용(단계별), 단계마다 회복량 +8
 const potHeal = () => CFG.potion.heal + FLASK_STEP * (PROG.flaskLv || 0);
