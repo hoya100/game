@@ -71,7 +71,7 @@ function sumKinds(s) { const k = fusedOf(s); if (k) return [k]; if (s[2]) return
 function sumPreview(g, W, H, s, t) {
   g.fillStyle = '#0a0806'; g.fillRect(0, 0, W, H); g.fillStyle = 'rgba(255,255,255,0.025)'; for (let x = 0; x < W; x += 24) g.fillRect(x, 0, 1, H); for (let y = 0; y < H; y += 16) g.fillRect(0, y, W, 1);
   const base = H * 0.72, el = s[1], pc = isNecro() ? '#7fe0d0' : '#ff9ad0';
-  g.fillStyle = '#d8ccb0'; g.fillRect(26, base - 18, 10, 16); g.fillRect(28, base - 25, 6, 6);   // 소환사
+  { const f = FIG.hero(FIG.heroId()); if (f.ok) FIG.body(g, f, FIG.cellOf(f, 'i', Math.floor(t * 2) % 6, false), 26, base, { s: 0.7 }); }   // 소환사
   const G = { kind: guardKind(), x: 66, y: base - 4, hp: 1, maxHp: 1, els: [el], face: 0, slot: 0, swing: s[0] === 'fist' && !s[2] && t % 1.6 < 0.3 ? 0.2 : 0 };
   try { ART.summon(g, G, s[2] && /taunt/.test(uniqueDef(s[2]).act)); } catch (e) {}
   const ks = sumKinds(s), ex = W - 40;
