@@ -615,7 +615,7 @@ function updateBoss(b, dt, d, toP) {
   b.invuln -= dt;
   if (b.state === 'roar') { if (b.timer <= 0) { b.state = 'idle'; b.timer = 0.4; } return; }
   if (b.state === 'idle') {
-    if (d > 90 && !(b.opening > 0)) moveBody(b, Math.cos(toP) * B.speed * dt, Math.sin(toP) * B.speed * dt, b.r * 0.7);
+    if (!(b.opening > 0)) stalk(b, B.speed, 90, dt, d, toP);
     if (b.timer <= 0) {
       const k = bossPick(b); SND.play('tell');
       if (k === 'dash') { b.state = 'windup'; b.count = B.dash.count; b.timer = P2 ? B.dash.windup2 : B.dash.windup; b.aim = toP; }
@@ -706,7 +706,7 @@ function updateBoss2(b, dt, d, toP) {
   b.invuln -= dt; if (tombsUp()) b.invuln = Math.max(b.invuln, 0.05);   // 묘비가 서 있으면 다치지 않는다
   if (b.state === 'roar') { if (b.timer <= 0) { b.state = 'idle'; b.timer = 0.4; } return; }
   if (b.state === 'idle') {
-    if (d > 110 && !(b.opening > 0)) moveBody(b, Math.cos(toP) * B.speed * dt, Math.sin(toP) * B.speed * dt, b.r * 0.7);
+    if (!(b.opening > 0)) stalk(b, B.speed, 110, dt, d, toP);
     if (b.timer <= 0) {
       const opts = ['scythe', 'pool', 'raise'].filter(x => x !== b.last), k = opts[Math.floor(Math.random() * opts.length)]; b.last = k; SND.play('tell');
       if (k === 'scythe') { b.state = 'scythe'; b.timer = B.scythe.windup; b.tx = p.x; b.ty = p.y; b.locked = false; }
