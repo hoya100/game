@@ -4,7 +4,7 @@ const TRAIN = { sway: 0.5, rest: 4, ultCd: 3, pray: 8, heal: 0.12, hp: 1e8 };   
 (() => {
   const MAP0 = ['####T####G#####T####', '#..................#', '#..................#', '#..P............P..#', '#..................#', '#..................#', '#..................#', '#..................#', '#..................#', '#..P............P..#', '#..................#', '#..................#', '####################'];
   const hide = (o, v) => Object.defineProperty(o, 0, { value: v, enumerable: false });   // 던전 고르는 창에는 나오지 않는다
-  hide(STAGE_INFO, { name: '연습장', dark: 0.5 }); hide(DUNGEONS, [{ map: MAP0, rest: true }]);
+  hide(STAGE_INFO, { name: '연습장', dark: 0.04 }); hide(DUNGEONS, [{ map: MAP0, rest: true }]);
   CFG.enemies.dummy = { hp: TRAIN.hp, r: 20, speed: 0, damage: 0 };
   PROP_AI.dummy = () => {};
   const on = () => S && S.train;
@@ -30,9 +30,11 @@ const TRAIN = { sway: 0.5, rest: 4, ultCd: 3, pray: 8, heal: 0.12, hp: 1e8 };   
   // ---- 그리기 ----
   const swing = () => { const D = S.dmg, t = D.clock - D.sw; return t > 0.5 || t < 0 ? 0 : D.side * 0.38 * Math.sin(t * 20) * Math.exp(-t * 5.5); };   // 툭 밀렸다가 되돌아오며 금세 선다
   const _en = ART.enemy; ART.enemy = function (g, e, P) { if (e.kind !== 'dummy') return _en(g, e, P); PIX.drawDummy(g, e.x, e.y + e.r, swing(), e.flash > 0); };
+  const _grade = ART.grade; ART.grade = function (g, w, h, col) { if (!on()) return _grade(g, w, h, col); g.globalCompositeOperation = 'multiply'; g.fillStyle = '#fbf2e2'; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'source-over'; };   // 연습장은 낮처럼 밝다: 가장자리도 어둡게 하지 않는다
   function digits(g, s, x, y, z, pal) { s = String(s); x -= (s.length * 6 - 1) * z / 2 + z; for (const c of s) { HUD.num(g, c, x, y, z, pal, 'left'); x += 6 * z; } }   // 숫자 하나씩(수마다 그림을 만들지 않게)
   const _hud = drawHud; drawHud = function () { if (!on()) return _hud(); const D = S.dmg, e = S.dummy, X = scrX(e.x), Y = Math.max(96, scrY(e.y) - 100 * cam.z); screenT();
     for (const q of D.list) { const k = q.t / 0.9, up = 36 * (1 - (1 - k) ** 2); g.globalAlpha = k > 0.6 ? (1 - k) / 0.4 : 1; if (q.dot) digits(g, q.v, X + q.x * 0.6 + 44, Y + 34 - up * 0.6, 2, 'dim'); else digits(g, q.v, X + q.x, Y - up, q.big ? 4 : 3, q.big ? 'gold' : 'white'); } g.globalAlpha = 1;
+    { const b = pauseBtn(); g.fillStyle = 'rgba(8,7,8,0.5)'; g.fillRect(b.x - 72, b.y - 11, 52, 24); }   // 밝은 바닥 위에서도 글자가 읽히게
     _hud(); screenT(); const sec = Math.max(1, Math.min(D.clock, D.last) - D.from), cols = [['합계', D.sum], ['초당', D.sum / sec], ['가장 센 한 번', D.top]], w = 88, x0 = vw / 2 - w * 1.5 + 30;
-    g.textAlign = 'center'; g.textBaseline = 'middle'; cols.forEach(([t, v], i) => { const x = x0 + w * (i + 0.5); g.font = '12px ' + FONT; g.fillStyle = '#050404'; g.fillText(t, x + 1, 17); g.fillStyle = 'rgba(220,214,200,0.78)'; g.fillText(t, x, 16); digits(g, Math.round(v), x, 35, 2, i === 1 ? 'gold' : 'white'); }); g.textBaseline = 'alphabetic'; };
+    g.fillStyle = 'rgba(8,7,8,0.5)'; g.fillRect(x0 - 2, 6, w * 3 + 4, 42); g.textAlign = 'center'; g.textBaseline = 'middle'; cols.forEach(([t, v], i) => { const x = x0 + w * (i + 0.5); g.font = '12px ' + FONT; g.fillStyle = '#050404'; g.fillText(t, x + 1, 17); g.fillStyle = 'rgba(220,214,200,0.78)'; g.fillText(t, x, 16); digits(g, Math.round(v), x, 35, 2, i === 1 ? 'gold' : 'white'); }); g.textBaseline = 'alphabetic'; };
 })();

@@ -16,6 +16,7 @@ const DUN = (() => {
   // f = 바닥 돌, w = 벽 돌. kind 바닥 짜임, wall 벽 짜임, orn 벽 장식, fire 불꽃 색
   const F_ = { fire: ['#3a0e06', '#9c3412', '#ea7a26', '#ffc466', '#fff2c8'], green: ['#0a2a18', '#1f6a3a', '#5cb866', '#b8f0a0', '#f0ffe0'], blue: ['#0a1c38', '#22509a', '#5a9ae0', '#b0dcff', '#f0faff'], violet: ['#1c0c38', '#54309a', '#9a6ae0', '#d8b8ff', '#faf0ff'] };
   const D = {
+    0: { f: ['#211d1a', '#746856', '#beb094'], w: ['#1a1613', '#6c6050', '#bcac8e'], kind: 'slab', wall: 'ashlar', orn: 'shield', fire: 'fire', dec: ['rubble', 'grass', 'grass'] },   // 연습장: 볕에 바랜 밝은 돌
     town: { f: ['#0c0b0e', '#423e3c', '#8c8478'], w: ['#0a090c', '#443f3e', '#958b7e'], kind: 'slab', wall: 'ashlar', orn: 'shield', fire: 'fire', dec: ['rubble', 'grass', 'grass'] },
     1: { f: ['#08080d', '#3c3d48', '#878894'], w: ['#07070b', '#40404b', '#92909a'], kind: 'slab', wall: 'ashlar', orn: 'chain', fire: 'fire', ash: 1, dec: ['rubble', 'bones', 'sword', 'ash', 'shield'] },
     2: { f: ['#060a08', '#39433a', '#838c74'], w: ['#060907', '#3d463c', '#8c937c'], kind: 'grave', wall: 'ashlar', orn: 'niche', fire: 'green', moss: .5, dec: ['bones', 'skulls', 'candle', 'bones', 'rubble'] },
