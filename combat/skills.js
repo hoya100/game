@@ -88,7 +88,7 @@ function gainXp(kind) {
   if (PROG.job === 'summoner' && isSub('necro')) necroRaise(S.lastKill);   // v8.5 네크로맨서(소환사): 쓰러진 적이 해골로 일어난다
   else if (isSub('necro')) addSpirit(['death'], 1.2 * sumPow(), SUB_CFG.necroLife);   // 다른 직업이 섞은 네크로: 망령
   { const x = Math.round((JOB_CFG.killXp[kind] || 0) * JOB_CFG.stageXp(S.stage || 1) * killPay()); S.held += x; S.runXp += x; }   // 아직 새기지 않은 숙련: 화톳불·보스 처치·마을로 돌아갈 때 새긴다
-  if (kind === 'boss') { dropScroll(); const n = S.stage || 1; if (!PROG.frags.includes(n)) { PROG.frags.push(n); S.runNew.push(BOSSES[n].name + '의 이름 조각'); } }   // 그 단계 보스의 이름 조각
+  if (kind === 'boss') { dropScroll(); const n = S.stage || 1; if (!PROG.frags.includes(n)) { PROG.frags.push(n); got({ name: '이름 조각', rid: 'm_frag', c: '#f2e6c4', pri: 1 }); } }   // 그 단계 보스의 이름 조각
   saveProg();
 }
 // 지닌 숙련을 새긴다(레벨이 오르고 새 스킬이 열린다)
@@ -111,7 +111,7 @@ function dropScroll() {
   const u = PROG.job ? subOf(PROG.job) : null; if (!u || mix()) return;
   const c = MIXES.filter(x => x[0] === u.id || x[1] === u.id).map(x => x[0] === u.id ? x[1] : x[0]).filter(id => !PROG.scrolls.includes(id));
   if (!c.length) return; const id = c[Math.floor(Math.random() * c.length)];
-  PROG.scrolls.push(id); S.runNew.push(subName(id) + '의 전직서');
+  PROG.scrolls.push(id); got({ name: subName(id) + '의 전직서', rid: 'm_job', c: '#d8b888', pri: 2 });
 }
 // 정령: 주인공 곁을 돌며 가까운 적에게 작은 탄을 쏜다
 function addSpirit(els, mul, life) { S.spirits.push({ els, mul, life, cd: 0.4, a: Math.random() * 6.28, pl: FUSE }); }

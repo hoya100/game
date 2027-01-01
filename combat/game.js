@@ -140,7 +140,8 @@ function endLines() {   // 끝 화면: 숙련 결과 (큰 글씨는 '이름을 �
   const out = [];
   if (S.over === 'won') out.push(`${BOSSES[S.stage].name}의 이름`);
   if (S.banked) out.push(`경험치 +${S.banked}` + (S.runLvUp ? `  ·  Lv ${S.runLvUp}` : ''));
-  if (S.runNew.length) out.push('얻은 것 · ' + S.runNew.join(', '));
+  if (S.runNew.length) out.push('열린 것 · ' + S.runNew.join(', '));
+  if (S.over === 'dead' && S.got) out.push('얻은 것 · ' + gotWords());   // 이겼을 때는 그림으로 한 줄(loot.js)
   if (S.over === 'dead' && S.lostXp) out.push(`경험치 ${S.lostXp} · 죽은 자리에 두고 왔다. 또 죽기 전에 되찾아라`);
   if (S.over === 'dead' && S.checkpoint != null) out.push('화톳불에서 다시 일어난다');
   return out;
@@ -579,7 +580,7 @@ function update(rdt) {
     S.held += st.xp; PROG.stain = null; saveProg(); S.fx.push({ type: 'ring', x: p.x, y: p.y, t: 0.6, max: 0.6 }); SND.play('pickup'); }
   // 숨은 상자: 닿으면 열린다
   if (S.chest && !S.dead && Math.hypot(S.chest.x - p.x, S.chest.y - p.y) < 34) { PROG.chests.push(S.stage);
-    if (S.stage % 2) { PROG.flask++; S.potions++; S.runNew.push('약병 조각(회복약 +1)'); } else { S.held += 60 * S.stage; S.runNew.push('경험치 덩어리'); }
+    if (S.stage % 2) { PROG.flask++; S.potions++; got({ key: 'shard', name: '약병 조각', rid: 'shard', c: '#9cc4e8', pri: 4 }); } else { S.held += 60 * S.stage; got({ key: 'xp', name: '경험치 덩어리', rid: 'm_xp', c: '#f0a060', pri: 4 }); }
     saveProg(); S.fx.push({ type: 'nova', x: S.chest.x, y: S.chest.y, R: 70, color: '#ffd88a', t: 0.5, max: 0.5 }); S.chestOpen = { ...S.chest, t: 2 }; S.chest = null; SND.play('pickup'); }
   S.msg = (S.msgs || []).find(m => Math.hypot(m.x - p.x, m.y - p.y) < 40) || null;
   for (const f of S.fx) {

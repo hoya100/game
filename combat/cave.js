@@ -685,6 +685,7 @@ function dropLoot(e) {
   const own = new Set([...(PROG.relics || []), ...S.loot.filter(l => l.relic).map(l => l.relic)]), left = Object.keys(RELICS).filter(id => !own.has(id) && !RELICS[id].boss && (!RELICS[id].job || RELICS[id].job === PROG.job));
   if (left.length && Math.random() < (DROP.relic[e.kind] || 0)) { S.loot.push(lootSpot({ x: e.x, y: e.y, relic: left[Math.floor(Math.random() * left.length)], t: 0 })); return; }
   if (PROG.job && Math.random() < (DROP.gear[e.kind] || 0) * gearFind()) S.loot.push(lootSpot({ x: e.x - 12, y: e.y + 4, gear: gearRoll(S.stage), t: 0 }));
+  if (Math.random() < (MAT_DROP[e.kind] || 0)) S.loot.push(lootSpot({ x: e.x + 10, y: e.y - 6, mat: 'up', t: 0 }));
   const n = e.kind === 'brute' ? 2 : Math.random() < (DROP.coin[e.kind] || 0) ? 1 : 0;
   for (let i = 0; i < n; i++) S.loot.push(lootSpot({ x: e.x + (i ? 14 : 0), y: e.y + (i ? 6 : 0), coin: 4 + S.stage * 2 + Math.floor(Math.random() * (3 + S.stage)), t: 0 }));
 }
@@ -703,9 +704,10 @@ updateStage = function (dt) {
   if (S.packs && S.packs.length && !S.bossSpawned) S.cleared = !S.enemies.length;   // 살아 있는 적이 있으면 출구가 닫힌다
   for (const l of S.loot || []) { l.t += dt;
     if (l.t > 0.4 && Math.hypot(l.x - p.x, l.y - p.y) < 30) { l.got = true; SND.play('pickup');
-      if (l.coin) { coinAdd(l.coin); S.runCoin = (S.runCoin || 0) + l.coin; }
-      if (l.gear) { gearAdd(l.gear); p.maxHp = maxHp(); if (S.runNew.length < 4) S.runNew.push(gearName(l.gear)); S.relicNote = { text: gearName(l.gear), t: 2.2 }; }
-      if (l.relic && !PROG.relics.includes(l.relic)) { PROG.relics.push(l.relic); S.runNew.push(RELICS[l.relic].name); p.maxHp = maxHp();
+      if (l.coin) { coinAdd(l.coin); gotCoin(l.coin); }
+      if (l.mat) { matGain(l.mat); S.relicNote = { text: MATS[l.mat].name, t: 2.2 }; }
+      if (l.gear) { gearAdd(l.gear); p.maxHp = maxHp(); gotGear(l.gear); S.relicNote = { text: gearName(l.gear), t: 2.2 }; }
+      if (l.relic && !PROG.relics.includes(l.relic)) { PROG.relics.push(l.relic); gotRelic(l.relic); p.maxHp = maxHp();
         S.fx.push({ type: 'nova', x: l.x, y: l.y, R: 60, color: '#ffd88a', t: 0.45, max: 0.45 }); S.relicNote = { text: RELICS[l.relic].name, t: 2.6 }; }
       saveProg(); } }
   if (S.loot) S.loot = S.loot.filter(l => !l.got);
@@ -718,6 +720,7 @@ drawStageTells = function (g) {
   for (const l of S.loot || []) {
     const tw = 0.6 + 0.4 * Math.sin(S.t * 5 + l.x), up = Math.min(1, l.t * 4), s = l.relic ? 7 : 4.5, c = l.relic ? '#ffd88a' : '#c8ccd8';
     if (l.gear) { drawGearDrop(g, l, up); continue; }
+    if (l.mat) { drawMatDrop(g, l, up); continue; }
     if (l.coin) { drawCoinDrop(g, l, up); continue; }
     g.globalAlpha = 0.25 * up; g.fillStyle = c; g.beginPath(); g.arc(l.x, l.y, s * 3, 0, 7); g.fill();
     g.globalAlpha = up * tw; g.fillStyle = c; g.fillRect(l.x - s, l.y - 1, s * 2, 2); g.fillRect(l.x - 1, l.y - s * 1.4, 2, s * 2.8);
@@ -730,8 +733,8 @@ const _caveGain = gainXp;
 gainXp = function (kind) {
   _caveGain(kind);
   if (kind !== 'boss' && S.p.hp > 0) S.p.hp = Math.min(S.p.maxHp, S.p.hp + ((hasRelic('tooth') ? 3 : 0) + (hasRelic('husk') ? 2 : 0) + (gearHas(2) ? 4 : 0) + gearRune('thirst')) * killPay());
-  if (kind === 'boss') { const n = 30 + 15 * S.stage; coinAdd(n); S.runCoin = (S.runCoin || 0) + n; saveProg(); }
-  if (kind === 'boss') for (const id in RELICS) if (RELICS[id].boss === S.stage && !PROG.relics.includes(id)) { PROG.relics.push(id); S.runNew.push(RELICS[id].name); saveProg(); }
+  if (kind === 'boss') { const n = 30 + 15 * S.stage; coinAdd(n); gotCoin(n); bossMats(); saveProg(); }
+  if (kind === 'boss') for (const id in RELICS) if (RELICS[id].boss === S.stage && !PROG.relics.includes(id)) { PROG.relics.push(id); gotRelic(id); saveProg(); }
 };
 const _caveJust = justDodge;
 justDodge = function () { const fresh = !S.p.justUsed; _caveJust(); if (fresh && hasRelic('wick')) S.p.hp = Math.min(S.p.maxHp, S.p.hp + 4);
@@ -744,6 +747,3 @@ function drawCoinDrop(g, l, up) { standT(l.x, l.y, 0); g.globalAlpha = up * .2; 
 function drawGearDrop(g, l, up) { const c = GEAR_RANK[l.gear.r].c, h = 96 + l.gear.r * 20; standT(l.x, l.y, 0); g.imageSmoothingEnabled = false;
   for (let i = 0; i < h; i += 3) { g.globalAlpha = up * (1 - i / h) * (0.3 + 0.12 * Math.sin(S.t * 6 + i * 0.2)); g.fillStyle = c; const w = i % 9 < 6 ? 9 : 3; g.fillRect(l.x - w / 2, l.y - i, w, 3); }
   g.globalAlpha = up; g.imageSmoothingEnabled = true; g.drawImage(gearSm(l.gear, 88), l.x - 22, l.y - 54 + Math.round(Math.sin(S.t * 2.4 + l.x) * 3), 44, 44); g.imageSmoothingEnabled = true; g.globalAlpha = 1; floorT(); }
-// ---------------- 끝 화면: 주운 은화 ----------------
-const _caveEnd = endLines;
-endLines = function () { const out = _caveEnd(); if (S.runCoin) out.splice(Math.min(out.length, 2), 0, `은화 +${S.runCoin}`); return out; };
