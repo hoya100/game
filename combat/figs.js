@@ -117,8 +117,8 @@ const FIG = (() => {
   }
   const ENEMY = { charger: '돌진', shooter: '석궁 쏘기', shield: '찌르기', brute: '내려찍기', corpse: '할퀴기', eye: '응시' };
   // 보스의 패턴마다 어느 동작을 쓰나(없으면 첫 동작)
-  const BOSS = { 1: { a: '내려찍기', b: '방패 밀치기', dash: 'b', windup: 'b', shield: 'b', fan: 'a' }, 2: { a: '낫 휘두르기', b: '무덤 일으키기', pool: 'b', raise: 'b' }, 3: { a: '닻 내려찍기', b: '종 울리기', bell: 'b', bellPlant: 'b' }, 4: { a: '휩쓸기', b: '내려찍기', parry: 'b', lunge: 'b', charge: 'b' }, 5: { a: '속삭임', b: '기록 찢기', summon: 'b', blink: 'b' }, 6: { a: '망치 내려찍기', b: '불 토하기' }, 7: { a: '끌어 베기', b: '내려찍기', fan: 'b' }, 8: { a: '거울 조각', b: '비추기', mirror: 'b' }, 9: { a: '내려치기', b: '집어삼키기', devour: 'b' }, 10: { a: '밤의 파도', b: '홀 내려찍기', combo: 'b', lunge: 'b', dive: 'b', void: 'b', behind: 'b', blinkSlam: 'b' } };
-  function bossClip(e) { const B = BOSS[e.stage || 1]; if (e.stage === 6 && e.last === 'form') return e.formNow === 'sword' ? B.b : B.a; return B[B[e.gen ? e.last : e.state] || 'a']; }
+  const BOSS = { 1: { a: '내려찍기', b: '방패 밀치기', dash: 'b', windup: 'b', shield: 'b', fan: 'a' }, 2: { a: '낫 휘두르기', b: '무덤 일으키기', pool: 'b', raise: 'b' }, 3: { a: '닻 내려찍기', b: '종 울리기', bell: 'b', bellPlant: 'b' }, 4: { a: '휩쓸기', b: '내려찍기', parry: 'b', lunge: 'b', charge: 'b', leap: 'b', judge: 'b', cleave: 'b' }, 5: { a: '속삭임', b: '기록 찢기', summon: 'b', blink: 'b' }, 6: { a: '망치 내려찍기', b: '불 토하기' }, 7: { a: '끌어 베기', b: '내려찍기', fan: 'b' }, 8: { a: '거울 조각', b: '비추기', mirror: 'b' }, 9: { a: '내려치기', b: '집어삼키기', devour: 'b' }, 10: { a: '밤의 파도', b: '홀 내려찍기', combo: 'b', lunge: 'b', dive: 'b', void: 'b', behind: 'b', blinkSlam: 'b' } };
+  function bossClip(e) { const B = BOSS[e.stage || 1]; if (e.stage === 6 && e.last === 'form') return e.formNow === 'sword' ? B.b : B.a; return B[B[e.gen ? e.clip || e.last : e.state] || 'a']; }
   function nextHit(e) { const L = S.slams.filter(s => !s.src).map(s => s.t); if (L.length) return Math.min(...L); return Math.min(9, ...(e.q || []).filter(i => !i.done).map(i => i.t)); }
   // v11.5 보스는 얼굴을 보인다: 서 있거나 숨을 고르거나 도는 동안은 늘 앞모습. 위쪽의 나를 칠 때와 멀리 위로 걸어갈 때만 등이 보인다. 돌 때는 몸이 잠깐 접혔다 펴진다
   function bossSide(q, e, a, hot) {
@@ -175,7 +175,7 @@ function hpBar(g, e, top, w) { if (e.hp < e.maxHp) { g.fillStyle = '#0a0809'; g.
 ART.enemy = function (g, e, P) {
   if (typeof BFX !== 'undefined') { if (e.kind === 'furnace') return BFX.furnaceSpr(g, e); if (e.kind === 'tomb') return BFX.tombSpr(g, { ...e, y: e.y - e.r }); }
   const f = figEnemy(e); if (!f || !f.ok) return _v11enemy(g, e, P);
-  const boss = e.kind === 'boss' || e.kind === 'illusion', q = boss ? FIG.bossPose(e.kind === 'illusion' ? Object.assign(e, { stage: 8 }) : e, f, P) : FIG.mobPose(e, f), y = figFoot(e, P), s = 1.05;
+  const boss = e.kind === 'boss' || e.kind === 'illusion', q = boss ? FIG.bossPose(e.kind === 'illusion' ? Object.assign(e, { stage: 8 }) : e, f, P) : FIG.mobPose(e, f), y = figFoot(e, P) - (e.hp > 0 && e.z || 0), s = 1.05;
   const tint = e.kind === 'boss' && e.invuln > 0 && e.state !== 'roar' ? 'rgba(20,18,24,0.45)' : e.risen ? 'rgba(70,96,52,0.28)' : e.slow > 0 ? 'rgba(110,170,220,0.3)' : e.burn > 0 || e.onFire > 0 ? 'rgba(220,96,30,0.22)' : null;
   const tk = boss ? FIG.turnK(q) : 1; FIG.body(g, f, q.f, e.x, y, { flip: q.flip, s, white: e.flash > 0, tint, sx: tk < 1 ? tk : 0, sy: 1 });
   if (!boss) hpBar(g, e, y + q.f[5] * FIG.SC * s - 8, 16);
@@ -198,7 +198,7 @@ const _v11rim = ART.rim;
 ART.rim = function (g, e, P) {
   if (e.kind === 'furnace' || e.kind === 'tomb') return; const f = figEnemy(e); if (!f || !f.ok) return _v11rim(g, e, P); const q = FIG.of(e); if (!q.f) return; const boss = e.kind === 'boss' || e.kind === 'illusion';
   const k = (boss ? (e.phase >= 2 ? 1.25 : 0.95) : 0.75) * (P.slump ? 0.45 : 1) + (P.glow || 0) * (boss ? 0.7 : 0.9);   // 치기 직전에 기운이 솟고, 틈에는 사그라든다
-  FIG.halo(g, f, q.f, e.x, figFoot(e, P), { flip: q.flip, s: 1.05, fine: boss, k: k * (e.kind === 'boss' ? bossAlpha(e) : 1), ph: q.ph });
+  FIG.halo(g, f, q.f, e.x, figFoot(e, P) - (e.hp > 0 && e.z || 0), { flip: q.flip, s: 1.05, fine: boss, k: k * (e.kind === 'boss' ? bossAlpha(e) : 1), ph: q.ph });
 };
 function figGlow(g) {   // 주인공·소환수·쓰러지는 적
   if (!S.finish && S.p && !(S.stealth > 0)) { const f = heroFig(), p = S.p, q = FIG.of(p); if (f.ok && q.f && !(S.over === 'dead' && S.endT > 0.6)) { const lift = p.leap ? 30 * Math.sin(Math.PI * Math.min(1, p.leap.t / p.leap.max || 0)) : q.bob || 0; standT(p.x, p.y, p.size / 2 + lift); FIG.halo(g, f, q.f, p.x, p.y + p.size / 2 + 5, { flip: q.flip, fine: true, k: 0.85 + (p.casting > 0 ? 0.9 * (1 - p.casting / p.castMax) : 0) + (p.empower ? 0.4 : 0) }); } }
