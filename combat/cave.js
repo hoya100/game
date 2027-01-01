@@ -1,6 +1,6 @@
 // v6.2 1단계 잿빛 통로를 긴 동굴로: 동굴 입구 → 길목 → 갈림길 → 화톳불 → 성문 앞 길 → 성문 앞(보스)
 // 방은 넓은 고정 지도, 적은 무리(pack)로 길목마다 웅크리고 있다가 다가가면 일어난다. 살아 있는 적이 있으면 출구 창살이 내려간다.
-// 몹은 빛바랜 은화(상점·약병)와 드물게 유물(작은 힘)을 떨군다.
+// 몹은 빛바랜 은화(상점에서 쓴다)와 드물게 유물(작은 힘)을 떨군다.
 'use strict';
 const CAVE1_A = [
   '################################################',
@@ -747,17 +747,3 @@ function drawGearDrop(g, l, up) { const c = GEAR_RANK[l.gear.r].c, h = 96 + l.ge
 // ---------------- 끝 화면: 주운 은화 ----------------
 const _caveEnd = endLines;
 endLines = function () { const out = _caveEnd(); if (S.runCoin) out.splice(Math.min(out.length, 2), 0, `은화 +${S.runCoin}`); return out; };
-// ---------------- 화톳불: 약병 데우기(은화) ----------------
-function openFlask(back) {
-  const lv = PROG.flaskLv || 0, cost = FLASK_COST[lv], have = coins(), maxed = cost == null;
-  menuOpen('panel', `<div class="sm-panel"><div class="sm-top"><span class="sm-cap">약병</span><button class="sm-x" data-a="back">닫기</button></div><div class="sm-body">
-    <div class="sm-h">약병 데우기</div><div class="sm-sub">${lv ? '+' + lv : '데우지 않음'}</div><hr>
-    <table class="sm-st"><tr><td>회복량</td><td>${potHeal()}${maxed ? '' : ` → ${potHeal() + FLASK_STEP}`}</td></tr>
-      <tr><td>은화</td><td>${have}${maxed ? '' : ` <span class="${have >= cost ? 'sm-dim' : 'sm-warn'}">· ${cost}닢 든다</span>`}</td></tr></table>
-    <p class="sm-dim">${maxed ? '더는 데워지지 않는다.' : '은화를 불에 녹여 약병을 감싼다. 데운 약병은 더 오래 따뜻하다.'}</p>
-    ${maxed ? '' : `<button class="sm-item" data-a="warm" ${have >= cost ? '' : 'disabled'}>데운다</button>`}</div></div>`, M => {
-    M.querySelector('[data-a=back]').onclick = () => back ? back() : menuClose();
-    const b = M.querySelector('[data-a=warm]'); if (b) b.onclick = () => { if (coins() < cost) return;
-      coinAdd(-cost); PROG.flaskLv = lv + 1; saveProg(); SND.play('fire'); openFlask(back); };
-  });
-}

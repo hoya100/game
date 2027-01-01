@@ -1,7 +1,7 @@
-// v7.9 지닌 것 창: 상태 · 가방 · 약병을 한 창의 탭으로. 화면 오른쪽 위 주머니 단추(또는 B)로 바로 연다.
-// 화톳불·일시정지의 "상태 / 가방 / 약병"도 이 창의 해당 탭을 연다. 저장 구조(PROG)는 그대로.
+// v7.9 지닌 것 창: 장비 · 상태 · 가방을 한 창의 탭으로. 화면 오른쪽 위 주머니 단추(또는 B)로 바로 연다.
+// 화톳불·일시정지의 "상태 / 가방"도 이 창의 해당 탭을 연다. 저장 구조(PROG)는 그대로.
 'use strict';
-const INV = { tab: 'gear', sel: 0, back: null, flash: 0 };
+const INV = { tab: 'gear', sel: 0, back: null };
 
 // ---- 도트 숫자(HUD.num)를 창 안에 그림으로 ----
 const DN_CACHE = new Map();
@@ -27,18 +27,17 @@ function invItems() {
   const order = INV_CATS.map(c => c[0]);
   return L.map((o, i) => [o, i]).sort((a, b) => order.indexOf(a[0].cat) - order.indexOf(b[0].cat) || a[1] - b[1]).map(a => a[0]);
 }
-const atFire = () => { const s = S && !S.dead && nearSpot(); return !!(s && s.id === 'fire'); };
 
 // ---- 창 ----
 function openInv(tab, back) {
   if (tab) INV.tab = tab; if (back !== undefined) INV.back = back;
-  const tabs = [['gear', '장비'], ['status', '상태'], ['bag', '가방'], ['flask', '약병']];
-  const body = INV.tab === 'gear' ? gearHtml() : INV.tab === 'status' ? `<div class="sm-body">${statusHtml()}</div>` : INV.tab === 'flask' ? invFlaskHtml() : invBagHtml();
+  const tabs = [['gear', '장비'], ['status', '상태'], ['bag', '가방']];
+  const body = INV.tab === 'gear' ? gearHtml() : INV.tab === 'status' ? `<div class="sm-body">${statusHtml()}</div>` : invBagHtml();
   menuOpen('panel', `<div class="sm-panel inv"><div class="inv-top">${tabs.map(([k, t]) => `<button class="inv-tab${k === INV.tab ? ' on' : ''}" data-t="${k}">${t}</button>`).join('')}
     <button class="sm-x inv-x" data-a="back">닫기</button></div>${body}</div>`, M => {
     M.querySelector('[data-a=back]').onclick = () => { const b = INV.back; INV.back = null; b ? b() : menuClose(); };
     M.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { if (b.dataset.t !== INV.tab) openInv(b.dataset.t); });
-    if (INV.tab === 'gear') gearBind(M); if (INV.tab === 'bag') invBagBind(M); if (INV.tab === 'flask') invFlaskBind(M);
+    if (INV.tab === 'gear') gearBind(M); if (INV.tab === 'bag') invBagBind(M);
   });
 }
 
@@ -55,47 +54,26 @@ function invBagHtml() {
       ${acts.length ? `<div class="inv-acts">${acts.map(([a, t]) => `<button class="sm-item t-go" data-act="${a}">${t}</button>`).join('')}</div>` : ''}</div></div>`;
 }
 function invActs(it) {   // 고른 물건으로 바로 할 수 있는 일
-  if (it.cat === 'mat' && S.mode === 'town') return [['shop', '상점으로']];
-  if (it.cat === 'use' || it.cat === 'mat') return [['flask', '약병을 데운다']];
+  if ((it.cat === 'use' || it.cat === 'mat') && S.mode === 'town') return [['shop', '상점으로']];
   if ((it.ic === 'scroll' || it.ic === 'frag') && S.mode === 'town') return [['shrine', '사원으로']];
   return [];
 }
 function invBagBind(M) {
   M.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { INV.sel = +b.dataset.i; openInv(); });
   M.querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
-    if (b.dataset.act === 'flask') openInv('flask');
     if (b.dataset.act === 'shop') { INV.back = null; openShop(); }
     if (b.dataset.act === 'shrine') { INV.back = null; menuClose(); openShrine(); }
   });
   const on = M.querySelector('.inv-c.on'); if (on) on.scrollIntoView({ block: 'nearest' });
 }
 
-// ---- 약병: 왼쪽 약병 그림과 데운 정도, 오른쪽 재료·결과, 아래 큰 단추 한 번 ----
+// ---- 회복약 그림: 병 모양은 같고 속의 빛깔이 산 약에 따라 다르다 ----
 const FLASK_ART = ['....kkkk....', '....kddk....', '....kmmk....', '...kkmmkk...', '..kmmmmmmk..', '.kmllllllmk.', '.kloooooolk.', 'klooyyyyoolk', 'kloyyyyyyolk', 'kloyyyyyyolk', 'klooyyyyoolk', '.kloooooolk.', '..kllllllk..', '...kkkkkk...'];
-function flaskImg(lv) {
-  const heat = lv / FLASK_COST.length, k = 'fl' + lv; if (DN_CACHE.has(k)) return DN_CACHE.get(k);
-  const P = { k: '#050405', d: '#3a2c18', m: '#6b5a38', l: '#8aa0b4', o: `hsl(${28 - heat * 10},90%,${40 + heat * 12}%)`, y: `hsl(${36 - heat * 8},100%,${58 + heat * 14}%)` };
-  const c = document.createElement('canvas'); c.width = 12; c.height = 14; const g = c.getContext('2d');
+function flaskImg(q) {
+  const k = 'fl' + q.n; if (DN_CACHE.has(k)) return DN_CACHE.get(k);
+  const P = { k: '#050405', d: '#3a2c18', m: '#5c5040', l: '#6c7a86', o: q.c[0], y: q.c[1] }, c = document.createElement('canvas'); c.width = 12; c.height = 14; const g = c.getContext('2d');
   FLASK_ART.forEach((r, j) => [...r].forEach((v, i) => { if (v !== '.') { g.fillStyle = P[v]; g.fillRect(i, j, 1, 1); } }));
-  const html = `<img class="inv-flask" src="${c.toDataURL()}" style="--glow:${0.25 + heat * 0.55}">`; DN_CACHE.set(k, html); return html;
-}
-function invFlaskHtml() {
-  const lv = PROG.flaskLv || 0, cost = FLASK_COST[lv], have = coins(), maxed = cost == null, fire = atFire(), can = !maxed && fire && have >= cost;
-  const pips = FLASK_COST.map((_, i) => `<i class="${i < lv ? 'on' : ''}"></i>`).join('');
-  const label = maxed ? '더는 데워지지 않는다' : !fire ? '불이 없다' : have < cost ? '은화가 모자라다' : '데운다';
-  return `<div class="inv-fl"><div class="inv-fl-l${INV.flash > 0 ? ' warm' : ''}">${flaskImg(lv)}<div class="inv-pips">${pips}</div><div class="sm-sub">${lv ? dnum('+' + lv, 2, 'gold') : '데우지 않음'}</div></div>
-    <div class="inv-fl-r"><table class="inv-st">
-      <tr><td>회복량</td><td>${dnum(potHeal(), 3)}${maxed ? '' : ` <span class="inv-arr">→</span> ${dnum(potHeal() + FLASK_STEP, 3, 'gold')}`}</td></tr>
-      <tr><td>약병</td><td>${dnum(potMax(), 3)}${PROG.flask ? ` <span class="sm-dim">조각 ${dnum(PROG.flask, 2, 'dim')}</span>` : ''}</td></tr>
-      <tr><td>은화</td><td>${dnum(have, 3, maxed || have >= cost ? 'white' : 'red')}${maxed ? '' : ` <span class="inv-arr">/</span> ${dnum(cost, 3, 'dim')}`}</td></tr></table>
-      <p class="sm-dim">${maxed ? '약병은 더 뜨거워지지 않는다.' : fire ? '은화를 불에 녹여 약병을 감싼다. 데운 약병은 더 오래 따뜻하다.' : '은화는 화톳불 곁에서만 녹는다.'}</p>
-      <button class="sm-item t-go inv-warm" data-a="warm" ${can ? '' : 'disabled'}>${label}</button></div></div>`;
-}
-function invFlaskBind(M) {
-  const b = M.querySelector('[data-a=warm]'); if (!b) return;
-  b.onclick = () => { const lv = PROG.flaskLv || 0, cost = FLASK_COST[lv];
-    if (cost == null || !atFire() || coins() < cost) return;
-    coinAdd(-cost); PROG.flaskLv = lv + 1; saveProg(); SND.play('fire'); INV.flash = 1; openInv(); INV.flash = 0; };
+  const html = `<img class="pot-ic" src="${c.toDataURL()}" alt="">`; DN_CACHE.set(k, html); return html;
 }
 
 // ---- 설정: 한 번 눌러 고르는 칸(돌아가며 바꾸지 않게) ----
@@ -108,7 +86,7 @@ function openSettings(back) {
   menuOpen('panel', `<div class="sm-panel inv"><div class="inv-top"><span class="sm-cap">설정</span><button class="sm-x inv-x" data-a="back">닫기</button></div>
     <div class="sm-body inv-set">${rows.map(([k, t, opts, cur]) => `<div class="inv-row"><span>${t}</span><div class="inv-seg">${opts.map((o, i) => `<button class="${i === cur ? 'on' : ''}" data-k="${k}" data-v="${i}">${o}</button>`).join('')}</div></div>`).join('')}
       ${PC.on ? `<div class="inv-row inv-keys"><span>키보드</span><div class="sm-dim">왼손: 이동 WASD · 구르기 Space(또는 Shift) · 기술 Q E R · 궁극기 F · 회복약 C · 장비 Tab · 일시정지 Esc<br>오른손: 마우스 왼쪽 클릭 공격(문·화톳불 앞에선 들어가기, 적을 누르면 그 적을 노림) · 오른쪽 클릭 구르기</div></div>` : ''}
-      <div class="inv-row"><span>버전</span><div class="sm-dim">v12.6 · 그림 ${FIG.stat.ok}장${FIG.stat.bad.length ? ' · 못 읽음 ' + FIG.stat.bad.length + '장' : ''} · 화질 ${Math.round(QUAL.k * 100)}%</div></div>
+      <div class="inv-row"><span>버전</span><div class="sm-dim">v12.7 · 그림 ${FIG.stat.ok}장${FIG.stat.bad.length ? ' · 못 읽음 ' + FIG.stat.bad.length + '장' : ''} · 화질 ${Math.round(QUAL.k * 100)}%</div></div>
       <div class="inv-row inv-wipe"><span>기록</span><div class="inv-seg"><button data-a="wipe">처음부터 다시</button></div></div></div></div>`, M => {
     M.querySelector('[data-a=back]').onclick = () => back ? back() : menuClose();
     M.querySelector('[data-a=wipe]').onclick = () => openWipe(() => { mnKind = null; S.paused = false; openSettings(back); });
@@ -139,9 +117,8 @@ function openWipe(back) {
   });
 }
 
-// ---- 기존 창 연결: 상태·가방·약병은 이 창의 탭으로, 일시정지는 짧게 ----
+// ---- 기존 창 연결: 상태·가방은 이 창의 탭으로, 일시정지는 짧게 ----
 openBag = back => openInv('bag', back || null);
-openFlask = back => openInv('flask', back || null);
 openStatus = back => openInv('status', back || null);
 togglePause = function () {
   if (!S || S.dead) return;
