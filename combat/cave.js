@@ -1,6 +1,6 @@
 // v6.2 1단계 잿빛 통로를 긴 동굴로: 동굴 입구 → 길목 → 갈림길 → 화톳불 → 성문 앞 길 → 성문 앞(보스)
 // 방은 넓은 고정 지도, 적은 무리(pack)로 길목마다 웅크리고 있다가 다가가면 일어난다. 살아 있는 적이 있으면 출구 창살이 내려간다.
-// 몹은 재료(쇳조각: 화톳불에서 약병을 데운다)와 드물게 유물(작은 힘)을 떨군다.
+// 몹은 빛바랜 은화(상점에서 쓴다)와 드물게 유물(작은 힘)을 떨군다.
 'use strict';
 const CAVE1_A = [
   '################################################',
@@ -677,7 +677,7 @@ function wakePack(k) {
     const e = spawnEnemy(kind, x, y, 0.35 + i * 0.12); if (i >= (k.core || 99)) { e.weak = true; e.hp = e.maxHp = Math.round(e.hp * HORDE.hp); } });
 }
 // ---------------- 떨군 것 ----------------
-const DROP = { iron: { charger: 0.35, shooter: 0.35, shield: 0.6, brute: 1, corpse: 0.3 }, relic: { charger: 0.02, shooter: 0.02, shield: 0.04, brute: 0.2 },
+const DROP = { coin: { charger: 0.35, shooter: 0.35, shield: 0.6, brute: 1, corpse: 0.3 }, relic: { charger: 0.02, shooter: 0.02, shield: 0.04, brute: 0.2 },
   gear: { charger: 0.09, shooter: 0.09, corpse: 0.07, shield: 0.18, brute: 0.55 } };   // v10 장비
 function dropLoot(e) {
   if (S.mode !== 'dungeon' || S.bossSpawned || e.noLoot || (e.kind === 'corpse' && onSwamp(e.x, e.y) && !(e.onFire > 0)) || e.kind === 'boss' || e.kind === 'illusion' || e.kind === 'tomb' || e.kind === 'furnace') return;
@@ -685,8 +685,8 @@ function dropLoot(e) {
   const own = new Set([...(PROG.relics || []), ...S.loot.filter(l => l.relic).map(l => l.relic)]), left = Object.keys(RELICS).filter(id => !own.has(id) && !RELICS[id].boss && (!RELICS[id].job || RELICS[id].job === PROG.job));
   if (left.length && Math.random() < (DROP.relic[e.kind] || 0)) { S.loot.push(lootSpot({ x: e.x, y: e.y, relic: left[Math.floor(Math.random() * left.length)], t: 0 })); return; }
   if (PROG.job && Math.random() < (DROP.gear[e.kind] || 0) * gearFind()) S.loot.push(lootSpot({ x: e.x - 12, y: e.y + 4, gear: gearRoll(S.stage), t: 0 }));
-  const n = e.kind === 'brute' ? 2 : Math.random() < (DROP.iron[e.kind] || 0) ? 1 : 0;
-  for (let i = 0; i < n; i++) S.loot.push(lootSpot({ x: e.x + (i ? 14 : 0), y: e.y + (i ? 6 : 0), iron: 1, t: 0 }));
+  const n = e.kind === 'brute' ? 2 : Math.random() < (DROP.coin[e.kind] || 0) ? 1 : 0;
+  for (let i = 0; i < n; i++) S.loot.push(lootSpot({ x: e.x + (i ? 14 : 0), y: e.y + (i ? 6 : 0), coin: 4 + S.stage * 2 + Math.floor(Math.random() * (3 + S.stage)), t: 0 }));
 }
 function lootSpot(o) { for (let i = 0; i < 6 && hitsWall(o.x, o.y, 10); i++) { o.x += (S.p.x - o.x) / 2; o.y += (S.p.y - o.y) / 2; } return o; }   // 벽·기둥 속에 떨어지면 내 쪽으로 끌어온다
 const _cavePropDeath = propDeath;
@@ -703,7 +703,7 @@ updateStage = function (dt) {
   if (S.packs && S.packs.length && !S.bossSpawned) S.cleared = !S.enemies.length;   // 살아 있는 적이 있으면 출구가 닫힌다
   for (const l of S.loot || []) { l.t += dt;
     if (l.t > 0.4 && Math.hypot(l.x - p.x, l.y - p.y) < 30) { l.got = true; SND.play('pickup');
-      if (l.iron) { PROG.mats.iron = (PROG.mats.iron || 0) + 1; S.runIron = (S.runIron || 0) + 1; }
+      if (l.coin) { coinAdd(l.coin); S.runCoin = (S.runCoin || 0) + l.coin; }
       if (l.gear) { gearAdd(l.gear); p.maxHp = maxHp(); if (S.runNew.length < 4) S.runNew.push(gearName(l.gear)); S.relicNote = { text: gearName(l.gear), t: 2.2 }; }
       if (l.relic && !PROG.relics.includes(l.relic)) { PROG.relics.push(l.relic); S.runNew.push(RELICS[l.relic].name); p.maxHp = maxHp();
         S.fx.push({ type: 'nova', x: l.x, y: l.y, R: 60, color: '#ffd88a', t: 0.45, max: 0.45 }); S.relicNote = { text: RELICS[l.relic].name, t: 2.6 }; }
@@ -718,6 +718,7 @@ drawStageTells = function (g) {
   for (const l of S.loot || []) {
     const tw = 0.6 + 0.4 * Math.sin(S.t * 5 + l.x), up = Math.min(1, l.t * 4), s = l.relic ? 7 : 4.5, c = l.relic ? '#ffd88a' : '#c8ccd8';
     if (l.gear) { drawGearDrop(g, l, up); continue; }
+    if (l.coin) { drawCoinDrop(g, l, up); continue; }
     g.globalAlpha = 0.25 * up; g.fillStyle = c; g.beginPath(); g.arc(l.x, l.y, s * 3, 0, 7); g.fill();
     g.globalAlpha = up * tw; g.fillStyle = c; g.fillRect(l.x - s, l.y - 1, s * 2, 2); g.fillRect(l.x - 1, l.y - s * 1.4, 2, s * 2.8);
     g.globalAlpha = up; g.fillStyle = '#fff'; g.fillRect(l.x - 1.5, l.y - 1.5, 3, 3); g.globalAlpha = 1; }
@@ -729,30 +730,20 @@ const _caveGain = gainXp;
 gainXp = function (kind) {
   _caveGain(kind);
   if (kind !== 'boss' && S.p.hp > 0) S.p.hp = Math.min(S.p.maxHp, S.p.hp + ((hasRelic('tooth') ? 3 : 0) + (hasRelic('husk') ? 2 : 0) + (gearHas(2) ? 4 : 0) + gearRune('thirst')) * killPay());
+  if (kind === 'boss') { const n = 30 + 15 * S.stage; coinAdd(n); S.runCoin = (S.runCoin || 0) + n; saveProg(); }
   if (kind === 'boss') for (const id in RELICS) if (RELICS[id].boss === S.stage && !PROG.relics.includes(id)) { PROG.relics.push(id); S.runNew.push(RELICS[id].name); saveProg(); }
 };
 const _caveJust = justDodge;
 justDodge = function () { const fresh = !S.p.justUsed; _caveJust(); if (fresh && hasRelic('wick')) S.p.hp = Math.min(S.p.maxHp, S.p.hp + 4);
   if (fresh && hasRelic('clapper')) for (let i = 0; i < 3; i++) S.skillCd[i] -= 0.6;
   if (fresh && gearHas(3)) { burst(S.p.x, S.p.y, 130, 24 * skillDmgMul(), []); SND.play('bell'); } };
+// 떨어진 은화: 낡은 동전 몇 닢이 흩어져 가끔 반짝인다
+function drawCoinDrop(g, l, up) { standT(l.x, l.y, 0); g.globalAlpha = up * .2; g.fillStyle = '#dfe2ea'; g.beginPath(); g.ellipse(l.x, l.y, 15, 8, 0, 0, 7); g.fill(); g.globalAlpha = up;
+  for (const [a, b, q] of [[-7, 1, 0], [6, 2, 2], [-1, -3, 4]]) { const x = Math.round(l.x + a), y = Math.round(l.y + b); g.fillStyle = '#0a090c'; g.fillRect(x - 5, y - 3, 10, 7); g.fillRect(x - 4, y - 4, 8, 9); g.fillStyle = '#6c6a72'; g.fillRect(x - 4, y - 1, 8, 4); g.fillStyle = '#b4b6c0'; g.fillRect(x - 4, y - 3, 8, 4); g.fillRect(x - 3, y - 3, 6, 5); g.fillStyle = '#7c7a80'; g.fillRect(x - 1, y - 2, 2, 2); if (Math.sin(S.t * 3.2 + q + l.x) > .8) { g.fillStyle = '#fff'; g.fillRect(x - 3, y - 3, 2, 2); } } g.globalAlpha = 1; floorT(); }
 // 떨어진 장비: 등급 색 빛기둥 위에 무기가 천천히 떠 있다
 function drawGearDrop(g, l, up) { const c = GEAR_RANK[l.gear.r].c, h = 96 + l.gear.r * 20; standT(l.x, l.y, 0); g.imageSmoothingEnabled = false;
   for (let i = 0; i < h; i += 3) { g.globalAlpha = up * (1 - i / h) * (0.3 + 0.12 * Math.sin(S.t * 6 + i * 0.2)); g.fillStyle = c; const w = i % 9 < 6 ? 9 : 3; g.fillRect(l.x - w / 2, l.y - i, w, 3); }
   g.globalAlpha = up; g.imageSmoothingEnabled = true; g.drawImage(gearSm(l.gear, 88), l.x - 22, l.y - 54 + Math.round(Math.sin(S.t * 2.4 + l.x) * 3), 44, 44); g.imageSmoothingEnabled = true; g.globalAlpha = 1; floorT(); }
-// ---------------- 끝 화면: 주운 쇳조각 ----------------
+// ---------------- 끝 화면: 주운 은화 ----------------
 const _caveEnd = endLines;
-endLines = function () { const out = _caveEnd(); if (S.runIron) out.splice(Math.min(out.length, 2), 0, `쇳조각 +${S.runIron}`); return out; };
-// ---------------- 화톳불: 약병 데우기(쇳조각) ----------------
-function openFlask(back) {
-  const lv = PROG.flaskLv || 0, cost = FLASK_COST[lv], have = PROG.mats.iron || 0, maxed = cost == null;
-  menuOpen('panel', `<div class="sm-panel"><div class="sm-top"><span class="sm-cap">약병</span><button class="sm-x" data-a="back">닫기</button></div><div class="sm-body">
-    <div class="sm-h">약병 데우기</div><div class="sm-sub">${lv ? '+' + lv : '데우지 않음'}</div><hr>
-    <table class="sm-st"><tr><td>회복량</td><td>${potHeal()}${maxed ? '' : ` → ${potHeal() + FLASK_STEP}`}</td></tr>
-      <tr><td>쇳조각</td><td>${have}${maxed ? '' : ` <span class="${have >= cost ? 'sm-dim' : 'sm-warn'}">· ${cost}개 든다</span>`}</td></tr></table>
-    <p class="sm-dim">${maxed ? '더는 데워지지 않는다.' : '쇳조각을 불에 녹여 약병을 감싼다. 데운 약병은 더 오래 따뜻하다.'}</p>
-    ${maxed ? '' : `<button class="sm-item" data-a="warm" ${have >= cost ? '' : 'disabled'}>데운다</button>`}</div></div>`, M => {
-    M.querySelector('[data-a=back]').onclick = () => back ? back() : menuClose();
-    const b = M.querySelector('[data-a=warm]'); if (b) b.onclick = () => { if ((PROG.mats.iron || 0) < cost) return;
-      PROG.mats.iron -= cost; PROG.flaskLv = lv + 1; saveProg(); SND.play('fire'); openFlask(back); };
-  });
-}
+endLines = function () { const out = _caveEnd(); if (S.runCoin) out.splice(Math.min(out.length, 2), 0, `은화 +${S.runCoin}`); return out; };

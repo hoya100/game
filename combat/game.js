@@ -37,9 +37,10 @@ function standT(x, y, lift) { const z = cam.z; g.setTransform(dpr * z, 0, 0, dpr
 function screenT() { g.setTransform(dpr, 0, 0, dpr, 0, 0); }
 function updateCam(dt) {
   const boss = S.enemies.find(e => e.kind === 'boss' && !e.hidden), k0 = dt > 0 ? Math.min(1, dt * 3) : 1;
-  cam.zm = (cam.zm || 1) + ((S.finish && S.finish.t > 0.3 ? 1.12 : S.mode !== 'dungeon' ? 1 : boss ? VIEW.boss : VIEW.dungeon) - (cam.zm || 1)) * k0; cam.z = scale * cam.zm;   // 보스방은 조금 물러나 둘 다 보이게
+  cam.zm = (cam.zm || 1) + ((S.finish && S.finish.t > 0.3 ? 1.12 : S.mode !== 'dungeon' ? VIEW.town : boss ? VIEW.boss : VIEW.dungeon) - (cam.zm || 1)) * k0; cam.z = scale * cam.zm;   // 보스방은 조금 물러나 둘 다 보이게
   const z = cam.z, visW = vw / z, visH = vh / (z * VIEW.K), top = -(boss ? 190 : S.mode === 'town' ? 175 : 135) / VIEW.K, bot = H + 6;   // 동굴 보스방 성문은 벽보다 높다
   let tx = S.p.x, ty = S.p.y;
+  if (S.mode === 'town') ty -= 62;   // 건물이 높아 위쪽을 더 보여 준다
   if (boss) { tx += (boss.x - tx) * 0.45; ty += (boss.y - 85 - ty) * 0.5; }   // 다크소울 락온 카메라처럼 나와 보스 사이
   tx = visW >= W ? W / 2 : Math.max(visW / 2, Math.min(W - visW / 2, tx));
   ty = visH >= bot - top ? (top + bot) / 2 : Math.max(top + visH / 2, Math.min(bot - visH / 2, ty));
@@ -152,6 +153,7 @@ function useSpot() {
   const s = nearSpot(); if (!s || s.locked || (S.mode === 'dungeon' && !S.cleared)) return;
   if (s.id === 'forge') { if (!PROG.job) openCreate(); else openLoadout(); }
   if (s.id === 'shrine') openShrine();
+  if (s.id === 'shop') { if (!PROG.job) openCreate(); else openShop('buy'); }
   if (s.id === 'gate') { if (S.mode === 'town') openStageSelect(); else { SND.play('door'); enterRoom(S.room + 1); } }
   if (s.id === 'fire') { restAtFire(s); openBonfire(); }
 }
@@ -803,7 +805,7 @@ function draw() {
   const lights = torches.map(t => ({ x: t.x, y: t.y + 4, r: 390 * LK, warm: true }));
   lights.push({ x: S.p.x, y: S.p.y - 10, r: 350 * LK });
   if (S.lights7) for (const l of S.lights7) lights.push({ x: l.x, y: l.y, r: l.r * 1.4, warm: true });
-  for (const s of spots) lights.push({ x: s.x, y: s.y + (s.id === 'gate' ? 40 : 0), r: s.locked ? 70 : s.id === 'fire' ? 230 : 150, warm: s.id === 'forge' || s.id === 'fire' });
+  for (const s of spots) lights.push({ x: s.x, y: s.y + (s.id === 'gate' ? 40 : 0), r: s.locked ? 70 : s.id === 'fire' ? 230 : s.id === 'gate' ? 150 : 215, warm: s.id === 'forge' || s.id === 'fire' || s.id === 'shop' });
   for (const e of S.enemies) if (!e.hidden) lights.push({ x: e.x, y: e.y - (e.kind === 'boss' ? 70 : 24), r: e.kind === 'boss' ? 260 : 125 });
   if (typeof DUN !== 'undefined') for (const c of DUN.candles()) lights.push({ x: c.x, y: c.y - 20, r: 130 * LK });
   for (const f of S.fx) if (f.type === 'wave' && f.delay <= 0) lights.push({ x: f.x, y: f.y, r: f.r + 80 });

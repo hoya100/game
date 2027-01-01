@@ -147,7 +147,7 @@ const PIX = (() => {
         for (let v = -9; v <= 9; v++) for (let u = -9; u <= 9; u++) { const k = Math.hypot(u, v); if (k > 9.5) continue; const c = k < 5 ? '#0f0b09' : k < 7.5 ? (r() < 0.5 ? '#1c1714' : '#2a2420') : (r() < 0.3 ? '#3b3530' : null); if (c) { d.fillStyle = c; d.fillRect(px + 8 + u, py + 8 + v, 1, 1); } }
         d.fillStyle = '#c8501e'; for (let i = 0; i < 5; i++) d.fillRect(px + 8 + Math.floor(r() * 9) - 4, py + 8 + Math.floor(r() * 9) - 4, 1, 1);
       }
-      if ('PRFHx'.includes(ch)) { d.fillStyle = 'rgba(0,0,0,0.4)'; d.fillRect(px, py + 2, PT, PT - 1); }
+      if ('PRFHMx'.includes(ch)) { d.fillStyle = 'rgba(0,0,0,0.4)'; d.fillRect(px, py + 2, PT, PT - 1); }
       // 벽 옆 그늘(층 진 도트 음영)
       const shade = (x, y, w, h, a) => { d.fillStyle = `rgba(0,0,0,${a})`; d.fillRect(x, y, w, h); };
       if (isWall((map[ty] || '')[tx - 1])) { shade(px, py, 2, PT, 0.4); shade(px + 2, py, 2, PT, 0.18); }
@@ -160,7 +160,7 @@ const PIX = (() => {
     for (let ty = 0; ty < ROOM_H; ty++) for (let tx = 0; tx < ROOM_W; tx++) { const ch = map[ty][tx], px = tx * PT, py = ty * PT;
       if (ch === 'P') castShadow(d, px + 3, py + 9, 10, 6, 22, 0.42);
       if (ch === 'R') castShadow(d, px + 4, py + 10, 8, 4, 10, 0.4);
-      if ((ch === 'x' || ch === 'F' || ch === 'H') && ((map[ty] || '')[tx + 1] === '.' || (map[ty + 1] || '')[tx] === '.')) castShadow(d, px + 8, py + 8, 8, 8, 18, 0.32); }
+      if ((ch === 'x' || ch === 'F' || ch === 'H' || ch === 'M') && ((map[ty] || '')[tx + 1] === '.' || (map[ty + 1] || '')[tx] === '.')) castShadow(d, px + 8, py + 8, 8, 8, 18, 0.32); }
     for (let y = PT; y < PT * 2.2; y++) { const f = 1 - (y - PT) / (PT * 1.2); d.fillStyle = `rgba(0,0,0,${f > 0.7 ? 0.38 : f > 0.4 ? 0.24 : 0.1})`; d.fillRect(0, y, Wd, 1); }   // 위 벽이 드리운 그늘
     grade(cv); byMap.set(key, cv); return cv;
   }
