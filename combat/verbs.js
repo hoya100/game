@@ -46,7 +46,7 @@ castSkill = function (i) {
   switch (v.id) {
     case 'throw': carrier(dir); break;
     case 'split': for (const o of [-0.5, 0, 0.5]) carrier(dir + o, { life: 0.3, r: 6, vx: Math.cos(dir + o) * 600, vy: Math.sin(dir + o) * 600, onEnd: (x, y, d) => cast(x, y, d, 0.6) }); break;
-    case 'echo': { const x = p.x, y = p.y; cast(x, y, dir, 1, true); vq(0.7, () => { cast(x, y, dir, 1.3); S.fx.push({ type: 'nova', x, y, R: 130, color: col, t: 0.5, max: 0.5 }); }); break; }
+    case 'echo': { const x = p.x, y = p.y; cast(x, y, dir, 1, true); vq(0.7, () => { cast(x, y, dir, 1.3); S.fx.push({ type: 'nova', x, y, R: 130 * areaMul(), color: col, t: 0.5, max: 0.5 }); }); break; }
     case 'rune': { const t = nearest(500), x = t ? (p.x + t.x) / 2 : p.x + Math.cos(dir) * 120, y = t ? (p.y + t.y) / 2 : p.y + Math.sin(dir) * 120;
       (S.traps = S.traps || []).push({ x, y, t: 3, r: 44, col, fire: () => cast(x, y, dir, 1.5) }); break; }
     case 'orbit': S.orbs = { t: 3, a: 0, n: 0, col, cd: new Map(), fire: (e) => cast(e.x, e.y, Math.atan2(e.y - p.y, e.x - p.x), 0.45) }; break;
@@ -55,11 +55,11 @@ castSkill = function (i) {
       (ts.length ? ts : [null, null]).forEach((e, i) => carrier(dir + (i ? 0.7 : -0.7), { homing: true, life: 1.4, r: 7, onEnd: (x, y, d) => cast(x, y, d, 0.7) })); break; }
     case 'erupt': { const ts = S.enemies.filter(e => e.state !== 'spawn').sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y)).slice(0, 2);
       if (!ts.length) ts.push({ x: p.x + Math.cos(dir) * 140, y: p.y + Math.sin(dir) * 140 });
-      ts.forEach((e, i) => { S.runes.push({ x: e.x, y: e.y, t: 0.3, max: 0.3, r: 46, dmg: 0, els: [el], pillar: true });   // v11.4 주먹 대신 성질마다 다른 기둥(skillfx.js pillar)
+      ts.forEach((e, i) => { S.runes.push({ x: e.x, y: e.y, t: 0.3, max: 0.3, r: 46 * areaMul(), dmg: 0, els: [el], pillar: true });   // v11.4 주먹 대신 성질마다 다른 기둥(skillfx.js pillar)
          vq(0.3 + i * 0.1, () => cast(e.x, e.y, dir, 0.7)); }); break; }
     case 'dash': p.lunge = { dir, left: 220, speed: 1300, dmg: 10 * mul, els: [el], hit: new Set(), width: 34, pl: null, plD: 0, plN: 0, onEnd: () => cast(p.x, p.y, dir, 1.2) }; p.invuln = Math.max(p.invuln, 0.3); break;
     case 'pull': { cast(p.x, p.y, dir, 1, true); const cx = p.x + Math.cos(dir) * 90, cy = p.y + Math.sin(dir) * 90;
-      vq(0.25, () => { for (const e of S.enemies) if (e.state !== 'spawn' && e.kind !== 'boss' && Math.hypot(e.x - cx, e.y - cy) < 280) { moveBody(e, (cx - e.x) * 0.65, (cy - e.y) * 0.65, e.r);
+      vq(0.25, () => { for (const e of S.enemies) if (e.state !== 'spawn' && e.kind !== 'boss' && Math.hypot(e.x - cx, e.y - cy) < 280 * areaShot()) { moveBody(e, (cx - e.x) * 0.65, (cy - e.y) * 0.65, e.r);
         S.fx.push({ type: 'zap', x: e.x, y: e.y, x2: cx, y2: cy, t: 0.12, max: 0.12 }); }
         burst(cx, cy, 80, 14 * mul, [el]); }); break; }
   }
@@ -90,9 +90,9 @@ function rxHint(fs) {   // 공방: 이 칸의 성질이 다른 칸의 성질과 
   const o = [...new Set(LOADOUT.skills.map(x => x[1]).filter(k => k !== 'none' && k !== fs[1] && ELEMENTS[k]))];
   return o.map(k => `${ELEMENTS[k].name} → ${reactOf(fs[1], k).name}`).join(' · ');
 }
-const near = (e, R) => S.enemies.filter(o => o.state !== 'spawn' && Math.hypot(o.x - e.x, o.y - e.y) < R + o.r);
+const near = (e, R) => S.enemies.filter(o => o.state !== 'spawn' && Math.hypot(o.x - e.x, o.y - e.y) < R * areaMul() + o.r);
 const mixCol = (a, b) => { const h = k => parseInt(ELEMENTS[k].color.slice(1), 16), x = h(a), y = h(b), m = s => ((x >> s & 255) + (y >> s & 255)) >> 1; return '#' + [16, 8, 0].map(s => m(s).toString(16).padStart(2, '0')).join(''); };
-function rxBurst(e, R, d, c) { SND.burst('arcane', R); S.fx.push({ type: 'nova', x: e.x, y: e.y, R, color: c, t: 0.55, max: 0.55 }); S.fx.push({ type: 'ring', x: e.x, y: e.y, t: 0.35, max: 0.35 }); for (const o of near(e, R)) damage(o, d * skillDmgMul(), Math.atan2(o.y - e.y, o.x - e.x), 1.2); S.hitstop = Math.max(S.hitstop || 0, 0.06); }
+function rxBurst(e, R, d, c) { SND.burst('arcane', R); S.fx.push({ type: 'nova', x: e.x, y: e.y, R: R * areaMul(), color: c, t: 0.55, max: 0.55 }); S.fx.push({ type: 'ring', x: e.x, y: e.y, t: 0.35, max: 0.35 }); for (const o of near(e, R)) damage(o, d * skillDmgMul(), Math.atan2(o.y - e.y, o.x - e.x), 1.2); S.hitstop = Math.max(S.hitstop || 0, 0.06); }
 function rxHit(e, d, c) { SND.burst('arcane', 60); S.fx.push({ type: 'nova', x: e.x, y: e.y, R: 60, color: c, t: 0.4, max: 0.4 }); damage(e, d * skillDmgMul(), 0, 1); S.hitstop = Math.max(S.hitstop || 0, 0.06); }
 
 const _applyHit = applyHit;

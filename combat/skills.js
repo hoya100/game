@@ -50,6 +50,10 @@ const jobTitle = () => (sub() || curJob()).name;
 // 진화 배율: tierMul('hp') 처럼. 4단·5단이 겹쳐 곱해진다
 const tierMul = k => PROG.job === 'summoner' && (k === 'atk' || k === 'skill') ? 1 : (aliasOn() ? NAME_CFG.tier4[k] : 1) * (trueOn() ? NAME_CFG.tier5[k] : 1);   // v8.5 소환사는 4·5단에 공격 배율 대신 계약 칸이 는다
 const awaken = () => aliasOn() ? AWAKEN_OF[mix()[2]] : null, awk = k => awaken() === k;
+// v11.7 기술 범위 배율. areaMul=터지는 범위, areaUlt=궁극기(이미 넓어서 조금만), areaShot=탄 굵기
+const areaTier = () => trueOn() ? 4 : aliasOn() ? 3 : mix() ? 2 : sub() ? 1 : 0;
+const areaMul = () => (AREA[PROG.job] || AREA.other)[areaTier()] * (1 + gearRune('reach') / 100);
+const areaUlt = () => 1 + (areaMul() - 1) * 0.35, areaShot = () => 1 + (areaMul() - 1) * 0.5;
 const ultMulNow = () => SKILL_CFG.ultMul * tierMul('ult') * (1 + gearRune('ember') / 100) * (gearHas(10) ? 1.25 : 1);
 const T = (job, lv, opt) => PROG.job === job && (PROG.train[job] || {})[lv] === opt && jobLv(job) >= LVS.train[lv];
 const nextHitMul = () => CFG.just.nextHit, lvPow = () => 1 + JOB_CFG.powPer * (curLv() - 1), atkDmgMul = () => tierMul('atk') * lvPow() * gearPow();
@@ -179,16 +183,16 @@ function firePayload(P, x, y, dir, ex) {
 function jobPayload(act, x, y, dir, ex, mul, els) {   // 직업 스킬이 ②일 때: 그 자리에서 작게
   const d = 25 * mul, t = nearestFrom(x, y, 400, ex), aim = t ? Math.atan2(t.y - y, t.x - x) : dir;
   if (act === 'guard') burst(x, y, 70, d * 0.6, [...els, 'wind']);
-  if (act === 'stance') { S.fx.push({ type: 'slash', x, y, dir, t: 0.2, max: 0.2, power: true, range: 75, arc: 6.3 }); burst(x, y, 75, d, els); }
+  if (act === 'stance') { S.fx.push({ type: 'slash', x, y, dir, t: 0.2, max: 0.2, power: true, range: 75 * areaMul(), arc: 6.3 }); burst(x, y, 75, d, els); }
   if (act === 'leap') { burst(x, y, 90, d * 1.2, els); S.shake = Math.max(S.shake, 5); }
   if (act === 'blink') burst(x, y, 60, d, els);
-  if (act === 'rune') S.runes.push({ x, y, t: 0.8, max: 0.8, r: 90, dmg: d * 1.6, els });
-  if (act === 'meteor') S.runes.push({ x: t ? t.x : x, y: t ? t.y : y, t: 0.5, max: 0.5, r: 80, dmg: d * 1.4, els });
+  if (act === 'rune') S.runes.push({ x, y, t: 0.8, max: 0.8, r: 90 * areaMul(), dmg: d * 1.6, els });
+  if (act === 'meteor') S.runes.push({ x: t ? t.x : x, y: t ? t.y : y, t: 0.5, max: 0.5, r: 80 * areaMul(), dmg: d * 1.4, els });
   if (act === 'smoke') { S.fx.push({ type: 'nova', x, y, R: 90, color: '#556', t: 0.4, max: 0.4 }); for (const e of S.enemies) if (Math.hypot(e.x - x, e.y - y) < 90 + e.r) e.slow = 2.5; }
   if (act === 'knives') for (let i = -1; i <= 1; i++) { const a = aim + i * 0.12; S.pshots.push({ x, y, vx: Math.cos(a) * 720, vy: Math.sin(a) * 720, r: 5, dmg: d * 0.5, els, life: 0.5, pierce: true, hit: new Set(ex ? [ex] : []), dir: a }); }
-  if (act === 'clone') { const e = t && Math.hypot(t.x - x, t.y - y) < 140 ? t : ex; if (e) { S.fx.push({ type: 'slash', x: e.x, y: e.y, dir: aim, t: 0.15, max: 0.15, range: 50, arc: 2 }); applyHit(e, d * 1.2, aim, els); } }
+  if (act === 'clone') { const e = t && Math.hypot(t.x - x, t.y - y) < 140 ? t : ex; if (e) { S.fx.push({ type: 'slash', x: e.x, y: e.y, dir: aim, t: 0.15, max: 0.15, range: 50 * areaMul(), arc: 2 }); applyHit(e, d * 1.2, aim, els); } }
   if (act === 'taunt') { if (S.golem) { S.golem.x = x; S.golem.y = y; S.golemTaunt = Math.max(S.golemTaunt || 0, 1.5); } burst(x, y, 60, d * 0.6, els); }
-  if (act === 'golemUp') S.runes.push({ x, y, t: 0.35, max: 0.35, r: 80, dmg: d * 1.4 * sumPow(), els, fist: true });
+  if (act === 'golemUp') S.runes.push({ x, y, t: 0.35, max: 0.35, r: 80 * areaMul(), dmg: d * 1.4 * sumPow(), els, fist: true });
   if (act === 'king') { S.fx.push({ type: 'zap', x: S.p.x, y: S.p.y - 40, x2: x, y2: y, t: 0.2, max: 0.2 }); burst(x, y, 100, d * 1.2 * sumPow(), els); }
 }
 function firePayload2(P, x, y, dir, ex) {
@@ -199,18 +203,18 @@ function firePayload2(P, x, y, dir, ex) {
   if (k === 'bolt') shot(aim);
   if (k === 'dagger') { shot(aim - 0.06, { r: 5, life: 0.5 }); shot(aim + 0.06, { r: 5, life: 0.5 }); }
   if (k === 'fan') for (let i = -1; i <= 1; i++) shot(aim + i * 0.45, { r: 6, life: 0.4 });
-  if (k === 'nova' || k === 'spin') { burst(x, y, (sh.r || 100) * 0.6, dmg, els); if (k === 'spin') S.fx.push({ type: 'slash', x, y, dir, t: 0.2, max: 0.2, power: true, range: 70, arc: 6.3 }); }
-  if (k === 'cleave') { S.fx.push({ type: 'slash', x, y, dir: aim, t: 0.2, max: 0.2, power: true, range: 90, arc: 2.2 });
-    for (const e of S.enemies) if (e.state !== 'spawn' && Math.hypot(e.x - x, e.y - y) < 90 + e.r && (e === ex || Math.abs(angDiff(Math.atan2(e.y - y, e.x - x), aim)) < 1.1)) applyHit(e, dmg, aim, els); }
+  if (k === 'nova' || k === 'spin') { burst(x, y, (sh.r || 100) * 0.6, dmg, els); if (k === 'spin') S.fx.push({ type: 'slash', x, y, dir, t: 0.2, max: 0.2, power: true, range: 70 * areaMul(), arc: 6.3 }); }
+  if (k === 'cleave') { S.fx.push({ type: 'slash', x, y, dir: aim, t: 0.2, max: 0.2, power: true, range: 90 * areaMul(), arc: 2.2 });
+    for (const e of S.enemies) if (e.state !== 'spawn' && Math.hypot(e.x - x, e.y - y) < 90 * areaMul() + e.r && (e === ex || Math.abs(angDiff(Math.atan2(e.y - y, e.x - x), aim)) < 1.1)) applyHit(e, dmg, aim, els); }
   if (k === 'lance') shot(aim, { r: 12, vx: Math.cos(aim) * 900, vy: Math.sin(aim) * 900, life: 0.2, pierce: true });
   if (k === 'charge') shot(aim, { r: 12, vx: Math.cos(aim) * 600, vy: Math.sin(aim) * 600, life: 0.35, pierce: true, beast: true, summon: true, dmg: dmg * sumPow() });
-  if (k === 'fist') S.runes.push({ x: t ? t.x : x, y: t ? t.y : y, t: 0.35, max: 0.35, r: 55, dmg: dmg * sumPow(), els, fist: true });
+  if (k === 'fist') S.runes.push({ x: t ? t.x : x, y: t ? t.y : y, t: 0.35, max: 0.35, r: 55 * areaMul(), dmg: dmg * sumPow(), els, fist: true });
   if (k === 'sprite') addSpirit(els, dmg / 6 * sumPow(), 1.7);
 }
 
 // 모양마다 시작 소리(끝 소리는 맞을 때·터질 때 따로)
 function shapeSnd(shape, els, big, mods) {
-  const el = els[0] || 'none', R = big ? 420 : (SHAPES[shape].r || 100) * (mods.r || 1);
+  const el = els[0] || 'none', R = big ? 420 : (SHAPES[shape].r || 100) * (mods.r || 1) * areaMul();
   if (shape === 'bolt' || shape === 'fan') SND.play('launch', { el, n: big ? 8 : shape === 'fan' ? 3 : (mods.count || 1) });
   else if (shape === 'dagger') SND.play('blade', { n: big ? 4 : 2 });
   else if (shape === 'nova') SND.burst(el, R);
@@ -228,20 +232,20 @@ function fireShape(shape, els, mul, big, mods = {}) {
   const dir = mods.dir ?? (mods.at ? (t => t ? Math.atan2(t.y - p.y, t.x - p.x) : P0.face)(nearestFrom(p.x, p.y, 600)) : aimDir());
   if (!mods.at) P0.face = dir;
   shapeSnd(shape, els, big, mods);   // v7.8 모양별 소리
-  if (shape === 'lance' && mods.at) { S.pshots.push({ x: p.x, y: p.y, vx: Math.cos(dir) * 900, vy: Math.sin(dir) * 900, r: 14, dmg, els, life: 0.25, pierce: true, hit: new Set(), dir }); return; }
-  const shot = (a, r, speed, life, pierce) => S.pshots.push({ x: p.x, y: p.y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, r, dmg, els, life, pierce, hit: new Set(), dir: a, pl: FUSE });
+  if (shape === 'lance' && mods.at) { S.pshots.push({ x: p.x, y: p.y, vx: Math.cos(dir) * 900, vy: Math.sin(dir) * 900, r: 14 * areaShot(), dmg, els, life: 0.25, pierce: true, hit: new Set(), dir }); return; }
+  const shot = (a, r, speed, life, pierce) => S.pshots.push({ x: p.x, y: p.y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, r: r * areaShot(), dmg, els, life: life * (big ? 1 : 1 + (areaMul() - 1) * 0.2), pierce, hit: new Set(), dir: a, pl: FUSE });
   const n = mods.count, sz = mods.size || 1, PL = FUSE; let plN = 0;
   const onHit = e => { if (PL && plN < 3) { plN++; S.plQueue.push({ t: 0.08 * plN, pl: PL, x: e.x, y: e.y, dir, ex: e }); } };   // 범위 공격: 맞은 적마다 (최대 3)
   if (shape === 'bolt') { if (big) for (let i = 0; i < 8; i++) shot(dir + i * Math.PI / 4, 16, 600, 1.2, true); else { const c = n || 1; for (let i = 0; i < c; i++) shot(dir + (i - (c - 1) / 2) * 0.15, 9 * sz, 560, 0.9, !!mods.pierce); } }
   if (shape === 'fan') { if (big) for (let i = 0; i < 16; i++) shot(dir + i * Math.PI / 8, 12, 520, 1.2, true); else { const c = n || 3, sp = c > 3 ? 0.22 : 0.3; for (let i = 0; i < c; i++) shot(dir + (i - (c - 1) / 2) * sp, 8 * sz, 520, 0.5, !!mods.pierce); } }
   if (shape === 'nova') {
-    const R = big ? 420 : sh.r * (mods.r || 1);
+    const R = big ? 420 * areaUlt() : sh.r * (mods.r || 1) * areaMul();
     S.fx.push({ type: 'nova', x: p.x, y: p.y, R, color: ELEMENTS[els[0]].color, t: big ? 0.5 : 0.3, max: big ? 0.5 : 0.3 });
     for (const e of S.enemies) if (e.state !== 'spawn' && Math.hypot(e.x - p.x, e.y - p.y) < R + e.r) { applyHit(e, dmg, Math.atan2(e.y - p.y, e.x - p.x), els); onHit(e); }
   }
   if (shape === 'spirit' && false) { const c = big ? 4 : (n || 1), life = (big ? 8 : sh.life) * (T('summoner', 10, 'a') ? 2 : 1); for (let i = 0; i < c; i++) addSpirit(els, mul * sh.dmg / 6 * (T('summoner', 5, 'b') ? 1.5 : 1), life); }
   if (shape === 'cleave' || shape === 'spin') {   // 기사: 넓게 베기 / 제자리 회전
-    const R = shape === 'spin' ? (big ? 300 : sh.r) : (big ? 220 : sh.range), arc = shape === 'spin' || big || mods.at ? 6.3 : 2.2;   // 다른 자리에서 터지는 베기는 한 바퀴
+    const R = (shape === 'spin' ? (big ? 300 : sh.r) : (big ? 220 : sh.range)) * (big ? areaUlt() : areaMul()), arc = shape === 'spin' || big || mods.at ? 6.3 : 2.2;   // 다른 자리에서 터지는 베기는 한 바퀴
     S.fx.push({ type: 'slash', x: p.x, y: p.y, dir, t: 0.26, max: 0.26, power: true, range: R, arc, skill: true, color: els[0] && els[0] !== 'none' ? ELEMENTS[els[0]].color : null });
     for (const e of S.enemies) if (e.state !== 'spawn' && Math.hypot(e.x - p.x, e.y - p.y) < R + e.r && (arc > 6 || Math.abs(angDiff(Math.atan2(e.y - p.y, e.x - p.x), dir)) < arc / 2)) { applyHit(e, dmg, Math.atan2(e.y - p.y, e.x - p.x), els); onHit(e); }
   }
@@ -255,13 +259,13 @@ function fireShape(shape, els, mul, big, mods = {}) {
   } else if (shape === 'fist') {   // 골렘 주먹: 적 발밑에서 솟구침
     const ts = S.enemies.filter(e => e.state !== 'spawn').sort((a, b) => (marked(b) - marked(a)) || Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y)).slice(0, big ? 5 : 1);
     if (!ts.length) ts.push({ x: p.x + Math.cos(dir) * 120, y: p.y + Math.sin(dir) * 120 });
-    for (const e of ts) S.runes.push({ x: e.x, y: e.y, t: 0.35, max: 0.35, r: big ? 110 : sh.r, dmg: dmg * sumPow(), els, fist: true, pl: FUSE });
+    for (const e of ts) S.runes.push({ x: e.x, y: e.y, t: 0.35, max: 0.35, r: (big ? 110 : sh.r) * areaMul(), dmg: dmg * sumPow(), els, fist: true, pl: FUSE });
   }
   if (shape === 'charge' && !big && PROG.job === 'summoner') {   // v8.5 짐승 정령 / 네크로는 해골 창병
     castSummonCharge(els, mul, dmg, dir);
   } else if (shape === 'charge') {   // 정령 돌진: 짐승 모양 정령이 꿰뚫고 달림
     const c = big ? 6 : 1; for (let i = 0; i < c; i++) { const a = big ? dir + i * Math.PI / 3 : dir;
-      S.pshots.push({ x: p.x, y: p.y, vx: Math.cos(a) * 600, vy: Math.sin(a) * 600, r: big ? 20 : 15, dmg: dmg * sumPow(), els, life: 0.55, pierce: true, hit: new Set(), dir: a, beast: true, summon: true, pl: FUSE }); }
+      S.pshots.push({ x: p.x, y: p.y, vx: Math.cos(a) * 600, vy: Math.sin(a) * 600, r: (big ? 20 : 15) * areaShot(), dmg: dmg * sumPow(), els, life: 0.55, pierce: true, hit: new Set(), dir: a, beast: true, summon: true, pl: FUSE }); }
   }
   if (shape === 'flock' && false) { for (let i = 0; i < (big ? 14 : 5); i++) { const a = dir + (Math.random() - 0.5) * 2.4; S.pshots.push({ x: p.x, y: p.y, vx: Math.cos(a) * 360, vy: Math.sin(a) * 360, r: 5, dmg, els, life: 2, pierce: false, hit: new Set(), dir: a, homing: true }); } }
   if (shape === 'stomp' && false) {
@@ -272,11 +276,11 @@ function fireShape(shape, els, mul, big, mods = {}) {
   if (shape === 'totem') {   // 토템: 세워 두면 0.5초마다 주변을 침
     const c = big ? 3 : 1;
     for (let i = 0; i < c; i++) { const a = dir + i * 2.09, off = big ? 110 : 0;
-      S.totems.push({ x: p.x + Math.cos(a) * off, y: p.y + Math.sin(a) * off, t: (big ? 6 : sh.life) * (PROG.job === 'summoner' ? 1.3 : 1), r: big ? 130 : sh.r, dmg, els, cd: 0 }); }
+      S.totems.push({ x: p.x + Math.cos(a) * off, y: p.y + Math.sin(a) * off, t: (big ? 6 : sh.life) * (PROG.job === 'summoner' ? 1.3 : 1), r: (big ? 130 : sh.r) * areaMul(), dmg, els, cd: 0 }); }
   }
   if (shape === 'lance') {
     const dist = big ? 320 : sh.dist * (mods.dist || 1);
-    p.lunge = { dir, left: dist, speed: big ? 1400 : 1000, dmg, els, hit: new Set(), width: big ? 60 : 32 * (mods.width || 1), pl: FUSE, plD: 0, plN: 0 };
+    p.lunge = { dir, left: dist, speed: big ? 1400 : 1000, dmg, els, hit: new Set(), width: (big ? 60 : 32 * (mods.width || 1)) * areaShot(), pl: FUSE, plD: 0, plN: 0 };
     if (big || mods.invuln) p.invuln = Math.max(p.invuln, dist / 1400 + 0.1);
   }
   if (big) S.shake = Math.max(S.shake, CFG.feel.shakeUlt * 0.7);
@@ -292,11 +296,11 @@ function applyHit(e, dmg, dir, els, chained) {
   if (n('curse')) e.cursed = C.curseTime;
   if (n('plague')) { e.burn = C.poisonTime; e.burnDmg = C.poisonDmg * 1.5 * n('plague'); e.burnT = e.burnT || SKILL_CFG.burnTick; }
   if (n('poison')) { e.burn = C.poisonTime; e.burnDmg = C.poisonDmg * n('poison'); e.burnT = e.burnT || SKILL_CFG.burnTick; }
-  if (n('dark') && !chained) for (const o of S.enemies) if (o !== e && o.state !== 'spawn' && Math.hypot(o.x - e.x, o.y - e.y) < C.darkR + o.r) applyHit(o, dmg * C.darkMul, Math.atan2(o.y - e.y, o.x - e.x), els, true);
+  if (n('dark') && !chained) for (const o of S.enemies) if (o !== e && o.state !== 'spawn' && Math.hypot(o.x - e.x, o.y - e.y) < C.darkR * areaMul() + o.r) applyHit(o, dmg * C.darkMul, Math.atan2(o.y - e.y, o.x - e.x), els, true);
   if (n('fire')) { e.onFire = SKILL_CFG.burnTime; e.burn = SKILL_CFG.burnTime; e.burnDmg = SKILL_CFG.burnDmg * n('fire'); e.burnT = e.burnT || SKILL_CFG.burnTick; }
   if (n('ice')) e.slow = SKILL_CFG.slowTime * n('ice');
   if (n('bolt') && !chained) {
-    let best = null, bd = SKILL_CFG.chainRange;
+    let best = null, bd = SKILL_CFG.chainRange * areaMul();
     for (const o of S.enemies) { if (o === e || o.state === 'spawn') continue; const d = Math.hypot(o.x - e.x, o.y - e.y); if (d < bd) { bd = d; best = o; } }
     if (best) {
       S.fx.push({ type: 'zap', x: e.x, y: e.y, x2: best.x, y2: best.y, t: 0.15, max: 0.15 }); SND.play('zap');
@@ -314,7 +318,7 @@ function updateSkills(dt) {
   const p = S.p;
   for (let i = 0; i < 3; i++) S.skillCd[i] -= dt;
   updateSpirits(dt); updateJobSkills(dt);
-  for (const t of S.totems) { t.t -= dt; t.cd -= dt; if (t.cd <= 0) { t.cd = 0.5; burst(t.x, t.y, t.r, t.dmg, t.els, true); SND.play('totemTick'); } }
+  for (const t of S.totems) { t.t -= dt; t.cd -= dt; if (t.cd <= 0) { t.cd = 0.5; burst(t.x, t.y, t.r, t.dmg, t.els, true, true); SND.play('totemTick'); } }
   S.totems = S.totems.filter(t => t.t > 0);
   for (const q of S.ultQueue) { q.t -= dt; if (q.t <= 0) { fireMove(q.move, q.els, q.mul, q.big); q.done = true; } }
   S.ultQueue = S.ultQueue.filter(q => !q.done);

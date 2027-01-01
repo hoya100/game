@@ -95,11 +95,11 @@ function guardSpecial(G, e, mul, forced) {
   const C = SUMMON.guard[G.kind]; if (!e) return false;
   const d = Math.hypot(e.x - G.x, e.y - G.y), a = Math.atan2(e.y - G.y, e.x - G.x);
   if (G.kind === 'treant') {   // 뿌리: 표적 둘레 적을 묶는다(크게 느려짐)
-    for (const o of S.enemies) if (o.state !== 'spawn' && Math.hypot(o.x - e.x, o.y - e.y) < C.rootR + o.r) { o.slow = Math.max(o.slow || 0, C.rootT); }
-    S.runes.push({ x: e.x, y: e.y, t: 0.3, max: 0.3, r: C.rootR * 0.7, dmg: C.rootDmg * mul, els: G.els, fist: true, root: true }); SND.play('erupt'); return true; }
+    for (const o of S.enemies) if (o.state !== 'spawn' && Math.hypot(o.x - e.x, o.y - e.y) < C.rootR * areaMul() + o.r) { o.slow = Math.max(o.slow || 0, C.rootT); }
+    S.runes.push({ x: e.x, y: e.y, t: 0.3, max: 0.3, r: C.rootR * 0.7 * areaMul(), dmg: C.rootDmg * mul, els: G.els, fist: true, root: true }); SND.play('erupt'); return true; }
   if (G.kind === 'fortress') { if (!forced && (d > C.rockRange || d < 70)) return false;   // 어깨의 돌을 던진다
     S.fx.push({ type: 'zap', x: G.x, y: G.y - 20, x2: e.x, y2: e.y, t: 0.18, max: 0.18 });
-    S.runes.push({ x: e.x, y: e.y, t: 0.45, max: 0.45, r: C.rockR, dmg: C.rockDmg * mul, els: G.els, fist: true, rock: true }); SND.play('golemPunch'); return true; }
+    S.runes.push({ x: e.x, y: e.y, t: 0.45, max: 0.45, r: C.rockR * areaMul(), dmg: C.rockDmg * mul, els: G.els, fist: true, rock: true }); SND.play('golemPunch'); return true; }
   if (G.kind === 'stag') { if (!forced && d < 90) return false;   // 뿔 돌진: 지나가는 적을 넘어뜨린다
     G.dash = { a, t: C.dashT, hit: new Set() }; SND.play('beast'); return true; }
   if (G.kind === 'wraith') {   // 처형: 표적 곁으로 건너가 대검을 내려친다. 2초 안에 쓰러지면 반드시 일어난다
@@ -174,7 +174,7 @@ function castSummonCharge(els, mul, dmg, dir) {
   if (isNecro()) {   // 해골 창병: 앞쪽 땅에서 일어나 바로 찌른다
     let x = p.x + Math.cos(dir) * 50, y = p.y + Math.sin(dir) * 50; if (hitsWall(x, y, 12)) { x = p.x; y = p.y; }
     const s = addSummon('skel', els, mul, { x, y }, { raised: true }); if (s) { s.raised = false; riseFx(x, y); }
-    for (const e of S.enemies) if (e.state !== 'spawn' && Math.hypot(e.x - x, e.y - y) < 60 + e.r) applyHit(e, dmg * 0.6 * sumPow(), dir, els);
+    for (const e of S.enemies) if (e.state !== 'spawn' && Math.hypot(e.x - x, e.y - y) < 60 * areaMul() + e.r) applyHit(e, dmg * 0.6 * sumPow(), dir, els);
     return; }
   S.pshots.push({ x: p.x, y: p.y, vx: Math.cos(dir) * 600, vy: Math.sin(dir) * 600, r: 15, dmg: dmg * sumPow(), els, life: 0.4, pierce: true, hit: new Set(), dir, beast: true, summon: true, pl: FUSE, keepLook: true,
     onEnd: (x, y) => { addSummon('beast', els, mul, hitsWall(x, y, 12) ? null : { x, y }); } });
@@ -189,7 +189,7 @@ function castSummonFist(els, mul, dmg, dir, r) {
   if (G.kind === 'fortress' && e) { guardSpecial(G, e, m * 1.3, true); return; }
   const x = e ? e.x : G.x + Math.cos(dir) * 90, y = e ? e.y : G.y + Math.sin(dir) * 90;
   S.fx.push({ type: 'zap', x: G.x, y: G.y, x2: x, y2: y, t: 0.15, max: 0.15 });
-  S.runes.push({ x, y, t: 0.35, max: 0.35, r, dmg: dmg * sumPow() * golemPow(), els, fist: true, pl: FUSE });
+  S.runes.push({ x, y, t: 0.35, max: 0.35, r: r * areaMul(), dmg: dmg * sumPow() * golemPow(), els, fist: true, pl: FUSE });
 }
 // 네크로맨서: 쓰러진 적이 해골로 일어난다(빈 칸이 있을 때, 처형한 적은 칸을 비워서라도)
 const RAISE_OF = { shooter: 'skelArcher', brute: 'skelBrute' };

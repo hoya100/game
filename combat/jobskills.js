@@ -23,23 +23,24 @@ function doAction(act, els, mul, big) {
     p.invuln = Math.max(p.invuln, 0.15); S.trails.push({ x: p.x, y: p.y, a: 1 });
     if (big) burst(p.x, p.y, 160, 15 * mul, els);
   }
-  if (act === 'rune' && big) for (let i = 0; i < 5; i++) { const a = i * 1.257; S.runes.push({ x: p.x + Math.cos(a) * 150, y: p.y + Math.sin(a) * 120, t: 0.8, max: 0.8, r: 120, dmg: 50 * mul, els }); }
-  if (act === 'rune' && !big) { const x = t ? t.x : p.x + Math.cos(dir) * 150, y = t ? t.y : p.y + Math.sin(dir) * 150; S.runes.push({ x, y, t: 1, max: 1, r: 110, dmg: 50 * mul, els, pl: FUSE }); }
+  if (act === 'rune' && big) for (let i = 0; i < 5; i++) { const a = i * 1.257; S.runes.push({ x: p.x + Math.cos(a) * 150, y: p.y + Math.sin(a) * 120, t: 0.8, max: 0.8, r: 120 * areaMul(), dmg: 50 * mul, els }); }
+  if (act === 'rune' && !big) { const x = t ? t.x : p.x + Math.cos(dir) * 150, y = t ? t.y : p.y + Math.sin(dir) * 150; S.runes.push({ x, y, t: 1, max: 1, r: 110 * areaMul(), dmg: 50 * mul, els, pl: FUSE }); }
   if (act === 'meteor') {
     const ts = S.enemies.filter(e => e.state !== 'spawn').sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y)).slice(0, 3);
     for (let i = 0; i < 3 + B * 4; i++) { const e = ts[i % Math.max(1, ts.length)]; const x = e ? e.x : p.x + (Math.random() - 0.5) * 300, y = e ? e.y : p.y + (Math.random() - 0.5) * 200;
-      S.runes.push({ x, y, t: 0.7 + i * 0.3, max: 0.7 + i * 0.3, r: 90, dmg: 36 * mul, els, pl: FUSE }); }
+      S.runes.push({ x, y, t: 0.7 + i * 0.3, max: 0.7 + i * 0.3, r: 90 * areaMul(), dmg: 36 * mul, els, pl: FUSE }); }
   }
   if (act === 'smoke') { if (big) burst(p.x, p.y, 130, 20 * mul, els); S.stealth = big ? 4.5 : 2.5; p.ambush = true; S.fx.push({ type: 'nova', x: p.x, y: p.y, R: 80, color: '#556', t: 0.4, max: 0.4 }); plFire({ pl: FUSE }, p.x, p.y, dir); }
   if (act === 'knives') for (let i = 0; i < (big ? 16 : 3); i++) { const a = big ? dir + i * Math.PI / 8 : dir + (i - 1) * 0.07;
-    S.pshots.push({ x: p.x, y: p.y, vx: Math.cos(a) * 720, vy: Math.sin(a) * 720, r: 6, dmg: 12 * mul, els, life: 0.8, pierce: true, hit: new Set(), dir: a, pl: FUSE }); }
+    S.pshots.push({ x: p.x, y: p.y, vx: Math.cos(a) * 720, vy: Math.sin(a) * 720, r: 6 * areaShot(), dmg: 12 * mul, els, life: 0.8, pierce: true, hit: new Set(), dir: a, pl: FUSE }); }
   if (act === 'clone') S.clone = { x: p.x, y: p.y, t: big ? 9 : 5, pl: FUSE };
   if (act === 'taunt') { if (!S.golem) spawnGolem(); S.golemTaunt = big ? 7 : 4; S.golem.els = els; S.fx.push({ type: 'nova', x: S.golem.x, y: S.golem.y, R: 160, color: '#bbb', t: 0.4, max: 0.4 }); plFire({ pl: FUSE }, S.golem.x, S.golem.y, dir); }
   if (act === 'king') S.king = { t: big ? 12 : 8, cd: 0.3, r: big ? 160 : 120, dmg: 16 * mul * sumPow(), els, pl: FUSE };
   if (act === 'golemUp') { if (!S.golem) spawnGolem(); const G = S.golem; G.hp = G.maxHp; G.giant = big ? 12 : 8; G.giantMul = big ? 3 : 2; G.els = els; G.pl = FUSE; G.plN = 0; S.golemRespawn = 0; }
   if (act === 'storm') S.storm = { t: big ? 7 : 4, cd: 0, r: big ? 130 : 90, dmg: 7 * mul * sumPow(), els };
 }
-function burst(x, y, R, dmg, els, quiet) {
+function burst(x, y, R, dmg, els, quiet, raw) {   // raw: 이미 넓힌 반지름
+  if (!raw) R *= areaMul();
   if (!quiet) SND.burst(els[0], R);
   S.fx.push({ type: 'nova', x, y, R, color: ELEMENTS[els[0]].color, t: 0.3, max: 0.3 });
   for (const e of S.enemies) if (e.state !== 'spawn' && Math.hypot(e.x - x, e.y - y) < R + e.r) applyHit(e, dmg, Math.atan2(e.y - y, e.x - x), els);
@@ -50,7 +51,7 @@ function tryGuard(dir) {
   if (!G.omni && Math.abs(angDiff(dir + Math.PI, G.dir)) > 1.3) return false;
   S.fx.push({ type: 'ring', x: p.x, y: p.y, t: 0.25, max: 0.25 });
   if ((G.omni && G.cd <= 0) || (!G.omni && G.age < 0.3)) {
-    G.cd = 0.4; const R = 95;
+    G.cd = 0.4; const R = 95 * areaMul();
     S.fx.push({ type: 'slash', x: p.x, y: p.y, dir: G.dir, t: 0.18, max: 0.18, power: true, range: R, arc: G.omni ? 6.28 : 2 });
     for (const e of S.enemies) if (e.state !== 'spawn' && Math.hypot(e.x - p.x, e.y - p.y) < R + e.r &&
       (G.omni || Math.abs(angDiff(Math.atan2(e.y - p.y, e.x - p.x), G.dir)) < 1.1)) { applyHit(e, 30 * G.mul, Math.atan2(e.y - p.y, e.x - p.x), G.els); plFire(G, e.x, e.y, G.dir, e); }
@@ -75,7 +76,7 @@ function updateJobSkills(dt) {
     const nx = L.sx + (L.tx - L.sx) * k, ny = L.sy + (L.ty - L.sy) * k; moveBody(p, nx - p.x, ny - p.y, p.size / 2);
     if (k >= 1) { burst(p.x, p.y, L.R, L.dmg, L.els); plFire(L, p.x, p.y, p.face); S.shake = Math.max(S.shake, 7); p.leap = null; }
   }
-  for (const r of S.runes) { r.t -= dt; if (r.t <= 0) { if (r.fist || r.stomp) SND.play('erupt'); burst(r.x, r.y, r.r, r.dmg, r.els); S.shake = Math.max(S.shake, 4); if (r.pl) firePayload(r.pl, r.x, r.y, S.p.face); } }
+  for (const r of S.runes) { r.t -= dt; if (r.t <= 0) { if (r.fist || r.stomp) SND.play('erupt'); burst(r.x, r.y, r.r, r.dmg, r.els, false, true); S.shake = Math.max(S.shake, 4); if (r.pl) firePayload(r.pl, r.x, r.y, S.p.face); } }
   S.runes = S.runes.filter(r => r.t > 0);
   if (S.clone && (S.clone.t -= dt) <= 0) S.clone = null;
   updateGolem(dt);
