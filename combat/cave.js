@@ -671,16 +671,17 @@ stageEnter = function (R) {
 function wakePack(k) {
   k.on = true;
   k.kinds.forEach((kind, i) => { let x, y, n = 0;
-    do { const a = i / k.kinds.length * 6.283 + Math.random() * 0.6, d = 40 + Math.random() * 90; x = (k.at[0] + 0.5) * TILE + Math.cos(a) * d; y = (k.at[1] + 0.5) * TILE + Math.sin(a) * d; n++; }
-    while (hitsWall(x, y, 22) && n < 40);
+    do { const a = i / k.kinds.length * 6.283 + Math.random() * 0.6, d = 40 + Math.random() * (k.kinds.length > 4 ? 150 : 90); x = (k.at[0] + 0.5) * TILE + Math.cos(a) * d; y = (k.at[1] + 0.5) * TILE + Math.sin(a) * d; n++; }
+    while ((hitsWall(x, y, 22) || [0.33, 0.66].some(q => hitsWall((k.at[0] + 0.5) * TILE * (1 - q) + x * q, (k.at[1] + 0.5) * TILE * (1 - q) + y * q, 6))) && n < 40);   // 벽 너머에는 서지 않는다
     if (n >= 40) { x = (k.at[0] + 0.5) * TILE; y = (k.at[1] + 0.5) * TILE; }
-    spawnEnemy(kind, x, y, 0.35 + i * 0.2); });
+    const e = spawnEnemy(kind, x, y, 0.35 + i * 0.12); if (i >= (k.core || 99)) { e.weak = true; e.hp = e.maxHp = Math.round(e.hp * HORDE.hp); } });
 }
 // ---------------- 떨군 것 ----------------
 const DROP = { iron: { charger: 0.35, shooter: 0.35, shield: 0.6, brute: 1, corpse: 0.3 }, relic: { charger: 0.02, shooter: 0.02, shield: 0.04, brute: 0.2 },
   gear: { charger: 0.09, shooter: 0.09, corpse: 0.07, shield: 0.18, brute: 0.55 } };   // v10 장비
 function dropLoot(e) {
   if (S.mode !== 'dungeon' || S.bossSpawned || e.noLoot || (e.kind === 'corpse' && onSwamp(e.x, e.y) && !(e.onFire > 0)) || e.kind === 'boss' || e.kind === 'illusion' || e.kind === 'tomb' || e.kind === 'furnace') return;
+  if (e.weak && Math.random() > HORDE.pay) return;   // 잔챙이는 가끔만 떨군다
   const own = new Set([...(PROG.relics || []), ...S.loot.filter(l => l.relic).map(l => l.relic)]), left = Object.keys(RELICS).filter(id => !own.has(id) && !RELICS[id].boss && (!RELICS[id].job || RELICS[id].job === PROG.job));
   if (left.length && Math.random() < (DROP.relic[e.kind] || 0)) { S.loot.push(lootSpot({ x: e.x, y: e.y, relic: left[Math.floor(Math.random() * left.length)], t: 0 })); return; }
   if (PROG.job && Math.random() < (DROP.gear[e.kind] || 0)) S.loot.push(lootSpot({ x: e.x - 12, y: e.y + 4, gear: gearRoll(S.stage), t: 0 }));
@@ -727,7 +728,7 @@ drawStageTells = function (g) {
 const _caveGain = gainXp;
 gainXp = function (kind) {
   _caveGain(kind);
-  if (kind !== 'boss' && S.p.hp > 0) S.p.hp = Math.min(S.p.maxHp, S.p.hp + (hasRelic('tooth') ? 3 : 0) + (gearHas(2) ? 4 : 0) + gearRune('thirst'));
+  if (kind !== 'boss' && S.p.hp > 0) S.p.hp = Math.min(S.p.maxHp, S.p.hp + ((hasRelic('tooth') ? 3 : 0) + (gearHas(2) ? 4 : 0) + gearRune('thirst')) * killPay());
   if (kind === 'boss') for (const id in RELICS) if (RELICS[id].boss === S.stage && !PROG.relics.includes(id)) { PROG.relics.push(id); S.runNew.push(RELICS[id].name); saveProg(); }
 };
 const _caveJust = justDodge;

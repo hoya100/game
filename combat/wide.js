@@ -21,6 +21,19 @@ function widen(R, SX, SY) {
   return R;
 }
 for (const n in DUNGEONS) DUNGEONS[n] = DUNGEONS[n].map(R => R.rest ? R : widen({ ...R }, ...(R.boss ? (R.map.cave ? WIDE.boss1 : WIDE.boss) : WIDE.cave)));
+// v11.8 몬스터 수: 무리마다 잔챙이(core 뒤 번호, 체력·보상이 적다)를 더하고, 빈 길목에 떠도는 무리를 둔다
+const HORDE = { add: n => n === 1 ? 2 : n < 5 ? 3 : 4, roam: n => n === 1 ? 2 : 3, size: n => n < 4 ? 4 : 5, gap: 7.5, hp: 0.5, pay: 0.35, turn: n => n < 5 ? 3 : 4 };   // turn: 한꺼번에 달려드는 수
+function horde(R, n) {
+  const m = R.map, N = HORDE, melee = n === 2 || n === 9 ? 'corpse' : 'charger', open = (x, y) => '.W'.includes((m[y] || '#')[x] || '#'), near = (a, x, y) => Math.hypot(a[0] - x, a[1] - y);
+  R.packs = R.packs.map(k => ({ ...k, core: k.kinds.length, kinds: [...k.kinds, ...Array(N.add(n)).fill(melee)] }));
+  const seen = new Set([R.start + '']), q = [R.start], spot = [];   // 걸어서 닿는 바닥만
+  for (let i = 0; i < q.length; i++) { const [x, y] = q[i]; let ok = m[y][x] === '.'; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) if (!open(x + a, y + b)) ok = false; if (ok) spot.push([x, y]);
+    for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const t = [x + a, y + b]; if ('.SWO'.includes((m[t[1]] || '#')[t[0]] || '#') && !seen.has(t + '')) { seen.add(t + ''); q.push(t); } } }
+  for (let i = 0; i < N.roam(n); i++) { let best = null, bd = N.gap;   // 다른 무리에서 가장 먼 빈 자리
+    for (const [x, y] of spot) { if (near(R.start, x, y) < 12 || (R.chest && near(R.chest, x, y) < 5)) continue; const d = Math.min(...R.packs.map(k => near(k.at, x, y))); if (d > bd) { bd = d; best = [x, y]; } }
+    if (!best) break; R.packs.push({ at: best, core: 1, kinds: [i % 2 ? 'shooter' : melee, ...Array(N.size(n) - 1).fill(melee)] }); }
+}
+for (const n in DUNGEONS) for (const R of DUNGEONS[n]) if (R.packs && R.packs.length) horde(R, +n);
 // 방 크기에 맞춰 같이 벌어지는 것들
 for (const l of LIGHTS7) { l.x *= WIDE.boss[0]; l.y *= WIDE.boss[1]; l.r = 150; }
 FLOOR_MSGS.forEach(q => { q.x *= WIDE.cave[0]; q.y *= WIDE.cave[1]; });

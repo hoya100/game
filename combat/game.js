@@ -180,7 +180,7 @@ const isCh = e => e.kind === 'charger' || e.kind === 'corpse' || e.kind === 'shi
 // 시체: 독 늪 위에서 쓰러지면(불에 타는 중이 아니면) 그 자리에서 다시 일어난다. 반환 true = 되살아남(숙련 없음)
 function corpseRevive(e) {
   if (e.kind !== 'corpse' || e.onFire > 0 || !onSwamp(e.x, e.y)) return false;
-  const n = spawnEnemy('corpse', e.x, e.y, CFG.enemies.corpse.revive); n.risen = true; return true;
+  const n = spawnEnemy('corpse', e.x, e.y, CFG.enemies.corpse.revive); n.risen = true; if (e.weak) { n.weak = true; n.hp = n.maxHp = e.maxHp; } return true;
 }
 // 거구: 오래 들어 올렸다가 앞을 넓게 내려찍고, 그 뒤 크게 쉰다(틈)
 function updateBrute(e, c, dt, d, toP) {
@@ -506,7 +506,8 @@ function update(rdt) {
   // 화톳불·횃불 불티
   for (const s of spots) if (s.id === 'fire' && Math.random() < rdt * 14) addPart(s.x + (Math.random() - 0.5) * 16, s.y + 6, 18, (Math.random() - 0.5) * 20, -6, 50 + Math.random() * 40, 1.2 + Math.random(), Math.random() < 0.5 ? '#ffb060' : '#ffd890', 2, true, true);
   // 적
-  const dt0 = dt;
+  const dt0 = dt, small = e => e.kind !== 'boss' && !PROP_AI[e.kind] && e.kind !== 'tomb';
+  let turn = HORDE.turn(S.stage || 1); for (const e of S.enemies) if (small(e) && (e.state === 'windup' || e.state === 'dash')) turn--;   // 한꺼번에 달려드는 수를 막는다
   for (const e of S.enemies) {
     const dt = dt0 * (e.slow > 0 ? SKILL_CFG.slowMul : 1);
     e.slow -= dt0; e.cursed -= dt0; e.onFire -= dt0; tickBurn(e, dt0);
@@ -517,11 +518,13 @@ function update(rdt) {
     if (e.kind === 'boss') { e.opening = (e.opening || 0) - dt; if (e.gen) updateBossN(e, dt, d, toP); else if (e.stage === 2) updateBoss2(e, dt, d, toP); else updateBoss(e, dt, d, toP); continue; }
     if (PROP_AI[e.kind]) { PROP_AI[e.kind](e, dt); continue; }
     if (e.kind === 'tomb') { updateTomb(e, dt); continue; }
+    if (e.state === 'move' && e.timer <= 0 && small(e)) { if (turn <= 0) e.timer = 0.12 + Math.random() * 0.2; else if (d < (c.keep ? 520 : c.aggro)) turn--; e.wait = turn <= 0; }   // 차례를 기다린다
     if (e.kind === 'brute') { updateBrute(e, c, dt, d, toP); continue; }
     if (e.kind === 'shield') e.aimF = e.state === 'dash' ? e.aim : (e.aimF ?? toP) + Math.max(-2.2 * dt, Math.min(2.2 * dt, angDiff(toP, e.aimF ?? toP)));   // 방패는 천천히 나를 향해 돈다
     if (isCh(e)) {
       if (e.state === 'move') {
-        moveBody(e, Math.cos(toP) * c.speed * dt, Math.sin(toP) * c.speed * dt, e.r * 0.7);
+        const near = d < 130 && e.wait, mv = near ? toP + e.strafe * 1.8 : toP, sp = c.speed * (near ? 0.6 : 1);   // 차례가 아니면 둘레를 돈다
+        if (moveBody(e, Math.cos(mv) * sp * dt, Math.sin(mv) * sp * dt, e.r * 0.7) && near) e.strafe *= -1;
         if (d < c.aggro && e.timer <= 0) { e.state = 'windup'; e.timer = c.windup; e.aim = toP; }
       } else if (e.state === 'windup') {
         if (e.timer > c.windup * 0.3) e.aim = toP;   // 마지막 30%는 방향 고정 → 읽고 피할 수 있게

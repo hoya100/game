@@ -80,12 +80,13 @@ const slotMods = s => s[2] ? {} : {};
 const justWin = () => CFG.just.window + (PROG.job === 'knight' ? 0.05 : 0) + (hasRelic('grip') ? 0.03 : 0) + (gearHas(8) ? 0.04 : 0);
 const stamMax = () => CFG.dodge.staminaMax + (PROG.job === 'rogue' ? 1 : 0) + (awk('stam') ? 1 : 0);
 const cdMul = () => (1 - gearRune('haste') / 100) * (gearHas(5) ? 0.9 : 1) * (hasRelic('tallow') ? 0.94 : 1) * (PROG.job === 'mage' ? 0.9 : 1) * (T(PROG.job, 15, 'b') && PROG.job !== 'summoner' ? 0.85 : 1) * tierMul('cd');
+const killPay = () => S.lastKill && S.lastKill.weak ? HORDE.pay : 1;   // 잔챙이는 숙련·회복이 적다
 function gainXp(kind) {
-  if (awk('killHeal')) S.p.hp = Math.min(S.p.maxHp, S.p.hp + AWAKEN.killHeal.heal);
-  if (awk('killBurst') && S.lastKill) burst(S.lastKill.x, S.lastKill.y, AWAKEN.killBurst.r, AWAKEN.killBurst.dmg * skillDmgMul(), [sub().el]);
+  if (awk('killHeal')) S.p.hp = Math.min(S.p.maxHp, S.p.hp + AWAKEN.killHeal.heal * killPay());
+  if (awk('killBurst') && S.lastKill && !(S.t - S.killB < 0.09)) { S.killB = S.t; burst(S.lastKill.x, S.lastKill.y, AWAKEN.killBurst.r, AWAKEN.killBurst.dmg * skillDmgMul(), [sub().el]); }   // 연달아 번지되 한 순간에 몰리지 않는다
   if (PROG.job === 'summoner' && isSub('necro')) necroRaise(S.lastKill);   // v8.5 네크로맨서(소환사): 쓰러진 적이 해골로 일어난다
   else if (isSub('necro')) addSpirit(['death'], 1.2 * sumPow(), SUB_CFG.necroLife);   // 다른 직업이 섞은 네크로: 망령
-  { const x = Math.round((JOB_CFG.killXp[kind] || 0) * JOB_CFG.stageXp(S.stage || 1)); S.held += x; S.runXp += x; }   // 아직 새기지 않은 숙련: 화톳불·보스 처치·마을로 돌아갈 때 새긴다
+  { const x = Math.round((JOB_CFG.killXp[kind] || 0) * JOB_CFG.stageXp(S.stage || 1) * killPay()); S.held += x; S.runXp += x; }   // 아직 새기지 않은 숙련: 화톳불·보스 처치·마을로 돌아갈 때 새긴다
   if (kind === 'boss') { dropScroll(); const n = S.stage || 1; if (!PROG.frags.includes(n)) { PROG.frags.push(n); S.runNew.push(BOSSES[n].name + '의 이름 조각'); } }   // 그 단계 보스의 이름 조각
   saveProg();
 }
