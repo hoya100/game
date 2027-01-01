@@ -79,7 +79,7 @@ const STAGE_CFG = { swampTick: 0.5, collapse: { r0: 640, min: 250, speed: 3.6, t
 // ---------------- 보스 수치 ----------------
 const BOSSN = {
   3: { hp: 1500, r: 30, speed: 40, keep: 140, idle: [1.2, 0.8], phases: [0.5], pats: [['bell', 'bellPlant', 'dive'], ['bell', 'bellPlant', 'dive', 'lunge']], beat: [0.62, 0.46] },
-  4: { hp: 1600, r: 28, speed: 72, keep: 70, idle: [1.0, 0.7], phases: [0.5], pats: [['combo', 'parry', 'charge', 'spin'], ['combo', 'parry', 'charge', 'spin', 'combo']] },
+  4: { hp: 1600, r: 28, speed: 72, keep: 70, idle: [1.0, 0.7], phases: [0.5], pats: [['combo', 'leap', 'charge', 'spin', 'judge', 'parry'], ['combo', 'leap', 'charge', 'spin', 'judge', 'parry']] },
   5: { hp: 1450, r: 26, speed: 0, keep: 0, idle: [1.3, 0.9], phases: [0.5], pats: [['silence', 'weaken', 'summon', 'blink'], ['silence', 'weaken', 'summon', 'blink', 'silence']] },
   6: { hp: 1850, r: 34, speed: 50, keep: 90, idle: [1.2, 0.85], phases: [0.5], pats: [['form'], ['form']] },
   7: { hp: 1450, r: 26, speed: 88, keep: 80, idle: [1.0, 0.7], phases: [0.5], pats: [['behind', 'lunge', 'fan'], ['behind', 'behind', 'lunge', 'fan']] },
@@ -188,6 +188,12 @@ function fanAt(b, t0, n, spread, sp, dmg, o = {}) {
   at(b, t0, b => { b.aim = toPl(b); S.tells.push({ k: 'fan', x: b.x, y: b.y, aim: b.aim, n, spread, t: 0.5, max: 0.5 }); });
   at(b, t0 + 0.5, b => { SND.play('throwShot'); for (let i = 0; i < n; i++) { const a = b.aim + (i - (n - 1) / 2) * spread; S.shots.push(Object.assign({ x: b.x, y: b.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: 8, dmg, dir: a }, o)); } });
 }
+// 땅 가르기(4): 칼을 머리 위로 치켜들고 잠시 멈췄다가, 겨눈 쪽으로 방을 가로질러 땅이 갈라진다(2페이즈는 세 갈래)
+function cleaveAt(b, t0) {
+  at(b, t0, b => { b.clip = 'cleave'; const a = b.aim = toPl(b); SND.play('tell'); slamAt(b.x + Math.cos(a) * 70, b.y + Math.sin(a) * 70, 120, 0.8, 34, { kind: 'blade', st: 'axe', ang: a });
+    for (const d of b.phase >= 2 ? [-0.45, 0, 0.45] : [0]) BFX.chain(b.x + Math.cos(a + d) * 50, b.y + Math.sin(a + d) * 50, a + d, 700, 120, 'blade', 10, 30, 0.8, 0.35); });
+  at(b, t0 + 0.8, b => { S.shake = Math.max(S.shake || 0, 14); BFX.air(b.x + Math.cos(b.aim) * 70, b.y + Math.sin(b.aim) * 70, 220); });
+}
 const fastK = b => b.phase >= 2 ? 0.8 : 1;
 
 // 패턴: 각자 시간표를 짜고, 걸리는 시간을 돌려준다
@@ -202,15 +208,26 @@ const PAT = {
     at(b, 1.0, b => { b.x = b.tx; b.y = b.ty; b.hidden = false; }); return 1.5; },
   lunge(b) { const n = b.phase >= 2 ? 3 : 2; for (let i = 0; i < n; i++) dashAt(b, i * 0.95 * fastK(b), 0.55 * fastK(b)); return n * 0.95 * fastK(b) + 0.3; },
   // 4 기사: 연속 베기, 받아치기 자세
-  // v11.5 사용자 '너무 쉽다, 공격 범위 대폭': 베기 112→200, 찌르기 150→320, 받아치기 125→215, 돌진 더 멀리 + 끝에서 한 번 더 벤다
-  combo(b) { const n = b.phase >= 2 ? 4 : 3, K = b.stage === 4;   // 크게 다가서며 앞으로 벤다(좌우로 번갈아). 마지막은 길게 찌른다
-    for (let i = 0; i < n; i++) at(b, i * 0.5, b => { const a = toPl(b); moveBody(b, Math.cos(a) * (K ? 44 : 26), Math.sin(a) * (K ? 44 : 26), b.r * 0.7);
-      const last = i === n - 1; slamAt(b.x, b.y, last ? (K ? 320 : 150) : K ? 200 : 112, last && K ? 0.55 : 0.45, last ? 32 : 26, { arc: last ? 0.28 : K ? 1.25 : 1.05, a, col: '225,232,255' }); });
+  // v11.6 사용자 '더 압도하게, 패턴도 위압감 있게': 4단계 기사는 느리고 크게 벤 뒤 땅을 가르고, 뛰어올라 내려찍고, 칼비로 가둔다
+  combo(b) { if (b.stage === 4) return PAT.oath(b); const n = b.phase >= 2 ? 4 : 3;
+    for (let i = 0; i < n; i++) at(b, i * 0.5, b => { const a = toPl(b); moveBody(b, Math.cos(a) * 26, Math.sin(a) * 26, b.r * 0.7);
+      const last = i === n - 1; slamAt(b.x, b.y, last ? 150 : 112, 0.45, last ? 32 : 26, { arc: last ? 0.28 : 1.05, a, col: '225,232,255' }); });
     return n * 0.5 + 0.65; },
+  // 한 걸음씩 밀고 들어오며 크게 벤다. 마지막은 칼을 치켜들었다가 땅을 가른다
+  oath(b) { const n = b.phase >= 2 ? 3 : 2, k = 0.66; for (let i = 0; i < n; i++) at(b, i * k, b => { const a = toPl(b); moveBody(b, Math.cos(a) * 60, Math.sin(a) * 60, b.r * 0.7); slamAt(b.x, b.y, 290, 0.58, 28, { arc: 1.4, a, col: '225,232,255' }); });
+    cleaveAt(b, n * k + 0.05); return n * k + 1.9; },
   // 몸을 돌려 사방을 벤다: 바싹 붙거나 등 뒤로 돌아도 안전하지 않다(2페이즈는 두 번, 두 번째가 더 넓다)
-  spin(b) { const n = b.phase >= 2 ? 2 : 1; for (let i = 0; i < n; i++) at(b, i * 0.75, b => slamAt(b.x, b.y, i ? 270 : 215, 0.75, 30, { kind: 'blade', st: 'axe', whirl: 1, col: '225,232,255' })); return n * 0.75 + 0.6; },
+  spin(b) { const n = b.phase >= 2 ? 2 : 1; for (let i = 0; i < n; i++) at(b, i * 0.85, b => slamAt(b.x, b.y, i ? 400 : 300, 0.85, 32, { kind: 'blade', st: 'axe', whirl: 1, col: '225,232,255' })); return n * 0.85 + 0.7; },
   // 멀리 내달려 스치고, 멈춘 자리에서 돌아서며 벤다
-  charge(b) { const n = b.phase >= 2 ? 3 : 2, k = 1.3 * fastK(b); for (let i = 0; i < n; i++) { dashAt(b, i * k, 0.55 * fastK(b), 800, 0.5, 32); at(b, i * k + 0.55 * fastK(b) + 0.52, b => slamAt(b.x, b.y, 170, 0.32, 26, { arc: 1.25, a: toPl(b), col: '225,232,255' })); } return n * k + 0.5; },
+  charge(b) { const n = b.phase >= 2 ? 3 : 2, k = 1.45 * fastK(b); for (let i = 0; i < n; i++) { dashAt(b, i * k, 0.55 * fastK(b), 880, 0.5, 32); at(b, i * k + 0.55 * fastK(b) + 0.52, b => slamAt(b.x, b.y, 250, 0.38, 28, { arc: 1.4, a: toPl(b), col: '225,232,255' })); } return n * k + 0.5; },
+  // 처형: 몸을 낮췄다가 높이 뛰어올라 내리꽂힌다. 떨어진 자리에서 땅이 사방으로 갈라진다
+  leap(b) { const n = b.phase >= 2 ? 2 : 1, k = 1.75; for (let i = 0; i < n; i++) { at(b, i * k, b => { SND.play('bRoar'); BFX.air(b.x, b.y, 120); });
+      at(b, i * k + 0.4, b => { const p = S.p, x = Math.max(TILE * 1.6, Math.min(W - TILE * 1.6, p.x)), y = Math.max(TILE * 2.2, Math.min(H - TILE * 1.6, p.y)); b.leap = { t: 0, d: 0.85, x0: b.x, y0: b.y, x, y }; SND.play('bDash'); slamAt(x, y, 200, 0.85, 36, { kind: 'blade', st: 'axe', ang: toPl(b) }); });
+      at(b, i * k + 1.26, b => { S.shake = Math.max(S.shake || 0, 16); BFX.air(b.x, b.y, 330); const m = b.phase >= 2 ? 8 : 6, o = toPl(b) + Math.PI / m; for (let j = 0; j < m; j++) { const a = o + j / m * 6.283; BFX.chain(b.x + Math.cos(a) * 60, b.y + Math.sin(a) * 60, a, 420, 72, 'blade', 7, 26, 0.5, 0.4); } }); }
+    return n * k + 0.9; },
+  // 심판: 등의 칼들이 솟아 나를 둘러 박히고, 갇힌 자리로 땅을 가르는 일격이 온다
+  judge(b) { const w = b.phase >= 2 ? 2 : 1; for (let i = 0; i < w; i++) at(b, i * 0.95, b => { const p = S.p, m = 12, R = i ? 105 : 180; if (!i) SND.play('bRoar'); for (let j = 0; j < m; j++) { const a = j / m * 6.283 + i * 0.26, x = p.x + Math.cos(a) * R, y = p.y + Math.sin(a) * R; if (x < TILE || y < TILE || x > W - TILE || y > H - TILE * 0.6) continue; slamAt(x, y, i ? 36 : 46, 0.85 + j * 0.035, 22, { kind: 'blade', st: 'axe', ang: 1.2, sword: 1 }); } });
+    cleaveAt(b, w * 0.95 + 0.15); return w * 0.95 + 2.0; },
   parry(b) { at(b, 0, b => { b.parry = b.phase >= 2 ? 2.0 : 1.6; SND.play('parry'); S.fx.push({ type: 'ring', x: b.x, y: b.y, t: 0.35, max: 0.35 }); }); return b.phase >= 2 ? 2.2 : 1.8; },
   // 5 사제: 침묵 구슬, 약화 파동, 소환, 순간이동
   silence(b) { fanAt(b, 0, b.phase >= 2 ? 7 : 5, 0.28, 200, 14, { silence: true, big: true }); return 1.1; },
@@ -244,18 +261,18 @@ const PAT = {
 };
 function genPick(b) {
   const B = BOSSN[b.stage], list = B.pats[Math.min(b.phase, B.pats.length) - 1], opts = list.filter(x => x !== b.last);
-  const k = opts[Math.floor(Math.random() * opts.length)] || list[0]; b.last = k; return k;
+  const k = opts[Math.floor(Math.random() * opts.length)] || list[0]; b.last = k; b.clip = null; return k;
 }
 function genPhase(b) {
   const B = BOSSN[b.stage], next = B.phases[b.phase - 1];
   if (next == null || b.hp > b.maxHp * next) return;
-  b.phase++; SND.phase2(); b.invuln = 1.6; b.state = 'roar'; b.timer = 1.6; b.q = []; b.moveT = 0; b.parry = 0; S.slams = []; S.tells = [];
+  b.phase++; SND.phase2(); b.invuln = 1.6; b.state = 'roar'; b.timer = 1.6; b.q = []; b.moveT = 0; b.parry = 0; b.leap = null; b.z = 0; b.clip = null; S.slams = []; S.tells = [];
   BFX.PHASE[b.stage](b);   // v11 페이즈가 넘어가면 보스마다 다른 큰 공격(같은 파동 대신)
   if (b.stage === 6 || (b.stage === 10 && b.phase === 2)) placeProps('furnace', 2);   // 화로를 다시 지핀다
 }
 // 보스가 맞을 때(game.js damage에서 부름). false = 막힘
 function genOnHit(b, dmg, dir) {
-  if (b.parry > 0) { b.parry = 0; SND.play('block'); slamAt(b.x, b.y, b.stage === 4 ? 215 : 125, 0.25, 30, { arc: 1.25, a: toPl(b), col: '225,232,255' }); S.fx.push({ type: 'spark', x: b.x, y: b.y, dir, t: 0.2, max: 0.2, dim: true }); return false; }   // 받아치기
+  if (b.parry > 0) { b.parry = 0; SND.play('block'); slamAt(b.x, b.y, b.stage === 4 ? 290 : 125, b.stage === 4 ? 0.3 : 0.25, 30, { arc: b.stage === 4 ? 1.4 : 1.25, a: toPl(b), col: '225,232,255' }); S.fx.push({ type: 'spark', x: b.x, y: b.y, dir, t: 0.2, max: 0.2, dim: true }); return false; }   // 받아치기
   if (b.stage === 9) { S.lightK = Math.min(1, (S.lightK ?? 1) + STAGE_CFG.blind.gain); burstParts(b.x, b.y, b.r, 6, '#fff0b0', 0.8, toPl(b) + Math.PI); }   // 때리면 빛을 되찾는다(빛 조각이 튀어나온다)
   if (S.enemies.some(e => e.kind === 'illusion')) S.enemies.forEach(e => { if (e.kind === 'illusion') { e.hp = 0; e.quiet = true; burstParts(e.x, e.y, e.r, 10, '#c8d0ff', 0.7); } });   // 진짜를 치면 환영이 깨진다
   return true;
@@ -279,6 +296,7 @@ function updateBossN(b, dt, d, toP) {
   if (b.groggy > 0) { b.groggy -= dt; if (b.groggy <= 0) { b.state = 'idle'; b.timer = 0.6; } return; }   // 화로가 꺼져 휘청인다
   if (b.state === 'roar') { if (b.timer <= 0) { b.state = 'idle'; b.timer = 0.4; } return; }
   for (const it of b.q) { it.t -= dt; if (it.t <= 0 && !it.done) { it.done = true; it.fn(b); } } b.q = b.q.filter(it => !it.done);
+  if (b.leap) { const L = b.leap; L.t += dt; const k = Math.min(1, L.t / L.d), e = k * k * (3 - 2 * k); b.x = L.x0 + (L.x - L.x0) * e; b.y = L.y0 + (L.y - L.y0) * e; b.z = Math.sin(Math.PI * Math.pow(k, 0.8)) * 210; b.invuln = Math.max(b.invuln, 0.05); if (k >= 1) { b.leap = null; b.z = 0; freeBody(b, b.r * 0.7); } return; }   // 처형: 하늘로 뛰었다 떨어진다
   if (b.moveT > 0) { b.moveT -= dt; const blocked = moveBody(b, b.vx * dt, b.vy * dt, b.r * 0.7);
     if (!b.hitDone && Math.hypot(p.x - b.x, p.y - b.y) < b.r + p.size / 2 && hitPlayer(b.dashDmg || 30, Math.atan2(b.vy, b.vx))) b.hitDone = true;
     if (blocked) b.moveT = 0; return; }
