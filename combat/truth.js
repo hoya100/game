@@ -4,9 +4,19 @@
 //  4단: 눈은 뜨지 않고 손이 한 번만 내려온다.
 'use strict';
 const TRUTH = { cast: 1.5, full: 100, hit: 1.5, hitGap: 0.12, kill: 6, just: 8, time: 12, cost: 0.15, delay: 0.16, fall: 0.3, dmg: 24, r: 62, echo: 0.6, one: 60 };
+const POW = {};   // 암흑신도 말고 다른 직업의 힘(powers.js)이 여기에 제 몫을 적는다: 쌓이는 법(rate)·열림·흐름·그림·음악 이름
 const TRUTH_OF = { 암흑신도: { name: '심연이 대답한다',
   4: '기술을 맞히고 쓰러뜨릴수록 기도가 쌓인다. 가득 찬 채 궁극기를 쓰면 심연에서 손 하나가 내려친다.',
-  5: '기도가 가득 찬 채 궁극기를 쓰면 등 뒤에 심연의 눈이 뜬다. 12초 동안 기술을 쓸 때마다 손이 내려와 같은 기술을 한 번 더 친다. 눈이 감기면 체력 15%를 거둬 간다(죽지는 않는다).' } };
+  5: '기도가 가득 찬 채 궁극기를 쓰면 등 뒤에 심연의 눈이 뜬다. 12초 동안 기술을 쓸 때마다 손이 내려와 같은 기술을 한 번 더 친다. 눈이 감기면 체력 15%를 거둬 간다(죽지는 않는다).' },
+  혈마도사: { name: '붉은 달이 찬다',
+    4: '피를 흘릴수록 달이 찬다. 보름이 된 채 궁극기를 쓰면 초승달 칼날이 하나 날아가고, 흘린 피가 조금 돌아온다.',
+    5: '피를 흘릴수록 달이 찬다. 보름이 된 채 궁극기를 쓰면 12초 동안 머리 위에 붉은 달이 뜬다. 기술을 쉬지 않고 쓸 수 있고 쓸 때마다 초승달 칼날이 날아간다. 대신 쓸 때마다 체력을 내고, 맞혀야 돌려받는다.' },
+  거인기사: { name: '성채가 일어선다',
+    4: '막고 맞을 때마다 돌이 쌓인다. 다 쌓인 채 궁극기를 쓰면 성채의 돌덩이가 적 위로 떨어진다.',
+    5: '막고 맞을 때마다 돌이 쌓인다. 다 쌓인 채 궁극기를 쓰면 12초 동안 성채를 짊어진 거인이 된다. 걸음마다 땅이 울려 적이 비틀거리고, 밀려나지 않으며, 기술을 쓰면 돌이 쏟아진다. 대신 느리고, 구르는 대신 땅을 구른다.' },
+  서리살수: { name: '숨이 멎은 순간',
+    4: '아슬아슬하게 피하고 곧바로 벨수록 숨이 얼어붙는다. 가득 찬 채 궁극기를 쓰면 1.2초 동안 나만 움직인다.',
+    5: '아슬아슬하게 피하고 곧바로 벨수록 숨이 얼어붙는다. 가득 찬 채 궁극기를 쓰면 5초 동안 나 말고 모두가 멎는다. 그동안 벤 자리는 서리로 남았다가, 숨을 내쉴 때 한꺼번에 터진다. 그 뒤 2초는 숨이 차서 구르지 못한다.' } };
 const truthDesc = (m, n) => { const q = m && TRUTH_OF[m[2]]; return q ? ` 진명의 힘 「${q.name}」: ${q[n]}` : ''; };
 const truthKey = () => { const m = aliasOn() && mix(); return m && TRUTH_OF[m[2]] ? m[2] : null; };
 // 구워 둔 그림(abyssdata.js)에서 한 칸씩 꺼낸다: 0~6 눈꺼풀, 7 눈알, 8~10 손
@@ -22,41 +32,44 @@ function ABYSS_ART() {
   return { ok, draw, hole, glow, smoke, icon, ctx: cv.getContext('2d') };
 }
 const TR = (() => {
-  const A = ABYSS_ART(), cl = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v, tr = () => S.truth || (S.truth = { pray: 0, t: 0, open: 0, hands: [], marks: [], gx: 0, gy: 0, ex: S.p.x, ey: S.p.y, hitT: -9, murT: 0, blink: 3, look: 0 });
-  const gain = n => { if (!truthKey()) return; const u = tr(); if (u.t > 0) return; const was = u.pray; u.pray = Math.min(TRUTH.full, u.pray + n); if (was < TRUTH.full && u.pray >= TRUTH.full) { u.murT = 2.6; u.ready = 1; SND.play('prayer', { k: 0.9, n: 11 }); } };
+  const A = ABYSS_ART(), cl = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v, tr = () => S.truth || (S.truth = { pray: 0, t: 0, open: 0, hands: [], marks: [], kind: truthKey(), max: TRUTH.time, gx: 0, gy: 0, ex: S.p.x, ey: S.p.y, hitT: -9, murT: 0, blink: 3, look: 0 });
+  const P = u => u && POW[u.kind], rate = (w, d) => { const q = POW[truthKey()]; return q ? q.rate[w] || 0 : d; }, trim = (u, q) => q && q.chant || 'prayer';
+  const gain = n => { if (!truthKey() || !(n > 0)) return; const u = tr(); if (u.t > 0) return; const was = u.pray; u.pray = Math.min(TRUTH.full, u.pray + n); if (was < TRUTH.full && u.pray >= TRUTH.full) { u.murT = 2.6; u.ready = 1; SND.play(trim(u, P(u)), { k: 0.9, n: 11 }); } };
   // ---- 언제 쌓이고 언제 열리는가 ----
-  const _hit = uqHit; uqHit = function (e, ch) { _hit(e, ch); const u = S.truth || (truthKey() ? tr() : null); if (u && !ch && S.t - u.hitT > TRUTH.hitGap) { u.hitT = S.t; gain(TRUTH.hit); } };
-  const _kill = uqKill; uqKill = function (e) { _kill(e); gain(TRUTH.kill * (e && e.weak ? 0.4 : 1)); };
-  const _just = justDodge; justDodge = function () { const was = S.p.justUsed; _just(); if (!was && S.p.justUsed) gain(TRUTH.just); };
-  const _act = tryAct; tryAct = function (id) { const c = S.p.casting, r = _act(id); if (id === 'ult' && !(c > 0) && S.p.casting > 0 && truthKey() && tr().pray >= TRUTH.full) { const u = tr(); u.call = 1; if (trueOn()) { S.p.casting = S.p.castMax = TRUTH.cast; S.p.invuln = Math.max(S.p.invuln, TRUTH.cast + 0.5); u.ex = S.p.x; u.ey = S.p.y; } SND.play('prayer', { k: 1.6, n: trueOn() ? 9 : 5 }); } return r; };   // 시전하는 동안 기도문을 왼다
-  const _rel = releaseUlt; releaseUlt = function () { const u = S.truth; if (!u || !u.call || !trueOn()) _rel(); else vq(0.75, () => { _rel(); S.ultT = 1.4; S.shake = CFG.feel.shakeUlt; });   // 눈이 먼저 뜨고, 그다음 궁극기가 나간다
-    if (!u || !u.call) return; u.call = 0; u.pray = 0; u.ready = 0; const fs = foesBy(S.p);
+  const _hit = uqHit; uqHit = function (e, ch) { _hit(e, ch); const u = S.truth || (truthKey() ? tr() : null); if (u && !ch && S.t - u.hitT > TRUTH.hitGap) { u.hitT = S.t; if (P(u) && P(u).hit) P(u).hit(u, e); gain(rate('hit', TRUTH.hit)); } };
+  const _kill = uqKill; uqKill = function (e) { _kill(e); gain(rate('kill', TRUTH.kill) * (e && e.weak ? 0.4 : 1)); };
+  const _just = justDodge; justDodge = function () { const was = S.p.justUsed; _just(); if (!was && S.p.justUsed) { const u = tr(); u.justT = S.t; gain(rate('just', TRUTH.just)); } };
+  const _hurt = hitPlayer; hitPlayer = function (d, dir, un) { const u = S.truth, q = P(u), p = S.p, h = p.hp, x = p.x, y = p.y; if (q && u.t > 0 && q.hurtMul) d *= q.hurtMul; const r = _hurt(d, dir, un); if (!truthKey()) return r; if (p.hp < h) { gain(rate('hurt', 0) * (h - p.hp) / p.maxHp); if (q && u.t > 0 && q.firm) { p.x = x; p.y = y; } } return r; };
+  const _grd = tryGuard; tryGuard = function (d) { const r = _grd(d); if (r && truthKey()) { const q = POW[truthKey()]; gain(rate('guard', 0)); if (q && q.guard) q.guard(tr()); } return r; };
+  const _act = tryAct; tryAct = function (id) { const c = S.p.casting, q0 = P(S.truth); if (q0 && q0.act) { const z = q0.act(S.truth, id); if (z != null) return z; } const k0 = S.p.atkCd, r = _act(id); if (q0 && q0.acted && S.truth.t > 0 && id === 'attack' && S.p.atkCd > k0 + 0.05) q0.acted(S.truth); if (id === 'ult' && !(c > 0) && S.p.casting > 0 && truthKey() && tr().pray >= TRUTH.full) { const u = tr(); u.kind = truthKey(); u.call = 1; const q = P(u), ct = q && q.cast || TRUTH.cast; if (trueOn()) { S.p.casting = S.p.castMax = ct; S.p.invuln = Math.max(S.p.invuln, ct + 0.5); u.ex = S.p.x; u.ey = S.p.y; } SND.play(q && q.call || 'prayer', { k: 1.6, n: trueOn() ? 9 : 5 }); } return r; };   // 시전하는 동안 기도문을 왼다
+  const _rel = releaseUlt; releaseUlt = function () { const u = S.truth; if (!u || !u.call || !trueOn()) _rel(); else vq(P(u) && P(u).wait || 0.75, () => { _rel(); S.ultT = 1.4; S.shake = CFG.feel.shakeUlt; });   // 눈이 먼저 뜨고, 그다음 궁극기가 나간다
+    if (!u || !u.call) return; u.call = 0; u.pray = 0; u.ready = 0; const fs = foesBy(S.p), q = P(u); if (q) { u.mini = !trueOn(); if (u.mini) q.small(u, fs); else { u.t = u.max = q.time; vq(0.01, () => { S.edge = null; }); q.start(u, fs); } return; }
     if (!trueOn()) { const e = fs[0]; strike(e ? e.x : S.p.x + Math.cos(S.p.face) * 130, e ? e.y : S.p.y + Math.sin(S.p.face) * 130, { w: 0.5, z: 1.1, dmg: TRUTH.one, R: 90, palm: true }); return; }
-    u.t = TRUTH.time; u.blink = 3.4; vq(0.01, () => { S.edge = null; }); SND.play('godEye'); kingSay(`${PROG.trueName[PROG.job]}, 네 기도를 들었다.`, 3);
+    u.t = u.max = TRUTH.time; u.blink = 3.4; vq(0.01, () => { S.edge = null; }); SND.play('godEye'); kingSay(`${PROG.trueName[PROG.job]}, 네 기도를 들었다.`, 3);
     fs.slice(0, 3).forEach((e, i) => strike(e.x, e.y, { w: 1.5 + i * 0.22, z: 1.05, dmg: TRUTH.dmg * 1.4, R: 80, e, palm: i === 2 || i === fs.length - 1 })); };
   // ---- 손: 떨어질 자리를 정해 두고, 닿는 순간 친다 ----
   // 손은 두 가지: 손톱으로 할퀴는 손과 손바닥으로 치는 손이 번갈아 내려온다
   function strike(x, y, o) { const u = tr(); u.nth = (u.nth || 0) + 1; if (o.palm ?? (u.nth % 2 === 0)) o = Object.assign({}, o, { palm: true, z: (o.z || 0.86) * 1.3, dmg: (o.dmg || TRUTH.dmg) * 1.2, R: (o.R || TRUTH.r) * 1.35, rot: (Math.random() - 0.5) * 0.12 }); u.hands.push(Object.assign({ x, y, t: -(o.w || 0), z: 0.86, dmg: TRUTH.dmg, R: TRUTH.r, flip: Math.random() < 0.5 ? -1 : 1, palm: false, rot: (Math.random() - 0.5) * 0.24, done: false }, o)); }
-  const _cast = castSkill; castSkill = function (i) { const was = S.skillCd[i], p = S.p, x = p.x, y = p.y; _cast(i); const u = S.truth; if (!u || !(u.t > 0) || was > 0 || !(S.skillCd[i] > 0)) return;
+  const _cast = castSkill; castSkill = function (i) { const was = S.skillCd[i], p = S.p, x = p.x, y = p.y; _cast(i); const u = S.truth; if (!u || !(u.t > 0) || was > 0 || !(S.skillCd[i] > 0)) return; if (P(u)) { if (P(u).skill) P(u).skill(u, i); return; }
     const s = LOADOUT.skills[i], e = nearest(620), dir = e ? Math.atan2(e.y - y, e.x - x) : p.face; strike(e ? e.x : x + Math.cos(dir) * 150, e ? e.y : y + Math.sin(dir) * 150, { w: TRUTH.delay, e, s, dir }); u.look = 0.5; };
   function land(h) { h.done = true; const n = S.fx.length, F = FUSE; FUSE = null; burst(h.x, h.y, h.R, h.dmg * skillDmgMul(), ['dark']);
     for (let j = S.fx.length - 1; j >= n; j--) if (S.fx[j].type === 'nova') S.fx.splice(j, 1);   // 흔한 터짐 대신 갈라진 바닥과 손톱자국
     SFX.crack(h.x, h.y, h.R * (h.palm ? 1.9 : 1.6), 'dark'); tr().marks.push({ x: h.x, y: h.y, t: 0, z: h.palm ? h.z : h.z * h.R / 62, f: h.flip, r: h.rot, palm: h.palm });
     if (h.s) { const el = h.s[1] === 'none' && sub() ? sub().el : h.s[1]; try { verbCast(h.s, el, skillDmgMul() * (slotMods(h.s).dmg || 1), slotMods(h.s))(h.x, h.y, h.dir, TRUTH.echo); } catch (e) { console.warn(e); } }
     FUSE = F; S.shake = Math.max(S.shake, h.palm ? 15 : 8 * h.z); S.hitstop = Math.max(S.hitstop || 0, h.palm ? 0.09 : 0.05); SND.play(h.palm ? 'godPalm' : 'godHand'); }
-  const _upd = updateSkills; updateSkills = function (dt) { _upd(dt); if (S.mode === 'dungeon' && !S.warm && truthKey() && SND.ready) { S.warm = 1; if (trueOn()) MUS.warm(); SND.warm([['prayer', { k: 1.6, n: trueOn() ? 9 : 5 }], ['godPalm'], ['ult'], ['ultCharge'], ...(trueOn() ? [['godEye'], ['godHand'], ['godShut'], ['burst', { el: 'dark', k: 0.5 }]] : [])]); } const u = S.truth; if (!u) return; const p = S.p;
+  const _upd = updateSkills; updateSkills = function (dt) { _upd(dt); if (S.mode === 'dungeon' && !S.warm && truthKey() && SND.ready) { S.warm = 1; const q = POW[truthKey()]; if (trueOn()) MUS.warm(q ? q.mus : 'hymn'); SND.warm(q ? q.warm.map(k => [k]) : [['prayer', { k: 1.6, n: trueOn() ? 9 : 5 }], ['godPalm'], ['ult'], ['ultCharge'], ...(trueOn() ? [['godEye'], ['godHand'], ['godShut'], ['burst', { el: 'dark', k: 0.5 }]] : [])]); } const u = S.truth; if (!u) return; const p = S.p, Q = P(u);
     for (const h of u.hands) { if (!h.done && h.e && h.e.hp > 0 && h.t < TRUTH.fall * 0.5) { h.x += (h.e.x - h.x) * Math.min(1, dt * 14); h.y += (h.e.y - h.y) * Math.min(1, dt * 14); } h.t += dt; if (!h.done && h.t >= TRUTH.fall) land(h); } u.hands = u.hands.filter(h => h.t < TRUTH.fall + 0.95);
     u.ex += (p.x - u.ex) * Math.min(1, dt * 3.2); u.ey += (p.y - u.ey) * Math.min(1, dt * 3.2); if (Math.hypot(p.x - u.ex, p.y - u.ey) > 300) { u.ex = p.x; u.ey = p.y; }
-    u.look -= dt; u.blink -= dt; if (u.blink < -0.24) u.blink = 2.6 + Math.random() * 3;
+    if (Q) Q.upd(u, dt); u.look -= dt; u.blink -= dt; if (u.blink < -0.24) u.blink = 2.6 + Math.random() * 3;
     const e = nearest(700), a = e ? Math.atan2(e.y - (u.ey - 132), e.x - u.ex) : Math.sin(S.t * 0.7) * 2, r = e ? 1 : 0.5; u.gx += (Math.cos(a) * 15 * r - u.gx) * Math.min(1, dt * (u.look > 0 ? 16 : 5)); u.gy += (Math.sin(a) * 8 * r - u.gy) * Math.min(1, dt * (u.look > 0 ? 16 : 5));
     for (const m of u.marks) m.t += dt; u.marks = u.marks.filter(m => m.t < 2.4);
     if (u.call && p.casting > 0 && trueOn()) u.open = Math.min(0.34, u.open + dt * 0.3);   // 외는 동안 감긴 눈이 어둠에서 떠오른다
-    else if (u.t > 0) { u.t -= dt; u.open = Math.min(1, u.open + dt * 1.5); if (u.t <= 0) { u.t = 0; SND.play('godShut'); if (!S.over) { const c = Math.min(p.hp - 1, p.maxHp * TRUTH.cost); if (c > 0) p.hp -= c; S.edge = { kind: 'hurt', t: 0.35, max: 0.35 }; } } }
-    else { u.open = Math.max(0, u.open - dt * 1.8); if (u.pray >= TRUTH.full && S.mode === 'dungeon' && (u.murT -= dt) <= 0) { u.murT = 4.2; SND.play('prayer', { k: 0.42, n: 12 }); } } };   // 가득 차면 낮게 중얼거린다
+    else if (u.t > 0) { u.t -= dt; u.open = Math.min(1, u.open + dt * 1.5); if (u.t <= 0 && Q) { u.t = 0; Q.end(u); } else if (u.t <= 0) { u.t = 0; SND.play('godShut'); if (!S.over) { const c = Math.min(p.hp - 1, p.maxHp * TRUTH.cost); if (c > 0) p.hp -= c; S.edge = { kind: 'hurt', t: 0.35, max: 0.35 }; } } }
+    else { u.open = Math.max(0, u.open - dt * 1.8); if (u.pray >= TRUTH.full && S.mode === 'dungeon' && (u.murT -= dt) <= 0) { u.murT = 4.2; SND.play(trim(u, Q), { k: 0.42, n: 12 }); } } };   // 가득 차면 낮게 중얼거린다
   // ---- 그리기 ----
   const lidF = u => { let o = u.open < 1 ? cl((u.open - 0.34) / 0.66) : 1; o = o * o * (3 - 2 * o); if (u.t > 0 && u.blink < 0) o *= 1 - 0.85 * Math.sin(Math.min(1, -u.blink / 0.24) * 3.1416); return Math.round(o * 6); };
   const PALM = [[2.86, 92], [2.3, 92], [1.72, 86], [1.16, 90], [0.5, 90]], MARK = [[-46, -14, -14, 26, 3.6], [-22, -30, -5, 32, 4.4], [6, -32, 6, 34, 4.6], [31, -24, 15, 28, 4], [50, -4, 22, 24, 3.2]];
-  const _floor = drawStageFloor; drawStageFloor = function (g) { _floor(g); const u = S.truth; if (!u) return;
+  const _floor = drawStageFloor; drawStageFloor = function (g) { _floor(g); const u = S.truth; if (!u) return; if (P(u)) { P(u).floor(g, u); return; }
     if (u.open > 0) { const p = S.p, k = u.open; g.globalAlpha = 0.42 * k; g.fillStyle = '#05030b'; g.fillRect(p.x - 1200, p.y - 1200, 2400, 2400); g.globalAlpha = 0.34 * k * (0.9 + 0.1 * Math.sin(S.t * 2.1)); g.globalCompositeOperation = 'lighter'; g.drawImage(A.glow(), p.x - 250, p.y - 250, 500, 500); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; }   // 던전의 빛이 죽고 눈 아래만 보랏빛이 고인다
     for (const m of u.marks) { const k = 1 - m.t / 2.4, z = m.z; g.save(); g.translate(m.x, m.y); g.rotate(m.r); g.scale(m.f * z, z); if (m.palm) { g.globalAlpha = cl(k * 2) * 0.8; g.fillStyle = '#030206'; g.beginPath(); g.ellipse(0, 2, 46, 34, 0, 0, 7); g.fill(); for (const [a, l] of PALM) { const c = Math.cos(a), s = Math.sin(a) * 1.25; g.beginPath(); g.moveTo(c * 30 - s * 8, s * 30 + c * 8); g.lineTo(c * l, s * l); g.lineTo(c * 30 + s * 8, s * 30 - c * 8); g.fill(); } g.restore(); g.globalAlpha = 1; continue; }   // 손바닥 자국
       for (const [x0, y0, x1, y1, w] of MARK) { const L = cl(m.t * 9); g.globalAlpha = cl(k * 2) * 0.9; for (const [c, q, o] of [['#020104', w, 0], ['#5a3fa0', w * 0.34, 1]]) { if (o) g.globalAlpha = cl(k * 1.6 - 0.5) * 0.75; g.fillStyle = c; const X = x0 + (x1 - x0) * L, Y = y0 + (y1 - y0) * L, n = Math.hypot(X - x0, Y - y0) || 1, nx = -(Y - y0) / n * q, ny = (X - x0) / n * q, mx = (x0 + X) / 2, my = (y0 + Y) / 2; g.beginPath(); g.moveTo(x0, y0); g.lineTo(mx + nx, my + ny); g.lineTo(X, Y); g.lineTo(mx - nx * 0.7, my - ny * 0.7); g.fill(); } } g.restore(); g.globalAlpha = 1; }   // 손톱이 긁고 간 자국
@@ -77,12 +90,12 @@ const TR = (() => {
     if (a > 0.4) for (let i = 0; i < 3; i++) { const k = cl((a - 0.4) / 0.5), s = 70 + k * 50; g.globalAlpha = Math.sin(k * 3.1416) * 0.7; g.drawImage(A.smoke(i), h.x - s / 2 + (i - 1) * 24, h.y - 70 - i * 26 - k * 40 - s / 2, s, s); }
     g.save(); g.translate(h.x, h.y + 10 - up); g.rotate(h.rot); g.scale(h.flip * z, z * (a > 0 && a < 0.07 ? (h.palm ? 0.86 : 0.93) : 1)); if (q < 1 && q > 0.3) for (let i = 2; i > 0; i--) { g.globalAlpha = al * 0.16 * (3 - i); A.draw(g, B0, -120, Y0 - i * 26); } g.globalAlpha = al; A.draw(g, B0 + f, -120, Y0); g.restore(); g.globalAlpha = 1; g.imageSmoothingEnabled = sm; }
   const backY = u => { for (let y = u.ey; y > u.ey - 400; y -= 20) if (hitsWall(u.ex, y, 2)) return Math.max(u.ey - 150, (Math.floor(y / TILE) + 1) * TILE - 0.4); return u.ey - 150; };   // 위쪽 벽 바로 앞: 벽에 눈이 잘리지 않고, 적은 가리지 않는다
-  const _fallen = drawFallen; drawFallen = function (list) { _fallen(list); const u = S.truth; if (!u) return; if (u.open > 0) list.push({ y: backY(u), f: () => eye(ctxOf(), u) }); };
-  const _fx = FX2.draw; FX2.draw = function (g) { _fx(g); const u = S.truth; if (u) for (const h of u.hands.slice().sort((a, b) => a.y - b.y)) hand(g, h); };   // 손은 터지는 빛 위에
+  const _fallen = drawFallen; drawFallen = function (list) { _fallen(list); const u = S.truth; if (!u) return; if (P(u)) { P(u).list(list, u, ctxOf()); return; } if (u.open > 0) list.push({ y: backY(u), f: () => eye(ctxOf(), u) }); };
+  const _fx = FX2.draw; FX2.draw = function (g) { const u = S.truth, q = P(u); if (q && q.wash) q.wash(g, u); _fx(g); if (q) q.over(g, u); else if (u) for (const h of u.hands.slice().sort((a, b) => a.y - b.y)) hand(g, h); };   // 손은 터지는 빛 위에
   const ctxOf = () => A.ctx;
   // 궁극기 단추: 테두리를 따라 기도가 차고, 위의 눈이 조금씩 뜬다
-  const _glyph = HUD.glyph; HUD.glyph = function (g, id, x, y, r, ...o) { _glyph(g, id, x, y, r, ...o); if (id !== 'ult' || !truthKey() || S.mode === 'town') return; const u = tr(), on = u.t > 0, k = on ? u.t / TRUTH.time : u.pray / TRUTH.full, full = on || k >= 1, ga = g.globalAlpha;
-    g.lineWidth = 3; g.strokeStyle = 'rgba(8,5,14,.85)'; g.beginPath(); g.arc(x, y, r + 5, 0, 7); g.stroke(); g.strokeStyle = full ? '#a48cdc' : '#5f489c'; g.beginPath(); g.arc(x, y, r + 5, -1.5708, -1.5708 + 6.2832 * k); g.stroke();
-    if (A.ok()) { const w = r * 1.7, f = on ? 6 : Math.min(6, Math.floor(k * 6)), X = x - w / 2, Y = y - r - w * 0.6; g.drawImage(A.icon(f), X, Y + (full ? Math.sin(S.t * 3) * 0.8 : 0), w, w); } g.globalAlpha = ga; };
-  return { gain, tr, A };
+  const _glyph = HUD.glyph; HUD.glyph = function (g, id, x, y, r, ...o) { _glyph(g, id, x, y, r, ...o); if (id !== 'ult' || !truthKey() || S.mode === 'town') return; const u = tr(), q = POW[truthKey()], on = u.t > 0, k = on ? u.t / u.max : u.pray / TRUTH.full, full = on || k >= 1, ga = g.globalAlpha;
+    g.lineWidth = 3; g.strokeStyle = 'rgba(8,5,14,.85)'; g.beginPath(); g.arc(x, y, r + 5, 0, 7); g.stroke(); g.strokeStyle = q ? q.ring[full ? 1 : 0] : full ? '#a48cdc' : '#5f489c'; g.beginPath(); g.arc(x, y, r + 5, -1.5708, -1.5708 + 6.2832 * k); g.stroke();
+    if (q) { const w = r * 1.5; q.icon(g, x, y - r - w * 0.22 + (full ? Math.sin(S.t * 3) * 0.8 : 0), w, on ? 1 : k, on); } else if (A.ok()) { const w = r * 1.7, f = on ? 6 : Math.min(6, Math.floor(k * 6)), X = x - w / 2, Y = y - r - w * 0.6; g.drawImage(A.icon(f), X, Y + (full ? Math.sin(S.t * 3) * 0.8 : 0), w, w); } g.globalAlpha = ga; };
+  return { gain, tr, A, P, backY };
 })();

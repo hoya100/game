@@ -56,11 +56,12 @@ const areaMul = () => (AREA[PROG.job] || AREA.other)[areaTier()] * (1 + gearRune
 const areaUlt = () => 1 + (areaMul() - 1) * 0.35, areaShot = () => 1 + (areaMul() - 1) * 0.5;
 const ultMulNow = () => SKILL_CFG.ultMul * tierMul('ult') * (1 + gearRune('ember') / 100 + (hasRelic('flint') ? 0.08 : 0)) * (gearHas(10) ? 1.25 : 1) * (uqOn('암흑신도') ? 1.35 : 1);
 const T = (job, lv, opt) => PROG.job === job && (PROG.train[job] || {})[lv] === opt && jobLv(job) >= LVS.train[lv];
-const nextHitMul = () => CFG.just.nextHit, lvPow = () => 1 + JOB_CFG.powPer * (curLv() - 1), atkDmgMul = () => tierMul('atk') * lvPow() * gearPow();
+const nextHitMul = () => CFG.just.nextHit, lvPow = () => 1 + JOB_CFG.powPer * (curLv() - 1), atkDmgMul = () => truMul('atk') * tierMul('atk') * lvPow() * gearPow();
 const maxHp = () => Math.round(CFG.player.hp * (curJob().hpMul || 1) * tierMul('hp')) + (T('knight', 10, 'a') ? 30 : 0) + (T(PROG.job, 15, 'a') && PROG.job !== 'summoner' ? 40 : 0) + relicHp() + JOB_CFG.hpPer * (curLv() - 1) + gearRune('life'), ultCut = () => T('knight', 10, 'b') ? 30 : CFG.just.ultCut;
-const rangedMul = () => 1, skillDmgMul = () => (PROG.job === 'mage' ? 1 : 1.2) * (mix() ? MIX_CFG.skillMul : 1) * tierMul('skill') * lvPow() * gearPow();   // 성질 없는 직업은 스킬 위력 +20%
+const truMul = k => S && S.truth && S.truth.t > 0 && POW[S.truth.kind] ? POW[S.truth.kind][k] || 1 : 1;   // 진명의 힘이 켜진 동안만
+const rangedMul = () => 1, skillDmgMul = () => truMul('skillMul') * (PROG.job === 'mage' ? 1 : 1.2) * (mix() ? MIX_CFG.skillMul : 1) * tierMul('skill') * lvPow() * gearPow();   // 성질 없는 직업은 스킬 위력 +20%
 const ultCast = () => T('mage', 10, 'a') ? 0.4 : CFG.ult.cast, rangedCount = () => T('mage', 10, 'b') ? 2 : 1;
-const critChance = A => (A.crit || 0) + (isSub('blade') ? SUB_CFG.bladeCrit : 0) + gearRune('edge') / 100 + (hasRelic('nail') ? 0.04 : 0) + (hasRelic('string') ? 0.06 : 0), moveMul = () => tierMul('move') * (1 + gearRune('step') / 100 + (hasRelic('candle') ? 0.04 : 0)) * (S && S.mode === 'dungeon' && !S.enemies.length ? 1.25 : 1);   // 적이 없으면 넓은 길을 조금 빨리 걷는다
+const critChance = A => (A.crit || 0) + (isSub('blade') ? SUB_CFG.bladeCrit : 0) + gearRune('edge') / 100 + (hasRelic('nail') ? 0.04 : 0) + (hasRelic('string') ? 0.06 : 0), moveMul = () => truMul('move') * tierMul('move') * (1 + gearRune('step') / 100 + (hasRelic('candle') ? 0.04 : 0)) * (S && S.mode === 'dungeon' && !S.enemies.length ? 1.25 : 1);   // 적이 없으면 넓은 길을 조금 빨리 걷는다
 const iframeMul = () => (T('rogue', 10, 'a') ? 1.5 : 1) * (awk('stam') ? AWAKEN.stam.iframe : 1), atkCdMul = () => (T('rogue', 10, 'b') ? 0.7 : 1) * (isSub('blade') ? SUB_CFG.bladeCd : 1) * (uqOn('정령검사') ? 0.83 : 1);
 // 1차 전직 상시 효과: 광전사(잃은 체력만큼 위력), 암살자(회피 직후 위력), 수호기사(받는 피해 감소)
 const subDmgMul = () => relicDmg() * weakMul() * (isSub('berserk') ? 1 + SUB_CFG.bloodMax * Math.max(0, 1 - S.p.hp / S.p.maxHp) : 1) * (isSub('assassin') && S.p.dodgeAge < SUB_CFG.shadowTime ? SUB_CFG.shadowMul : 1);

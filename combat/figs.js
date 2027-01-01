@@ -162,7 +162,7 @@ const _v11player = ART.player;
 ART.player = function (g, p, K) {
   const f = p === S.p ? heroFig() : null; if (!f || !f.ok) return _v11player(g, p, K);
   const q = FIG.heroPose(p, f), y = p.y + p.size / 2 + 5 - (q.bob || 0), ga = g.globalAlpha; if (p.invuln > 0 && p.dodging > 0) g.globalAlpha = ga * 0.72;
-  FIG.body(g, f, q.f, p.x, y, { flip: q.flip, white: p.hurt > CFG.hurtInvuln - 0.09 }); g.globalAlpha = ga;
+  FIG.body(g, f, q.f, p.x, y, { s: bigK(), flip: q.flip, white: p.hurt > CFG.hurtInvuln - 0.09 }); g.globalAlpha = ga;
 };
 const _v11shatter = ART.shatter;
 ART.shatter = function (g, p, t) { const f = heroFig(); if (!f.ok) return _v11shatter(g, p, t); const q = FIG.heroPose(p, f); FIG.body(g, f, q.f, p.x, p.y + p.size / 2 + 5, { flip: q.flip, white: t < 0.07 }); };
@@ -202,7 +202,7 @@ ART.rim = function (g, e, P) {
   FIG.halo(g, f, q.f, e.x, figFoot(e, P) - (e.hp > 0 && e.z || 0), { flip: q.flip, s: boss ? BOSS_S : 1.05, fine: boss, k: k * (e.kind === 'boss' ? bossAlpha(e) : 1), ph: q.ph });
 };
 function figGlow(g) {   // 주인공·소환수·쓰러지는 적
-  if (!S.finish && S.p && !(S.stealth > 0)) { const f = heroFig(), p = S.p, q = FIG.of(p); if (f.ok && q.f && !(S.over === 'dead' && S.endT > 0.6)) { const lift = p.leap ? 30 * Math.sin(Math.PI * Math.min(1, p.leap.t / p.leap.max || 0)) : q.bob || 0; standT(p.x, p.y, p.size / 2 + lift); FIG.halo(g, f, q.f, p.x, p.y + p.size / 2 + 5, { flip: q.flip, fine: true, k: 0.85 + (p.casting > 0 ? 0.9 * (1 - p.casting / p.castMax) : 0) + (p.empower ? 0.4 : 0) }); } }
+  if (!S.finish && S.p && !(S.stealth > 0)) { const f = heroFig(), p = S.p, q = FIG.of(p); if (f.ok && q.f && !(S.over === 'dead' && S.endT > 0.6)) { const lift = p.leap ? 30 * Math.sin(Math.PI * Math.min(1, p.leap.t / p.leap.max || 0)) : q.bob || 0; standT(p.x, p.y, p.size / 2 + lift); FIG.halo(g, f, q.f, p.x, p.y + p.size / 2 + 5, { s: bigK(), flip: q.flip, fine: true, k: 0.85 + (p.casting > 0 ? 0.9 * (1 - p.casting / p.castMax) : 0) + (p.empower ? 0.4 : 0) }); } }
   if (!S.colossus && !S.march) for (const s of [S.golem, ...(S.summons || [])]) { if (!s) continue; const D = FIG.sumOf(s), f = D && FIG.load(D[0]), q = FIG.of(s); if (!f || !f.ok || !q.f || q.gy == null) continue; const R = s === S.golem ? guardR(s) : SUMMON.kinds[s.kind].R * (s.big || 1) + 1; standT(s.x, s.y, R); FIG.halo(g, f, q.f, s.x, q.gy, { flip: q.flip, s: q.k, k: 0.7, ph: q.ph }); }
 }
 // ---- 쓰러지는 몸: 무릎이 꺾이고 재가 되어 사라진다 ----
