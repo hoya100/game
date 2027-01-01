@@ -27,6 +27,7 @@ const RUNE = {
   edge:   { name: '칼날', g: '1000101001001010001000101010010001', v: [4, 7],  d: v => `기본 공격 치명타 +${v}%`, c: '#f0f0ff' },
   ward:   { name: '지킴', g: '0010001010100011000101010001000010', v: [2, 4],  d: v => `받는 피해 -${v}%`, c: '#d8c080' },
   thirst: { name: '갈증', g: '1111100010001000111000010001001111', v: [1, 2],  d: v => `적을 쓰러뜨리면 체력 +${v}`, c: '#d05a8a' },
+  reach:  { name: '울림', g: '01110100010010001110001001000101110', v: [5, 8], d: v => `기술 범위 +${v}%`, c: '#c8a0ff' },
   ember:  { name: '불씨', g: '1000101010001000010001010100011111', v: [6, 10], d: v => `궁극기 위력 +${v}%`, c: '#ffb050' } };
 // ---------------- 지닌 것 ----------------
 PROG.gear = PROG.gear || { items: [], eq: {}, n: 0 };
@@ -120,7 +121,7 @@ function circleArt() {
   if (_gearArt.has('circle')) return _gearArt.get('circle'); const n = 132, c = document.createElement('canvas'); c.width = c.height = n; const d = c.getContext('2d'), o = n / 2, ring = (R, col, dash) => { for (let i = 0; i < R * 6.3; i++) { if (dash && i % dash[0] >= dash[1]) continue; const a = i / R; d.fillStyle = col; d.fillRect(Math.round(o + Math.cos(a) * R), Math.round(o + Math.sin(a) * R), 1, 1); } };
   ring(63, '#8a6e38'); ring(61, '#4a3a20', [5, 3]); ring(46, '#8a6e38'); ring(44, '#5a4828', [3, 1]);
   for (const f of [0, 1]) for (let i = 0; i < 4; i++) { const a = f * 0.785 + i * 1.5708, b = a + 1.5708; for (let q = 0; q <= 62; q++) { const x = Math.cos(a) * 44 * (1 - q / 62) + Math.cos(b) * 44 * q / 62, y = Math.sin(a) * 44 * (1 - q / 62) + Math.sin(b) * 44 * q / 62; d.fillStyle = f ? '#4a3a20' : '#6a5630'; d.fillRect(Math.round(o + x), Math.round(o + y), 1, 1); } }
-  Object.keys(RUNE).forEach((id, i) => { const a = i / 8 * 6.283, x = Math.round(o + Math.cos(a) * 54), y = Math.round(o + Math.sin(a) * 54); [...RUNE[id].g].forEach((v, j) => { if (v === '1') { d.fillStyle = '#e8c878'; d.fillRect(x - 2 + j % 5, y - 3 + (j / 5 | 0), 1, 1); } }); });
+  Object.keys(RUNE).forEach((id, i) => { const a = i / Object.keys(RUNE).length * 6.283, x = Math.round(o + Math.cos(a) * 54), y = Math.round(o + Math.sin(a) * 54); [...RUNE[id].g].forEach((v, j) => { if (v === '1') { d.fillStyle = '#e8c878'; d.fillRect(x - 2 + j % 5, y - 3 + (j / 5 | 0), 1, 1); } }); });
   _gearArt.set('circle', c); return c;
 }
 

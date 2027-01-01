@@ -197,17 +197,17 @@ function shrineNodes() {
   // 전직(2단 → 3단 섞임 → 4단 별칭 → 5단 진명)
   const tier = !u ? '전직' : trueOn() ? '5단 · 진명' : aliasOn() ? '4단 · 별칭' : m ? '3단 · 섞인 직업' : '2단 · 전직';
   add('sub', { hex: true, title: u ? sub().name : '전직', cap: tier, got: !!u, open: !u && lv >= LVS.sub, color: u ? ELEMENTS[sub().el].color : '#8a7c5c',
-    desc: u ? `${ELEMENTS[sub().el].name} 속성이 모든 기술에 깃든다.` : '네 갈래 길 가운데 하나를 걷는다. 고른 길은 되돌릴 수 없고, 그 길의 속성이 모든 기술에 깃든다.',
+    desc: u ? `${ELEMENTS[sub().el].name} 속성이 모든 기술에 깃든다. 기술 범위 ${areaPct(1)}.` : '네 갈래 길 가운데 하나를 걷는다. 고른 길은 되돌릴 수 없고, 그 길의 속성이 모든 기술에 깃든다.',
     need: needLv(LVS.sub), pick: !u && lv >= LVS.sub ? SUBS[j].map(o => ({ key: 'sub:' + o.id, name: o.name, sub: ELEMENTS[o.el].name, desc: o.desc })) : null });
   add('sp', { icon: 'passive', els: [u ? u.el : 'none'], title: u ? u.name + '의 힘' : '전직의 힘', cap: '전직 패시브', got: !!u, desc: u ? u.desc + '.' : '길을 고르면 그 길의 힘이 깃든다.', need: '먼저 전직해야 한다' });
-  add('mx', { icon: 'mixn', els: [m ? m[3] : 'none'], title: '섞인 피', cap: '3단', got: !!m, desc: '두 직업의 힘을 모두 갖는다. 기술 위력 +15%. 섞은 직업의 기술도 쓸 수 있다.',
+  add('mx', { icon: 'mixn', els: [m ? m[3] : 'none'], title: '섞인 피', cap: '3단', got: !!m, desc: '두 직업의 힘을 모두 갖는다. 기술 위력 +15%, 범위 ' + areaPct(2) + '. 섞은 직업의 기술도 쓸 수 있다.',
     need: u ? `Lv${MIX_CFG.lv}과 다른 길의 전직서가 필요하다. 전직서는 보스가 남긴다` : '먼저 전직해야 한다' });
   const B = m ? BOSSES[m[5]] : null;
   add('aw', { icon: 'awaken', els: [m ? m[3] : 'none'], title: m ? `별칭: ${m[4]}` : '별칭', cap: '4단 · 각성', got: aliasOn(), open: canAlias(),
-    desc: (m ? `각성: ${AWAKEN[AWAKEN_OF[m[2]]].desc}. ` : '') + `몸이 진화한다. ${tierDesc(NAME_CFG.tier4)}.`,
+    desc: (m ? `각성: ${AWAKEN[AWAKEN_OF[m[2]]].desc}. ` : '') + `몸이 진화한다. ${tierDesc(NAME_CFG.tier4)}, 기술 범위 ${areaPct(3)}.`,
     need: m ? `Lv${NAME_CFG.aliasLv}와 ${B.name}의 이름 조각이 필요하다` : '먼저 섞여야 한다', alias: canAlias() });
   add('tn', { icon: 'name', els: [m ? m[3] : 'none'], title: trueOn() ? '진명: ' + PROG.trueName[j] : '진명', cap: '5단', got: trueOn(), open: aliasOn() && !trueOn(),
-    desc: `별칭 앞부분을 스스로 짓는다. 한 번 지으면 바꿀 수 없다. 다시 진화한다: ${tierDesc(NAME_CFG.tier5)}. 던전에서 한 번, 죽음을 버티고 일어선다.`,
+    desc: `별칭 앞부분을 스스로 짓는다. 한 번 지으면 바꿀 수 없다. 다시 진화한다: ${tierDesc(NAME_CFG.tier5)}, 기술 범위 ${areaPct(4)}. 던전에서 한 번, 죽음을 버티고 일어선다.`,
     need: '먼저 별칭을 얻어야 한다', name: aliasOn() && !trueOn() });
   // 섞은 직업
   const opts = u && !m ? PROG.scrolls.map(s => [s, mixFor(u.id, s)]).filter(x => x[1]) : [];
@@ -257,6 +257,7 @@ function renderShrine() {
   if (inp) { SH.querySelectorAll('[data-sug]').forEach(b => b.onclick = () => { inp.value = b.dataset.sug; });
     SH.querySelector('[data-true]').onclick = () => { const v = inp.value.trim().slice(0, NAME_CFG.maxLen); if (!v || !aliasOn()) return; PROG.trueName[j] = v; saveProg(); SND.play('level'); renderShrine(); }; }
 }
+const areaPct = i => `+${Math.round(((AREA[PROG.job] || AREA.other)[i] - 1) * 100)}%`;   // 처음과 견준 범위
 const tierDesc = t => PROG.job === 'summoner' ? `계약 칸 +1, 체력(소환수도) +${Math.round((t.hp - 1) * 100)}%, 궁극기 +${Math.round((t.ult - 1) * 100)}%, 쿨 -${Math.round((1 - t.cd) * 100)}%, 이동 +${Math.round((t.move - 1) * 100)}%` : `체력 +${Math.round((t.hp - 1) * 100)}%, 공격 +${Math.round((t.atk - 1) * 100)}%, 기술 +${Math.round((t.skill - 1) * 100)}%, 궁극기 +${Math.round((t.ult - 1) * 100)}%, 쿨 -${Math.round((1 - t.cd) * 100)}%, 이동 +${Math.round((t.move - 1) * 100)}%`;
 const esc = t => String(t).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 function openShrine() { if (!PROG.job) return openCreate(); S.paused = true; shSel = null; shPend = null; renderShrine(); SH.style.display = 'flex'; }
