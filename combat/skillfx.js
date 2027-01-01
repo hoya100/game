@@ -354,5 +354,5 @@ const SFX = (() => {
     q(dagger); q(star); q(sword); q(() => fistS('stone')); }
   const _u2 = update; update = function (dt) { _u2(dt); if (Q.length) { const t = performance.now(); while (Q.length && performance.now() - t < 5) { try { Q.shift()(); } catch (e) {} } } };
   const _r2 = enterRoom; enterRoom = function (i) { const r = _r2(i); S.sfx = []; try { prep(); } catch (e) {} return r; };
-  return { boom, slash, shot, up, ring, decal, circ, hit, thrust, puff, shield, matOf, prep, MAT, left: () => Q.length };
+  return { boom, slash, shot, up, ring, decal, circ, hit, thrust, puff, shield, matOf, prep, MAT, crack: (x, y, R, m) => add({ k: 'ground', x, y, R, m, max: 2.2 }), left: () => Q.length };
 })();

@@ -1,7 +1,7 @@
 // v12.1 무기 그림을 벼리는 도구: 덩어리(날, 관, 공, 판)를 높이로 쌓으면 빛·그늘·닳은 모서리·빛나는 금이 저절로 붙는다. 120×120 도트
 'use strict';
-const SMITH = (() => {
-  const N = 120, RN = 11, cl = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v, hx = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)), mix3 = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+const smithOf = N => {   // N = 그림 한 변의 도트 수(무기 120, 심연의 눈처럼 큰 것은 240)
+  const RN = 11, cl = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v, hx = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)), mix3 = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
   const hash = (x, y, s) => { const v = Math.sin(x * 127.1 + y * 311.7 + s * 74.7) * 43758.5453; return v - Math.floor(v); };
   const vn = (x, y, s = 0) => { const i = Math.floor(x), j = Math.floor(y); let u = x - i, v = y - j; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v); const a = hash(i, j, s), b = hash(i + 1, j, s), c = hash(i, j + 1, s), d = hash(i + 1, j + 1, s); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; };
   const rng = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
@@ -36,8 +36,8 @@ const SMITH = (() => {
     ring(u, v, r, w, m, { z = 0, ry = r, a0 = 0, a1 = 7, tex } = {}) { return this.each(u - r - w, v - ry - w, u + r + w, v + ry + w, (a, b, i) => { const X = a - u, Y = (b - v) * r / ry, d = Math.hypot(X, Y) - r; let t = Math.atan2(Y, X); if (t < a0) t += 6.2832; if (Math.abs(d) <= w && t >= a0 && t <= a1) this.set(i, z + Math.sqrt(w * w - d * d), m, tex ? tex(t, d) : 0); }); }
     // 이미 있는 몸을 깎거나(음수) 돋운다 / 잘라 낸다 / 다른 재질로 덮는다
     carve(P, w, dz, a = 0) { const X = P.map(p => p[0]), Y = P.map(p => p[1]), W = typeof w === 'function' ? w : () => w, mw = typeof w === 'function' ? Math.max(W(0), W(0.5), W(1)) : w; return this.each(Math.min(...X) - mw, Math.min(...Y) - mw, Math.max(...X) + mw, Math.max(...Y) + mw, (u, v, i) => { if (this.Z[i] < -90) return; let e = 1e9, s = 0; for (let k = 1; k < P.length; k++) { const A = P[k - 1], C = P[k], dx = C[0] - A[0], dy = C[1] - A[1], t = cl(((u - A[0]) * dx + (v - A[1]) * dy) / (dx * dx + dy * dy || 1)), q = Math.hypot(u - A[0] - dx * t, v - A[1] - dy * t); if (q < e) { e = q; s = (k - 1 + t) / (P.length - 1); } } const q = W(s); if (e < q) { const t = 1 - e / q; this.Z[i] += dz * Math.min(1, t * 2); this.A[i] += a * Math.min(1, t * 2); } }); }
-    cut(f) { const P = Array.isArray(f) ? f : 0; return this.each(-60, -110, 180, 180, (u, v, i) => { if (this.Z[i] > -90 && (P ? sdf(P, u, v) > 0 : f(u, v))) { this.Z[i] = -99; this.M[i] = null; this.E[i * 3] = this.E[i * 3 + 1] = this.E[i * 3 + 2] = 0; } }); }
-    coat(m, f, dz = 0) { return this.each(-60, -110, 180, 180, (u, v, i) => { if (this.Z[i] > -90) { const q = f(u, v, this.M[i], this.Z[i], this.A[i]); if (q) { this.M[i] = m; this.Z[i] += dz * (q === true ? 1 : q); } } }); }
+    cut(f) { const P = Array.isArray(f) ? f : 0; return this.each(-N / 2, -N * 0.92, N * 1.5, N * 1.5, (u, v, i) => { if (this.Z[i] > -90 && (P ? sdf(P, u, v) > 0 : f(u, v))) { this.Z[i] = -99; this.M[i] = null; this.E[i * 3] = this.E[i * 3 + 1] = this.E[i * 3 + 2] = 0; } }); }
+    coat(m, f, dz = 0) { return this.each(-N / 2, -N * 0.92, N * 1.5, N * 1.5, (u, v, i) => { if (this.Z[i] > -90) { const q = f(u, v, this.M[i], this.Z[i], this.A[i]); if (q) { this.M[i] = m; this.Z[i] += dz * (q === true ? 1 : q); } } }); }
     // 빛: 금처럼 난 길, 점. core = 그 자리의 색까지 바꾼다
     glow(P, c, w = 0.8, k = 1, on = true) { const C = hx(c), W = typeof w === 'function' ? w : () => w, L = P.length - 1; for (let i = 0; i < L; i++) { const a = this.pt(...P[i]), b = this.pt(...P[i + 1]), n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) * 1.5) || 1; for (let j = 0; j <= n; j++) { const t = (i + j / n) / L; this.spot(a[0] + (b[0] - a[0]) * j / n, a[1] + (b[1] - a[1]) * j / n, W(t) * this.f[4], C, typeof k === 'function' ? k(t) : k, on); } } return this; }
     spot(X, Y, r, C, k = 1, on = true) { for (let y = Math.floor(Y - r); y <= Math.ceil(Y + r); y++) for (let x = Math.floor(X - r); x <= Math.ceil(X + r); x++) { const d = Math.hypot(x - X, y - Y); if (d > r || x < 1 || y < 1 || x > N - 2 || y > N - 2) continue; const i = y * N + x; if (on && this.Z[i] < -90) continue; const q = k * (1 - 0.35 * d / r); for (let j = 0; j < 3; j++) this.E[i * 3 + j] = Math.max(this.E[i * 3 + j], C[j] * q); this.C[i] = 1; } }
@@ -59,10 +59,11 @@ const SMITH = (() => {
         const wv = Wb[i] || 1, av = Qb[i] / wv, ao = av - z; l -= cl(ao * 0.055, 0, 0.3); if (ao < 0) l += cl(-ao * 0.025, 0, 0.1) * (0.4 + m.m);
         for (const s of [2, 4, 7]) { const X = x - s, Y = y - s; if (X > 0 && Y > 0 && Z[Y * N + X] > -90 && Z[Y * N + X] - z > s * 1.1) { l -= 0.13; break; } }
         const n1 = vn(x * 0.16, y * 0.16, 7), n2 = vn(x * 0.5, y * 0.5, 9), n3 = hash(x, y, 2); l += (n1 - 0.5) * m.n * 1.1 + (n2 - 0.5) * m.n + (m.m ? (vn((x + y) * 0.9, (x - y) * 0.07, 5) - 0.5) * 0.13 : 0); if (n3 < m.p && n1 > 0.42) l -= 0.16; l = l * 1.16 + 0.015;
-        l *= (1 - dark * cl((y - 30) / 85)) * lit; const em = h(-1, 0) < z - 1.2 || h(0, -1) < z - 1.2; if (em && m.m) l += 0.07 * (n2 > 0.35 ? 1 : 0);
+        l *= (1 - dark * cl((y - N / 4) / (N * 0.71))) * lit; const em = h(-1, 0) < z - 1.2 || h(0, -1) < z - 1.2; if (em && m.m) l += 0.07 * (n2 > 0.35 ? 1 : 0);
         let q = l * (RN - 1) + (BAY[(y & 3) * 4 + (x & 3)] / 16 - 0.47) * 0.5; q = cl(Math.round(q), 0, RN - 1); let col = m.R[q];
         const back = cl((nx * 0.6 + ny * 0.65) * 1.3) * (Z[i + 1] < -90 || Z[i + N] < -90 || Z[i + N + 1] < -90 ? 0.42 : 0.1); if (back > 0) col = mix3(col, RC, back);
         const alb = 0.25 + 0.75 * (q / (RN - 1)); for (let j = 0; j < 3; j++) { let v = col[j] + (G1[e + j] * 1.1 + G2[e + j] * 1.1) * bloom * (0.35 + alb * 0.75); if (C[i]) { const t = cl(Math.max(E[e], E[e + 1], E[e + 2]) / 200); v = v * (1 - t) + E[e + j] * t; } d[k + j] = Math.min(255, v); } d[k + 3] = 255; }
       g.putImageData(im, 0, 0); for (const [x, y, q, a, r] of this.D) { g.globalAlpha = a; g.fillStyle = q; const w = Math.max(1, Math.round(r * 2)); g.fillRect(Math.round(x - w / 2), Math.round(y - w / 2), w, w); } g.globalAlpha = 1; return c; } }
   return { N, B, MT, mat, cr, prof, rag, flip, vn, hash, rng, sdf, cl };
-})();
+};
+const SMITH = smithOf(120);
