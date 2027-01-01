@@ -146,7 +146,7 @@ const TELL = (() => {
   // ---- 단계마다 떠도는 것: 늪 거품, 물결, 불티, 촛불, 거울빛, 새는 밤 ----
   const AIR = { 1: ['#8a8070', 6, 8], 2: ['#9ac85a', 14, 30], 3: ['#a8d8f0', 10, 24], 4: ['#b0a490', 10, -30], 5: ['#d8b0ff', 9, 22], 6: ['#ff9a40', 26, 55], 7: ['#c8a860', 7, 10], 8: ['#e8f0ff', 9, 6], 9: ['#6a40a0', 14, 18], 10: ['#d8b860', 14, 20] };
   function ambient(dt) {
-    if (S.mode !== 'dungeon' || PREF.low) return; const A = AIR[S.stage], hw = vw / 2 / cam.z, hh = vh / 2 / (cam.z * VIEW.K);
+    if (S.mode !== 'dungeon' || PREF.low || !AIR[S.stage]) return; const A = AIR[S.stage], hw = vw / 2 / cam.z, hh = vh / 2 / (cam.z * VIEW.K);
     if (Math.random() < dt * A[1]) { const x = cam.x + (Math.random() - 0.5) * 2 * hw, y = cam.y + (Math.random() - 0.5) * 2 * hh, tx = Math.floor(x / TILE), ty = Math.floor(y / TILE), c = (MAP[ty] || '')[tx];
       if (solid(tx, ty) || (S.stage === 2 && c !== 'S' && Math.random() < 0.8) || (S.stage === 3 && c !== 'W' && Math.random() < 0.8)) return;
       addPart(x, y, A[2] < 0 ? 120 : 2, (Math.random() - 0.5) * 16, 0, A[2] * (0.6 + Math.random()), 1.4 + Math.random(), A[0], 2, S.stage === 6 || S.stage === 5 || S.stage === 8, true); }

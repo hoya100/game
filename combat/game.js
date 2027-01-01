@@ -817,7 +817,7 @@ function draw() {
   const lights = torches.map(t => ({ x: t.x, y: t.y + 4, r: 390 * LK, warm: true }));
   lights.push({ x: S.p.x, y: S.p.y - 10, r: 350 * LK });
   if (S.lights7) for (const l of S.lights7) lights.push({ x: l.x, y: l.y, r: l.r * 1.4, warm: true });
-  for (const s of spots) lights.push({ x: s.x, y: s.y + (s.id === 'gate' ? 40 : 0), r: s.locked ? 70 : s.id === 'fire' ? 230 : s.id === 'gate' ? 150 : 215, warm: s.id === 'forge' || s.id === 'fire' || s.id === 'shop' });
+  for (const s of spots) lights.push({ x: s.x, y: s.y + (s.id === 'gate' ? 40 : 0), r: s.locked ? 70 : s.id === 'fire' ? 230 : s.id === 'gate' ? 150 : 215, warm: s.id === 'forge' || s.id === 'fire' || s.id === 'shop' || s.id === 'yard' });
   for (const e of S.enemies) if (!e.hidden) lights.push({ x: e.x, y: e.y - (e.kind === 'boss' ? 70 : 24), r: e.kind === 'boss' ? 260 : 125 });
   if (typeof DUN !== 'undefined') for (const c of DUN.candles()) lights.push({ x: c.x, y: c.y - 20, r: 130 * LK });
   for (const f of S.fx) if (f.type === 'wave' && f.delay <= 0) lights.push({ x: f.x, y: f.y, r: f.r + 80 });
@@ -894,10 +894,10 @@ function drawHud() {
   if (S.edge) ART.edge(g, vw, vh, S.edge.kind, S.edge.t / S.edge.max);
   // 체력·스태미너 (왼쪽 위, 다크소울처럼 막대 + 초록 칸)
   if (p.lag == null || p.lag < p.hp) p.lag = p.hp; else if (!S.paused && !(p.hurt > 0.2)) p.lag = Math.max(p.hp, p.lag - p.maxHp * 0.008);   // 깎인 만큼 잠깐 노랗게 남았다 줄어든다
-  HUD.bars(g, p, p.stamina, stamMax(), S.held, S.mode === 'dungeon');
+  HUD.bars(g, p, p.stamina, stamMax(), S.held, S.mode === 'dungeon' && !S.train);
   // 오른쪽 위: 장소 이름(흐리게) + 일시정지
   const pb = pauseBtn(); HUD.pause(g, pb); HUD.bag(g, bagBtn());
-  HUD.place(g, pb.x - 24, pb.y, S.mode === 'dungeon' ? `${STAGE_INFO[S.stage].name} · ${S.room + 1}/${DUNGEONS[S.stage].length}` : '이름 없는 야영지');
+  HUD.place(g, pb.x - 24, pb.y, S.train ? '연습장' : S.mode === 'dungeon' ? `${STAGE_INFO[S.stage].name} · ${S.room + 1}/${DUNGEONS[S.stage].length}` : '이름 없는 야영지');
   // 화면 밖 적: 가장자리 작은 화살표(락온 대신)
   for (const e of S.enemies) { if (e.hidden || e.state === 'spawn' || e.kind === 'tomb') continue;
     const x = scrX(e.x), y = scrY(e.y) - e.r * cam.z; if (x > 0 && x < vw && y > 0 && y < vh) continue;

@@ -123,9 +123,9 @@ const TOWN_MAP = [
   '#..................#',
   '#.........C........#',
   '#..................#',
-  '#..................#',
-  '#xxxxx.............#',
-  '#xxxxx.........P...#',
+  '#.............xxxxx#',
+  '#xxxxx........xxxxx#',
+  '#xxxxx........xxYxx#',
   '#xxMxx.............#',
   '#..................#',
   '#..................#',
@@ -143,6 +143,7 @@ const DUNGEONS = {
        { map: CRYPT_BOSS, boss: true } ] };
 const DUNGEON = DUNGEONS[1];
 const SPOTS = { F: { id: 'forge', name: '공방', act: '공방' }, G: { id: 'gate', name: '던전 입구', act: '내려가기' }, H: { id: 'shrine', name: '사원', act: '사원' }, M: { id: 'shop', name: '상점', act: '상점' },
+  Y: { id: 'yard', name: '연습장', act: '연습장' },
   C: { id: 'fire', name: '화톳불', act: '화톳불' } };
 // 시점: 살짝 비스듬히 내려다보는 3/4 시점(2D). K = 바닥 세로 압축, zoom = 방 전체 맞춤 대비 확대, wallH = 벽 높이(px)
 const VIEW = { K: 0.7, zoom: 1.35, town: 0.88, dungeon: 0.82, boss: 0.72,   // v10 던전은 카메라가 더 물러나 기술이 다 보인다

@@ -42,4 +42,4 @@ function openShop(tab) {
   });
 }
 // 던전에 다녀오면 새 물건을 들여놓는다
-const _shopReset = reset; reset = function (mode = 'town', ...a) { const was = S && S.mode === 'dungeon'; const r = _shopReset(mode, ...a); if (mode === 'town' && was && PROG.job) shopStock(); return r; };
+const _shopReset = reset; reset = function (mode = 'town', ...a) { const was = S && S.mode === 'dungeon' && !S.train; const r = _shopReset(mode, ...a); if (mode === 'town' && was && PROG.job) shopStock(); return r; };

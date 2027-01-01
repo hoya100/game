@@ -79,7 +79,7 @@ function openSettings(back) {
   menuOpen('panel', `<div class="sm-panel inv"><div class="inv-top"><span class="sm-cap">설정</span><button class="sm-x inv-x" data-a="back">닫기</button></div>
     <div class="sm-body inv-set">${rows.map(([k, t, opts, cur]) => `<div class="inv-row"><span>${t}</span><div class="inv-seg">${opts.map((o, i) => `<button class="${i === cur ? 'on' : ''}" data-k="${k}" data-v="${i}">${o}</button>`).join('')}</div></div>`).join('')}
       ${PC.on ? `<div class="inv-row inv-keys"><span>키보드</span><div class="sm-dim">왼손: 이동 WASD · 구르기 Space(또는 Shift) · 기술 Q E R · 궁극기 F · 회복약 C · 장비 Tab · 일시정지 Esc<br>오른손: 마우스 왼쪽 클릭 공격(문·화톳불 앞에선 들어가기, 적을 누르면 그 적을 노림) · 오른쪽 클릭 구르기</div></div>` : ''}
-      <div class="inv-row"><span>버전</span><div class="sm-dim">v14.0 · 그림 ${FIG.stat.ok}장${FIG.stat.bad.length ? ' · 못 읽음 ' + FIG.stat.bad.length + '장' : ''} · 화질 ${Math.round(QUAL.k * 100)}%</div></div>
+      <div class="inv-row"><span>버전</span><div class="sm-dim">v14.1 · 그림 ${FIG.stat.ok}장${FIG.stat.bad.length ? ' · 못 읽음 ' + FIG.stat.bad.length + '장' : ''} · 화질 ${Math.round(QUAL.k * 100)}%</div></div>
       <div class="inv-row inv-wipe"><span>기록</span><div class="inv-seg"><button data-a="wipe">처음부터 다시</button></div></div></div></div>`, M => {
     M.querySelector('[data-a=back]').onclick = () => back ? back() : menuClose();
     M.querySelector('[data-a=wipe]').onclick = () => openWipe(() => { mnKind = null; S.paused = false; openSettings(back); });
@@ -121,7 +121,7 @@ togglePause = function () {
   const items = [['resume', '계속'], ['gear', '장비'], ['bag', '가방'], ['status', '상태'], ['set', '설정']];
   if (S.mode === 'dungeon') items.push(['leave', '야영지로']);
   menuOpen('pause', `<div class="sm-list"><div class="sm-cap">일시정지</div>${items.map(([a, t]) => `<button class="sm-item" data-a="${a}">${t}</button>`).join('')}</div>
-    <div class="sm-side">${S.mode === 'dungeon' ? `<div class="sm-sub">${STAGE_INFO[S.stage].name} · ${S.room + 1}번째 방</div>` : '<div class="sm-sub">이름 없는 야영지</div>'}<div class="sm-dim">지닌 경험치 ${S.held || 0}${S.mode === 'dungeon' ? ' · 돌아가면 레벨로 바뀐다' : ''}</div></div>`, M => {
+    <div class="sm-side">${S.train ? '<div class="sm-sub">연습장</div>' : S.mode === 'dungeon' ? `<div class="sm-sub">${STAGE_INFO[S.stage].name} · ${S.room + 1}번째 방</div>` : '<div class="sm-sub">이름 없는 야영지</div>'}<div class="sm-dim">지닌 경험치 ${S.held || 0}${S.mode === 'dungeon' && !S.train ? ' · 돌아가면 레벨로 바뀐다' : ''}</div></div>`, M => {
     M.querySelector('[data-a=resume]').onclick = menuClose;
     M.querySelector('[data-a=gear]').onclick = () => openInv('gear', again);
     M.querySelector('[data-a=bag]').onclick = () => openInv('bag', again);
