@@ -16,7 +16,19 @@ const TRUTH_OF = { 암흑신도: { name: '심연이 대답한다',
     5: '막고 맞을 때마다 돌이 쌓인다. 다 쌓인 채 궁극기를 쓰면 12초 동안 성채를 짊어진 거인이 된다. 걸음마다 땅이 울려 적이 비틀거리고, 밀려나지 않으며, 기술을 쓰면 칸마다 탑이 무너지고, 성벽이 밀고 나가고, 바위가 쏟아진다. 대신 느리고, 구르는 대신 땅을 구른다.' },
   서리살수: { name: '숨이 멎은 순간',
     4: '아슬아슬하게 피하고 곧바로 벨수록 숨이 얼어붙는다. 가득 찬 채 궁극기를 쓰면 1.2초 동안 나만 움직인다.',
-    5: '아슬아슬하게 피하고 곧바로 벨수록 숨이 얼어붙는다. 가득 찬 채 궁극기를 쓰면 5초 동안 나 말고 모두가 멎는다. 그동안 벤 자리는 서리로 남았다가, 숨을 내쉴 때 한꺼번에 터진다. 그 뒤 2초는 숨이 차서 구르지 못한다.' } };
+    5: '아슬아슬하게 피하고 곧바로 벨수록 숨이 얼어붙는다. 가득 찬 채 궁극기를 쓰면 5초 동안 나 말고 모두가 멎는다. 그동안 벤 자리는 서리로 남았다가, 숨을 내쉴 때 한꺼번에 터진다. 그 뒤 2초는 숨이 차서 구르지 못한다.' },
+  심판관: { name: '새벽의 법정',
+    4: '막고 맞고 벨수록 저울이 기운다. 가득 찬 채 궁극기를 쓰면 판결의 망치가 한 번 떨어진다.',
+    5: '막고 맞고 벨수록 저울이 기운다. 가득 찬 채 궁극기를 쓰면 12초 동안 새벽의 법정이 열린다. 맞은 적에게 죄가 새겨지고, 여섯이 차면 망치가 떨어진다. 나를 때린 적은 죄가 더 무겁다. 기술을 쓰면 칸마다 망치, 쇠사슬, 새벽빛이 내린다. 대신 내가 맞은 만큼 내 죄도 쌓여, 법정이 닫힐 때 체력으로 치른다.' },
+  마검사: { name: '벼락이 검을 찾는다',
+    4: '쉬지 않고 벨수록 검에 벼락이 모인다. 오래 쉬면 흩어진다. 가득 찬 채 궁극기를 쓰면 벼락이 벼린 검이 한 번 내리꽂힌다.',
+    5: '쉬지 않고 벨수록 검에 벼락이 모인다. 오래 쉬면 흩어진다. 가득 찬 채 궁극기를 쓰면 10초 동안 공격할 때마다 벼락이 앞을 가른다. 기술을 쓰면 칸마다 큰 검이 내리꽂히고, 벼락이 적 사이로 번지고, 검 셋이 날아간다. 끝나면 손이 저려 3초 동안 공격이 느리다.' },
+  폭풍술사: { name: '하늘이 찢어진다',
+    4: '움직이며 맞힐수록 바람이 빨리 모인다. 가득 찬 채 궁극기를 쓰면 회오리 하나가 적을 휩쓴다.',
+    5: '움직이며 맞힐수록 바람이 빨리 모인다. 가득 찬 채 궁극기를 쓰면 12초 동안 하늘이 찢어지고 내가 폭풍의 눈이 된다. 둘레의 적은 끌려와 벼락을 맞는다. 기술을 쓰면 칸마다 회오리, 벼락비, 돌풍이 나간다. 대신 멈춰 서면 폭풍이 빨리 잦아든다.' },
+  '빛의 사수': { name: '꺼진 별이 돌아본다',
+    4: '이어 맞힐수록 별이 하나씩 켜진다. 일곱이 켜진 채 궁극기를 쓰면 별 하나가 떨어진다.',
+    5: '이어 맞힐수록 별이 하나씩 켜진다. 일곱이 켜진 채 궁극기를 쓰면 10초 동안 머리 위에 별자리가 뜬다. 쏠 때마다 별이 적에게 떨어지고, 일곱째 별은 가장 크다. 기술을 쓰면 칸마다 빛 화살, 별자리 그물, 별비가 나간다. 대신 쏠 적이 없는데 쏘면 별이 꺼지고 시간이 준다.' } };
 const truthDesc = (m, n) => { const q = m && TRUTH_OF[m[2]]; return q ? ` 진명의 힘 「${q.name}」: ${q[n]}` : ''; };
 const truthKey = () => { const m = aliasOn() && mix(); return m && TRUTH_OF[m[2]] ? m[2] : null; };
 // 구워 둔 그림(abyssdata.js)에서 한 칸씩 꺼낸다: 0~6 눈꺼풀, 7 눈알, 8~10 손
@@ -39,7 +51,7 @@ const TR = (() => {
   const _hit = uqHit; uqHit = function (e, ch) { _hit(e, ch); const u = S.truth || (truthKey() ? tr() : null); if (u && !ch && S.t - u.hitT > TRUTH.hitGap) { u.hitT = S.t; if (P(u) && P(u).hit) P(u).hit(u, e); gain(rate('hit', TRUTH.hit)); } };
   const _kill = uqKill; uqKill = function (e) { _kill(e); gain(rate('kill', TRUTH.kill) * (e && e.weak ? 0.4 : 1)); };
   const _just = justDodge; justDodge = function () { const was = S.p.justUsed; _just(); if (!was && S.p.justUsed) { const u = tr(); u.justT = S.t; gain(rate('just', TRUTH.just)); } };
-  const _hurt = hitPlayer; hitPlayer = function (d, dir, un) { const u = S.truth, q = P(u), p = S.p, h = p.hp, x = p.x, y = p.y; if (q && u.t > 0 && q.hurtMul) d *= q.hurtMul; const r = _hurt(d, dir, un); if (!truthKey()) return r; if (p.hp < h) { gain(rate('hurt', 0) * (h - p.hp) / p.maxHp); if (q && u.t > 0 && q.firm) { p.x = x; p.y = y; } } return r; };
+  const _hurt = hitPlayer; hitPlayer = function (d, dir, un) { const u = S.truth, q = P(u), p = S.p, h = p.hp, x = p.x, y = p.y; if (q && u.t > 0 && q.hurtMul) d *= q.hurtMul; const r = _hurt(d, dir, un); if (!truthKey()) return r; if (p.hp < h) { if (q && u.t > 0 && q.hurt) q.hurt(u, (h - p.hp) / p.maxHp); gain(rate('hurt', 0) * (h - p.hp) / p.maxHp); if (q && u.t > 0 && q.firm) { p.x = x; p.y = y; } } return r; };
   const _grd = tryGuard; tryGuard = function (d) { const r = _grd(d); if (r && truthKey()) { const q = POW[truthKey()]; gain(rate('guard', 0)); if (q && q.guard) q.guard(tr()); } return r; };
   const _act = tryAct; tryAct = function (id) { const c = S.p.casting, q0 = P(S.truth); if (q0 && q0.act) { const z = q0.act(S.truth, id); if (z != null) return z; } const k0 = S.p.atkCd, r = _act(id); if (q0 && q0.acted && S.truth.t > 0 && id === 'attack' && S.p.atkCd > k0 + 0.05) q0.acted(S.truth); if (id === 'ult' && !(c > 0) && S.p.casting > 0 && truthKey() && tr().pray >= TRUTH.full) { const u = tr(); u.kind = truthKey(); u.call = 1; const q = P(u), ct = q && q.cast || TRUTH.cast; if (trueOn()) { S.p.casting = S.p.castMax = ct; S.p.invuln = Math.max(S.p.invuln, ct + 0.5); u.ex = S.p.x; u.ey = S.p.y; } SND.play(q && q.call || 'prayer', { k: 1.6, n: trueOn() ? 9 : 5 }); } return r; };   // 시전하는 동안 기도문을 왼다
   const _rel = releaseUlt; releaseUlt = function () { const u = S.truth; if (!u || !u.call || !trueOn()) _rel(); else vq(P(u) && P(u).wait || 0.75, () => { _rel(); S.ultT = 1.4; S.shake = CFG.feel.shakeUlt; });   // 눈이 먼저 뜨고, 그다음 궁극기가 나간다

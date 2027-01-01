@@ -312,6 +312,35 @@ const SND = (() => {
     hush() { crackle(22, 0.75, 0.2); for (let i = 0; i < 5; i++) partials(1100 + i * 260, [1, 1.53, 2.3], [1, 0.5, 0.3], 0.3, 0.07, 0.02 + i * 0.1, 1); suck(0.34, 0.34, 0, 1900); boom(40, 0.9, 0.5, 0.36, 0.5); partials(1560, [1, 1.5, 2.02], [1, 0.4, 0.2], 1.6, 0.045, 0.36, 1.8); },
     rime() { partials(rv(1500, 0.2), [1, 1.53, 2.3], [1, 0.5, 0.3], 0.24, 0.2, 0, 1.2); tear(0.12, 2400, 1000, 0.26); crackle(5, 0.14, 0.25); },
     exhale() { noise(0.9, 'bandpass', 900, 380, 0.22, 0.9, 0, 1.5, 0.12); shatter(26, 0.9, 0.11, 0.04); boom(46, 1.2, 0.6, 0.04); boom(100, 0.3, 0.44, 0.04); for (const d of [0.16, 0.3, 0.46]) shatter(8, 0.25, 0.08, d); tear(0.5, 2500, 500, 0.14, 0.04); },
+    // v14 법정: 저울추가 흔들리고, 망치가 내리고, 사슬이 감기고, 새벽빛이 지나간다
+    scaleTick() { const k = ARG.k || 1; for (const [d, f] of k > 1 ? [[0, 410], [0.34, 365], [0.62, 410], [0.84, 365]] : [[0, 410], [0.5, 365]]) { partials(f, [1, 2.4, 4.1], [1, 0.5, 0.3], 0.3, 0.14 * k, d, 1.2); thud(150, 0.07, 0.2 * k, d); } if (k > 1) choir([98, 147], 1.3, 0.2, 0.05, 0.5); },
+    courtOpen() { for (const d of [0, 0.22]) { boom(74, 0.4, 0.55, d); thud(210, 0.12, 0.6, d); } boom(38, 1.8, 0.5, 0.45); toll(130.8, 0.2, 3.4, 0.45); choir([131, 196, 262], 2, 0.34, 0.4, 0.3); },
+    gavelHit() { suck(0.1, 0.1, 0, 700); boom(50, 0.9, 0.78, 0, 1.5); thud(205, 0.15, 0.75); boom(104, 0.3, 0.55); toll(196, 0.13, 1.9, 0.01); rocks(0.18, 0.5, 0.05); },
+    chainBind() { for (let i = 0; i < 12; i++) clang(rv(760, 0.2), 0.055, 0.2, i * 0.045 + Math.random() * 0.02); grind(0.45, 0.3); for (const d of [0.5, 0.8]) { clang(230, 0.16, 0.5, d); thud(120, 0.12, 0.4, d); } },
+    dawnRay() { choir([196, 294, 392], 1.3, 0.4, 0, 0.25); noise(1.1, 'bandpass', 500, 2400, 0.26, 0.8, 0, 1.2, 0.5); toll(392, 0.1, 2, 0.05); boom(60, 0.8, 0.3, 0.1); },
+    courtShut() { boom(60, 0.6, 0.6); thud(190, 0.14, 0.6); toll(98, 0.18, 2.8, 0.08); choir([98, 131], 1.2, 0.18, 0.05); },
+    // 벼락 검: 쇠가 울고, 벼락이 내리고, 공기가 갈라진다
+    bladeHum() { const k = ARG.k || 1; partials(rv(330, 0.03), [1, 1.5, 2.01, 2.98], [1, 0.6, 0.5, 0.3], 1.1, 0.09 * k, 0, 1.3); crackle(9, 0.6, 0.16 * k); if (k > 1) { thunder(0.13, 1.2, 0.2); growl(55, 1.2, 0.14, 0, 300, 900, 1.5); } },
+    bladeCall() { thunder(0.62, 1.8); boom(40, 1.6, 0.8, 0.02, 1.5); clang(196, 0.24, 2, 0.05); partials(392, [1, 1.5, 2.98], [1, 0.6, 0.4], 2, 0.12, 0.05, 1.5); },
+    boltSlash() { const k = ARG.k || 1; tear(0.16, 2700, 500, 0.4 * k); crackle(9, 0.14, 0.24 * k); clang(rv(520, 0.06), 0.1 * k, 0.4, 0.01); boom(84, 0.24, 0.4 * k, 0.01); },
+    swordFall() { suck(0.16, 0.14, 0, 1200); thunder(0.5, 1.1, 0.02); boom(46, 1, 0.75, 0.02, 1.5); clang(165, 0.26, 1.3, 0.03); rocks(0.2, 0.5, 0.06); },
+    boltChain() { for (let i = 0; i < 6; i++) { tear(0.08, 2900 - i * 180, 800, 0.3, i * 0.07); crackle(4, 0.07, 0.2, i * 0.07); partials(rv(900 + i * 90), [1, 1.6], [1, 0.4], 0.12, 0.07, i * 0.07); } thunder(0.22, 0.9, 0.35); },
+    bladeEnd() { clang(147, 0.2, 1.8); crackle(14, 0.9, 0.14, 0.05); boom(54, 0.7, 0.4); thunder(0.1, 1.6, 0.35); },
+    // 폭풍: 낮게 도는 바람, 하늘이 찢기고, 벼락이 꽂히고, 회오리가 달린다
+    gustLow() { const k = ARG.k || 1; whoosh(1.1, 160, 620, 0.34 * k, 0, 0.8); whoosh(0.9, 420, 1300, 0.14 * k, 0.25, 1.6); if (k > 1) { whoosh(1.1, 240, 1900, 0.3, 0.5, 1.2); thunder(0.1, 1.2, 0.3); } },
+    skyTear() { tear(0.9, 2400, 180, 0.6); thunder(0.5, 2, 0.12); boom(34, 2, 0.7, 0.1, 1.6); whoosh(1.6, 200, 1500, 0.4, 0.2, 0.7); howl(0.35, 2, 0.1, 0.8); },
+    skyBolt() { thunder(rv(0.34, 0.1), 0.8); boom(66, 0.4, 0.45, 0.01); tear(0.14, 2600, 500, 0.3); },
+    twisterRun() { growl(50, 1.7, 0.24, 0, 240, 700, 1.3); whoosh(1.8, 190, 1000, 0.5, 0, 0.6); whoosh(1.4, 500, 1900, 0.2, 0.2, 1.4); rocks(0.16, 1.3, 0.15); },
+    gustOut() { suck(0.14, 0.14, 0, 900); boom(46, 0.9, 0.7, 0.05, 1.4); whoosh(0.8, 240, 2100, 0.7, 0.03, 0.6); tear(0.5, 1900, 240, 0.34, 0.04); rocks(0.16, 0.6, 0.15); },
+    skyShut() { whoosh(1.3, 130, 1100, 0.4, 0, 0.7); suck(0.5, 0.24, 0, 1100); boom(44, 1.2, 0.5, 0.52); thunder(0.14, 1.6, 0.55); },
+    // 별: 유리잔을 문지르는 소리, 하늘이 켜지고, 별이 지고, 빛이 꿰뚫는다
+    starHum() { const k = ARG.k || 1; [0, 4, 7, 11, 14, 16, 19].slice(0, k > 1 ? 7 : 3).forEach((n, i) => partials(659 * 2 ** (n / 12), [1, 2.76, 5.4], [1, 0.3, 0.12], 1.3, 0.085 * k, i * 0.15, 1.7)); if (k > 1) choir([165, 247, 330], 1.4, 0.24, 0.1, 0.6); },
+    skyLit() { boom(38, 1.8, 0.6); toll(165, 0.16, 3.2, 0.02); choir([165, 208, 247, 330], 2.2, 0.42, 0.02, 0.25); [0, 4, 7, 11, 16, 19, 23].forEach((n, i) => partials(659 * 2 ** (n / 12), [1, 2.76], [1, 0.3], 1.8, 0.08, i * 0.07, 1.6)); },
+    starFall() { partials(rv(1320, 0.1), [1, 2.76, 5.4], [1, 0.4, 0.2], 0.7, 0.16, 0, 1.4); boom(78, 0.36, 0.46); noise(0.1, 'bandpass', 2400, 700, 0.3, 0.8, 0, 1.1, 0.002); },
+    starBig() { suck(0.12, 0.12, 0, 1500); boom(42, 1.4, 0.88, 0, 1.7); boom(96, 0.34, 0.6); shatter(16, 0.6, 0.11, 0.02); toll(165, 0.18, 2.8, 0.02); choir([165, 247, 330], 1.5, 0.34, 0.02, 0.1); rocks(0.22, 0.7, 0.05); },
+    lightArrow() { suck(0.18, 0.14, 0, 1800); thud(240, 0.09, 0.4, 0.17); tear(0.3, 3000, 700, 0.42, 0.18); boom(70, 0.5, 0.55, 0.19); partials(880, [1, 1.5, 2.76], [1, 0.5, 0.3], 1.2, 0.17, 0.19, 1.5); },
+    starNet() { [0, 7, 12, 16, 19].forEach((n, i) => partials(494 * 2 ** (n / 12), [1, 2.76], [1, 0.35], 1.1, 0.15, i * 0.05, 1.4)); for (const d of [0.32, 0.62, 0.92]) { boom(90, 0.24, 0.3, d); partials(988, [1, 1.5, 2.76], [1, 0.5, 0.3], 0.35, 0.13, d); } },
+    starsOut() { [19, 16, 12, 7, 4, 0].forEach((n, i) => partials(494 * 2 ** (n / 12), [1, 2.76], [1, 0.3], 1.2, 0.1, i * 0.12, 1.6)); choir([123, 165], 1.5, 0.16, 0.2); },
     godShut() { suck(0.5, 0.2, 0, 700); boom(40, 1, 0.26, 0.5); toll(69.3, 0.1, 2.6, 0.5); },
     storm() { thunder(0.2, 1.4); whoosh(1.3, 190, 760, 0.1, 0.1, 0.6); },
     blink() { suck(0.15, 0.13, 0, 1500); boom(100, 0.18, 0.13, 0.17); tone('sine', 520, 180, 0.22, 0.03, 0.17, 1.8); },
@@ -368,7 +397,7 @@ const SND = (() => {
         () => { suck(0.5, 0.25); growl(41, 2, 0.32, 0.4, 250, 520, 0.5); whisper(8, 1.3, 0.05, 0.4); }, () => { shatter(22, 1.1, 0.1); choir([220, 233, 330, 349], 2, 0.17, 0.15, 0.2); toll(233, 0.05, 2.4, 0.1); }, () => { suck(0.9, 0.34, 0, 700); boom(33, 1.6, 0.36, 0.95); growl(36, 1.7, 0.28, 0.95, 220, 430, 0.5); }, () => { toll(65, 0.19, 3.6); choir([65, 98, 104, 131], 2.6, 0.29, 0.1, 0.25); growl(37, 1.7, 0.2, 0.5, 240, 480); }][n](); },
   });
   // 소리별 최소 간격(초)과 연속 재생 시 줄어드는 정도
-  const GAP = { beat: 0.5, bloodFall: 0.07, towerFall: 0.2, groan: 0.5, fortStep: 0.2, fortStomp: 0.3, tick: 0.4, rime: 0.06, godHand: 0.1, godPalm: 0.12, prayer: 0.5, pillar: 0.07, bSwing: 0.12, bHit: 0.085, bDash: 0.2, bRoar: 1, totemTick: 0.35, spiritShot: 0.15, bite: 0.12, golemPunch: 0.2, swingLight: 0.05, swingHeavy: 0.08, burst: 0.07, launch: 0.09, blade: 0.08, zap: 0.08, throwShot: 0.12, circle: 0.1, enemyCircle: 0.2, ignite: 0.25, freeze: 0.25, pool: 0.3, wave: 0.15, erupt: 0.1, cleave: 0.1, step: 0.12, winded: 1.8, crackle: 0, drip: 0, hit: 0.06, hitMetal: 0.06, hitStone: 0.06, block: 0.08, swing: 0.06, hurt: 0.15, kill: 0.08, tell: 0.2, slam: 0.1, pickup: 0.15, potion: 0.6, fire: 1, door: 0.8, fog: 1, bossDie: 1.5, death: 2, just: 0.15 };
+  const GAP = { boltSlash: 0.07, skyBolt: 0.09, starFall: 0.05, gavelHit: 0.1, swordFall: 0.1, beat: 0.5, bloodFall: 0.07, towerFall: 0.2, groan: 0.5, fortStep: 0.2, fortStomp: 0.3, tick: 0.4, rime: 0.06, godHand: 0.1, godPalm: 0.12, prayer: 0.5, pillar: 0.07, bSwing: 0.12, bHit: 0.085, bDash: 0.2, bRoar: 1, totemTick: 0.35, spiritShot: 0.15, bite: 0.12, golemPunch: 0.2, swingLight: 0.05, swingHeavy: 0.08, burst: 0.07, launch: 0.09, blade: 0.08, zap: 0.08, throwShot: 0.12, circle: 0.1, enemyCircle: 0.2, ignite: 0.25, freeze: 0.25, pool: 0.3, wave: 0.15, erupt: 0.1, cleave: 0.1, step: 0.12, winded: 1.8, crackle: 0, drip: 0, hit: 0.06, hitMetal: 0.06, hitStone: 0.06, block: 0.08, swing: 0.06, hurt: 0.15, kill: 0.08, tell: 0.2, slam: 0.1, pickup: 0.15, potion: 0.6, fire: 1, door: 0.8, fog: 1, bossDie: 1.5, death: 2, just: 0.15 };
   const LOW = { ignite: 1, freeze: 1, throwShot: 1, step: 1, crackle: 1, drip: 1, ui: 1, lock: 1 };   // 동시에 많이 날 때 먼저 빠지는 소리
   // ---- v13.12 구운 소리: 폰에서 소리를 만들지 않는다. tools/fig/sound.js가 모든 소리를 미리 그려 snd/sfx.pack 하나에 담고(차례표는 snddata.js), 여기서는 완성된 소리를 틀기만 한다 ----
   const near = (L, x) => L.reduce((a, b) => Math.abs(b - x) < Math.abs(a - x) ? b : a);
@@ -376,7 +405,7 @@ const SND = (() => {
   const el1 = a => ELS.includes(a.el) ? a.el : 'none';
   // 부르는 값이 조금씩 달라도 같은 소리로 모은다: [붙는 값, 크기]
   const FORM = { burst: a => [{ el: el1(a), k: near(BK, a.k || 1) }, 1], launch: a => [{ el: el1(a), n: 2 }, Math.min(1.5, 0.75 + (a.n || 1) * 0.09) / 0.93], cleave: a => [{ el: el1(a) }, 1], pillar: a => [{ el: el1(a) }, 1], ultEl: a => [{ el: el1(a) }, 1], blade: a => [{ n: Math.min(4, a.n || 1) }, 1], circle: a => [{ d: near(DS, a.d || 0.8) }, 1], enemyCircle: a => [{ d: near(DS, a.d || 0.8), st: BST() ? 1 : 0 }, 1],
-    prayer: a => { const k = near([0.42, 0.9, 1.6], a.k || 1); return [{ k, n: k > 1 ? (a.n < 7 ? 5 : 9) : k > 0.5 ? 11 : 12 }, 1]; }, beat: a => [{ k: near(KS, a.k || 1) }, 1], groan: a => [{ k: near(KS, a.k || 1) }, 1], tick: a => [{ k: near(KS, a.k || 1) }, 1], bloodFall: a => [{ k: near([1, 1.4], a.k || 1) }, 1],
+    prayer: a => { const k = near([0.42, 0.9, 1.6], a.k || 1); return [{ k, n: k > 1 ? (a.n < 7 ? 5 : 9) : k > 0.5 ? 11 : 12 }, 1]; }, beat: a => [{ k: near(KS, a.k || 1) }, 1], groan: a => [{ k: near(KS, a.k || 1) }, 1], tick: a => [{ k: near(KS, a.k || 1) }, 1], scaleTick: a => [{ k: near(KS, a.k || 1) }, 1], bladeHum: a => [{ k: near(KS, a.k || 1) }, 1], gustLow: a => [{ k: near(KS, a.k || 1) }, 1], starHum: a => [{ k: near(KS, a.k || 1) }, 1], boltSlash: a => [{}, a.k || 1], bloodFall: a => [{ k: near([1, 1.4], a.k || 1) }, 1],
     bHit: a => [{ kd: KDS.includes(a.kd) ? a.kd : 'stone', r: (a.r || 80) < 90 ? 60 : 125, st: a.kd === 'stone' && BST() === 1 ? 1 : a.kd === 'fire' && BST() === 6 ? 6 : 0 }, a.ch ? 0.62 : 1], bRoar: a => [{ st: BST() || 1, p: a.p ? 1 : 0 }, 1] };
   for (const k of ['tell', 'wave', 'throwShot', 'bSwing', 'bDash']) FORM[k] = () => [{ st: BST() }, 1];
   const keyOf = (k, a) => k + Object.keys(a).sort().map(q => '|' + q + a[q]).join('');
@@ -406,7 +435,7 @@ const SND = (() => {
   }
   // 굽는 도구용: 만들 소리 목록과, 소리 하나를 그리는 일
   function sheet() { const L = [], x = (k, ...o) => { let r = [{}]; for (const [n, vs] of o) r = r.flatMap(a => vs.map(v => ({ ...a, [n]: v }))); for (const a of r) L.push([k, a]); }, st = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], E = ['el', ELS];
-    const V = { burst: [E, ['k', BK]], launch: [E, ['n', [2]]], cleave: [E], pillar: [E], ultEl: [['el', ELS.slice(1)]], blade: [['n', [1, 2, 3, 4]]], circle: [['d', DS]], enemyCircle: [['d', DS], ['st', [0, 1]]], beat: [['k', KS]], groan: [['k', KS]], tick: [['k', KS]], bloodFall: [['k', [1, 1.4]]], bRoar: [['st', st], ['p', [0, 1]]], tell: [['st', [0, ...st]]], wave: [['st', [0, ...st]]], throwShot: [['st', [0, ...st]]], bSwing: [['st', [0, ...st]]], bDash: [['st', [0, ...st]]] };
+    const V = { burst: [E, ['k', BK]], launch: [E, ['n', [2]]], cleave: [E], pillar: [E], ultEl: [['el', ELS.slice(1)]], blade: [['n', [1, 2, 3, 4]]], circle: [['d', DS]], enemyCircle: [['d', DS], ['st', [0, 1]]], beat: [['k', KS]], groan: [['k', KS]], tick: [['k', KS]], scaleTick: [['k', KS]], bladeHum: [['k', KS]], gustLow: [['k', KS]], starHum: [['k', KS]], bloodFall: [['k', [1, 1.4]]], bRoar: [['st', st], ['p', [0, 1]]], tell: [['st', [0, ...st]]], wave: [['st', [0, ...st]]], throwShot: [['st', [0, ...st]]], bSwing: [['st', [0, ...st]]], bDash: [['st', [0, ...st]]] };
     for (const k in SFX) if (k === 'prayer') for (const [q, n] of [[1.6, 9], [1.6, 5], [0.9, 11], [0.42, 12]]) L.push([k, { k: q, n }]); else if (k === 'bHit') { x(k, ['kd', KDS], ['r', [60, 125]], ['st', [0]]); x(k, ['kd', ['stone']], ['r', [60, 125]], ['st', [1]]); x(k, ['kd', ['fire']], ['r', [60, 125]], ['st', [6]]); } else if (MANY[k]) x(k, ['v', [...Array(MANY[k]).keys()]]); else x(k, ...(V[k] || []));
     return L.map(([k, a]) => [keyOf(k, a), k, a]); }
   function paint(k, a, sec = 6) { const R = 24000, oc = new OfflineAudioContext(2, sec * R, R), sv = [ac, out, verb, G, ARG, white, brown];
