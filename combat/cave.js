@@ -738,7 +738,7 @@ justDodge = function () { const fresh = !S.p.justUsed; _caveJust(); if (fresh &&
 // 떨어진 장비: 등급 색 빛기둥 위에 무기가 천천히 떠 있다
 function drawGearDrop(g, l, up) { const c = GEAR_RANK[l.gear.r].c, h = 96 + l.gear.r * 20; standT(l.x, l.y, 0); g.imageSmoothingEnabled = false;
   for (let i = 0; i < h; i += 3) { g.globalAlpha = up * (1 - i / h) * (0.3 + 0.12 * Math.sin(S.t * 6 + i * 0.2)); g.fillStyle = c; const w = i % 9 < 6 ? 9 : 3; g.fillRect(l.x - w / 2, l.y - i, w, 3); }
-  g.globalAlpha = up; g.drawImage(gearPic(l.gear), l.x - 17, l.y - 44 + Math.round(Math.sin(S.t * 2.4 + l.x) * 3), 34, 34); g.imageSmoothingEnabled = true; g.globalAlpha = 1; floorT(); }
+  g.globalAlpha = up; g.imageSmoothingEnabled = true; g.drawImage(gearSm(l.gear, 88), l.x - 22, l.y - 54 + Math.round(Math.sin(S.t * 2.4 + l.x) * 3), 44, 44); g.imageSmoothingEnabled = true; g.globalAlpha = 1; floorT(); }
 // ---------------- 끝 화면: 주운 쇳조각 ----------------
 const _caveEnd = endLines;
 endLines = function () { const out = _caveEnd(); if (S.runIron) out.splice(Math.min(out.length, 2), 0, `쇳조각 +${S.runIron}`); return out; };

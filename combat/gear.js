@@ -72,80 +72,16 @@ function gearMelt(o) { if (gearIsOn(o)) return; PROG.gear.items = PROG.gear.item
 function gearStart() { if (PROG.job && !PROG.gear.items.length) { const o = gearMake(GEAR_JOB[PROG.job][0][0], 0, 0, 0); o.nw = 0; gearAdd(o); } }   // 빈손으로 내려가지 않게
 const gearWeak = () => PROG.gear.items.filter(o => { if (gearIsOn(o) || o.r >= 3) return false; const s = slotOf(o), e = s && gearAt(s); return !s || e && gearScore(o) < gearScore(e); });
 
-// ---------------- 그림: 24×24 도트 ----------------
-// 쇠 색(어두운 → 밝은) + 장식 색(어두운, 밝은) + 보석
-const GEAR_PAL = {
-  0: ['#2c2a28', '#5a5650', '#8a857a', '#b8b2a4', '#3a2a1c', '#6a4e34', '#8a8070'],
-  1: ['#33201a', '#6a4432', '#9a7258', '#d0b098', '#4a2c18', '#8a5830', '#d87040'],
-  2: ['#262c24', '#50604a', '#8a9a7c', '#ccd8b8', '#2c3820', '#5c7a3c', '#a0e060'],
-  3: ['#1c2c3c', '#3c6484', '#74a8c8', '#d0f0ff', '#1c3c4c', '#3c8c9c', '#80f0ff'],
-  4: ['#2c2c30', '#64646c', '#a4a4ac', '#ececf0', '#4c3c28', '#a08048', '#f0e0b0'],
-  5: ['#28203c', '#5c4c84', '#9c88c8', '#e4d8ff', '#3c2450', '#8c50b0', '#e0a0ff'],
-  6: ['#30140c', '#803010', '#d06820', '#ffd070', '#24100c', '#602414', '#ffe080'],
-  7: ['#1c1c28', '#444860', '#8088a4', '#ccd4ec', '#4c4020', '#a08c48', '#f0dc90'],
-  8: ['#2c3c50', '#7090b4', '#b4d0ec', '#ffffff', '#40485c', '#98a4c0', '#ffc0f0'],
-  9: ['#140a20', '#3c1c60', '#7040a8', '#c8a0ff', '#201030', '#582c88', '#f0e0ff'],
-  10: ['#181428', '#40386c', '#887cc0', '#e8e0ff', '#5c4410', '#c89c30', '#fff0a0'] };
-const _gearArt = new Map();
-function gearArt(k, t, b) {
-  const key = k + t + '|' + b; if (_gearArt.has(key)) return _gearArt.get(key);
-  const P = GEAR_PAL[b || t], N = 24, G = Array.from({ length: N }, () => Array(N).fill(null)), set = (x, y, c) => { x = Math.round(x); y = Math.round(y); if (c != null && x > 0 && y > 0 && x < N - 1 && y < N - 1) G[y][x] = typeof c === 'number' ? P[c] : c; };
-  const v = b ? 3 : t < 1 ? 0 : t % 3, line = (x1, y1, x2, y2, c, w = 1) => { const n = Math.ceil(Math.max(Math.abs(x2 - x1), Math.abs(y2 - y1))); for (let i = 0; i <= n; i++) for (let j = 0; j < w; j++) set(x1 + (x2 - x1) * i / n + (j % 2), y1 + (y2 - y1) * i / n + (j >> 1), c); };
-  const blade = (x, y, len, wd, notch) => { for (let i = 0; i <= len; i++) { const tip = i > len - wd - 1 ? Math.max(0, len - i) : wd, u = x + i, q = y - i;   // 칼날: 왼쪽 위가 밝고 오른쪽 아래가 어둡다
-      set(u, q, 2); set(u, q + 1, i % 2 ? 2 : 2); for (let j = 1; j <= tip; j++) { set(u - j, q, j === tip ? 3 : 2); set(u, q + j + 1, 1); if (j === tip && !(notch && i % notch === 2)) set(u, q + j + 1, 0); } if (i === len) set(u, q, 3); }
-    for (let i = 1; i < len - 1; i++) set(x + i, y - i, b ? (i % 3 ? 6 : 3) : 1); };   // 날 가운데 홈(보스의 것은 룬이 빛난다)
-  const gem = (x, y) => { set(x, y, 6); set(x + 1, y, 6); set(x, y + 1, 5); set(x + 1, y + 1, 5); set(x, y, '#ffffff'); };
-  if (k === 'sword') { blade(7, 15, 14, v === 0 ? 1 : 2, v === 1 && !b ? 5 : 0);
-    line(3, 12, 11, 20, 5, 2); line(4, 12, 11, 19, 4); if (v >= 2) { set(2, 11, 5); set(2, 12, 5); set(3, 11, 6); set(12, 21, 5); set(11, 21, 5); set(12, 20, 6); } if (b) { line(2, 13, 3, 10, 5); line(10, 21, 13, 20, 5); }
-    line(5, 17, 2, 20, 4, 2); set(4, 18, 5); set(3, 20, 5); gem(1.6, 20.6); }
-  if (k === 'dagger') { blade(10, 12, v === 0 ? 8 : 9, b ? 2 : 1, 0); if (v === 1) { set(15, 10, 3); set(17, 8, 3); } if (v === 2 || b) { set(12, 14, 1); set(13, 14, 0); set(14, 13, 1); }
-    line(7, 10, 12, 15, 5, 2); if (v >= 2) { set(6, 9, 6); set(13, 17, 6); set(6, 10, 5); set(12, 17, 5); } line(8, 14, 4, 18, 4, 2); set(7, 15, 5); set(5, 17, 5); set(6, 16, 4); gem(3, 19); }
-  if (k === 'staff') { for (let i = 0; i < 14; i++) { set(2 + i, 21 - i, i % 4 === 1 ? 5 : 4); set(3 + i, 21 - i, i % 4 === 1 ? 6 : 5); } const cx = 17, cy = 6;
-    if (v === 0) { for (const [a, c] of [[0, 4], [1, 5], [2, 5]]) { set(cx - 2 + a, cy + 2 - a, c); set(cx - 3 + a, cy - 1 - a, c); set(cx + 1 + a, cy + 3 - a, c); } gem(cx, cy); }
-    else { for (let a = 0; a < 40; a++) { const q = a / 40 * 6.283; if (v === 1 && q > 4.9 && q < 6) continue; set(cx + Math.cos(q) * (b ? 5.4 : 4.6), cy + Math.sin(q) * (b ? 5.4 : 4.6), q > 2.4 && q < 5.4 ? 3 : q < 1.6 ? 0 : 1); if (v === 2 || b) set(cx + Math.cos(q) * 3.9, cy + Math.sin(q) * 3.9, 4); }
-      for (let y = -2; y <= 2; y++) for (let x = -2; x <= 2; x++) if (Math.abs(x) + Math.abs(y) < 4 && (v !== 1 || Math.abs(x) + Math.abs(y) < 3)) set(cx + x, cy + y, x + y < -1 ? '#ffffff' : x + y < 1 ? 6 : 5);
-      if (b) for (const [x, y] of [[22, 1], [11, 2], [22, 11]]) set(x, y, 6); } line(12, 10, 14, 13, 5); }
-  if (k === 'book') { for (let y = 3; y < 21; y++) for (let x = 5; x < 20; x++) set(x, y, x < 7 ? 4 : x > 18 || y > 19 ? 0 : y < 4 ? 5 : (x * 3 + y * 5) % 11 === 0 ? 4 : 5);   // 표지
-    for (let y = 4; y < 20; y++) { set(20, y, y % 2 ? '#d8ccb0' : '#a89878'); set(21, y + 1, '#8a7a5c'); } for (let x = 6; x < 21; x++) set(x, 21, x % 2 ? '#c8bc9c' : '#9a8a6a');   // 종이
-    for (let y = 3; y < 21; y++) for (let x = 7; x < 19; x++) { const q = (x - 7) / 12 * 0.5 + (y - 3) / 18 * 0.5; if (q > 0.62 && (x + y) % 2) set(x, y, 4); }
-    for (const [x, y, sx, sy] of [[7, 4, 1, 1], [18, 4, -1, 1], [7, 19, 1, -1], [18, 19, -1, -1]]) { set(x, y, 3); set(x + sx, y, 2); set(x, y + sy, 2); if (v >= 1) { set(x + 2 * sx, y, 1); set(x, y + 2 * sy, 1); set(x + sx, y + sy, 1); } }
-    for (const y of [6, 12, 18]) { set(5, y, 2); set(6, y, 3); } const cx = 12.5, cy = 11.5;
-    if (v === 0) { line(10, 11, 15, 11, 2); line(12, 8, 12, 15, 2); } else for (let a = 0; a < 36; a++) { const q = a / 36 * 6.283, R = v === 1 ? 3 : 4; set(cx + Math.cos(q) * R, cy + Math.sin(q) * R, q > 3 ? 3 : 1); }
-    if (v >= 1) gem(12, 11); if (v >= 2) for (const [x, y] of [[12, 9], [13, 9], [12, 14], [13, 14], [10, 11], [15, 11]]) set(x, y, 6); if (b) { line(18, 11, 22, 11, 3, 2); set(21, 12, 6); } }
-  if (k === 'bow') { const Q = q => { const a = 1 - q; return [a * a * 3 + 2 * a * q * (v === 0 ? 19 : 21) + q * q * 20, a * a * 4 + 2 * a * q * (v === 0 ? 5 : 3) + q * q * 21]; };
-    line(3, 4, 20, 21, '#c8c4b4'); for (let i = 0; i <= 46; i++) { const q = i / 46, [x, y] = Q(q), m = Math.abs(q - 0.5); set(x, y, m < 0.1 ? 4 : 3); set(x + 1, y, m < 0.1 ? 5 : 2); if (v && m < 0.38) set(x, y + 1, m < 0.1 ? 4 : 1); if (b && i % 6 === 0) set(x, y, 6); }
-    set(2, 3, 3); set(2, 4, 2); set(3, 3, 3); set(21, 21, 2); set(21, 22, 1); set(20, 22, 2); if (v >= 2) { set(1, 5, 5); set(2, 6, 5); set(18, 22, 5); set(17, 21, 5); set(5, 2, 5); set(22, 19, 5); } if (v >= 1) gem(13, 9);
-    line(5, 19, 16, 8, '#8a7048'); set(17, 7, 3); set(18, 6, 3); set(17, 8, 2); set(16, 7, 2); set(4, 20, 6); set(4, 18, 6); set(6, 20, 6); }
-  // v11.9 새 종류
-  const disc = (cx, cy, R, f) => { for (let y = -R; y <= R; y++) for (let x = -R; x <= R; x++) { const q = Math.hypot(x, y); if (q <= R + 0.3) f(cx + x, cy + y, q / R, (x + y) / R); } };
-  const arc = (cx, cy, rx, ry, a0, a1, c) => { for (let i = 0; i <= 60; i++) { const a = a0 + (a1 - a0) * i / 60; set(cx + Math.cos(a) * rx, cy + Math.sin(a) * ry, typeof c === 'function' ? c(i / 60) : c); } };
-  if (k === 'axe') { line(3, 21, 19, 5, 4, 2); line(4, 20, 19, 5, 5);   // 자루 + 안으로 휜 도끼날
-    for (const f of v >= 2 ? [-1, 1] : [-1]) for (let r = 1; r <= 9; r += 0.5) { const w = 1.6 + Math.pow(r / (v >= 2 ? 6.6 : 8), 2) * 5.2, R = (v >= 2 ? 7.6 : 8.6); for (let q = -w; q <= w; q += 0.5) { const e = R - q * q * 0.07; if (r > e) continue; const x = 14.5 + (f * r + q) * 0.707, y = 9.5 + (f * r - q) * 0.707; set(x, y, r > e - 1 ? (f < 0 ? 3 : 2) : r > e - 2.4 ? 2 : f < 0 ? 1 : 0); } }
-    if (b) for (let q = -2; q <= 2; q++) set(11 + q * 0.7, 6 - q * 0.7, 6); for (const q of [6, 9]) set(q, 24 - q, 3); gem(2, 21); }
-  if (k === 'shield') { for (let y = 2; y < 22; y++) { const w = y < 12 ? 8 : 8 * Math.sqrt(Math.max(0, 1 - Math.pow((y - 12) / 10.5, 2))); for (let x = -8; x <= 8; x++) if (Math.abs(x) <= w) { const e = Math.abs(x) > w - 1.4 || y < 4, L = x + (y - 10) * 0.6; set(12 + x, y, e ? (L < -2 ? 3 : 1) : v === 1 && x === 0 ? 5 : L < -5 ? 2 : L > 5 ? 0 : 1); } }
-    if (v !== 1) { line(12, 5, 12, 18, 5); line(7, 10, 17, 10, 5); } else { line(6, 6, 17, 15, 5); } if (v >= 2) for (const [x, y] of [[6, 6], [18, 6], [8, 16], [16, 16]]) set(x, y, 3); disc(12, 10, b ? 3 : 2, (x, y, q, l) => set(x, y, q > 0.8 ? 4 : l < 0 ? 6 : 5)); if (v === 1 && !b) { line(16, 3, 14, 7, 0); line(14, 7, 15, 9, 0); } }
-  if (k === 'scythe') { line(9, 22, 18, 3, 4, 2); line(9, 22, 17, 4, 5);   // 긴 자루 끝에서 한쪽으로 길게 휜 날
-    for (let i = 0; i <= 44; i++) { const q = i / 44, a = 1 - q, x = a * a * 18 + 2 * a * q * 5 + q * q * 2, y = a * a * 4 + 2 * a * q * -1 + q * q * 15, w = 0.5 + 4.2 * Math.sin(Math.PI * Math.min(1, 0.32 + a * 0.5)) * Math.pow(a, 0.55); for (let j = 0; j <= w; j += 0.5) set(x + j * 0.55 * q, y + j * (1 - q * 0.3), j > w - 1 ? 3 : j < 0.9 ? (b && i % 9 === 4 ? 6 : 0) : j < w * 0.55 ? 1 : 2); }
-    gem(17, 3); set(12, 15, 2); set(13, 14, 3); if (v) { set(10, 19, 2); set(11, 18, 3); } if (v >= 2) { line(14, 11, 18, 13, 5); set(19, 13, 6); } }
-  if (k === 'orb') { disc(12, 10, 7, (x, y, q, l) => set(x, y, q > 0.9 ? 0 : l < -0.7 ? '#ffffff' : l < -0.15 ? 6 : l < 0.5 ? 5 : 4)); arc(12, 10, 4, 4, 3.4, 4.6, 3); if (v) arc(12, 10, 7.6, 2.6, 0, 3.14, i => i < 0.5 ? 2 : 1); if (v >= 2) { set(12, 9, 3); line(10, 12, 15, 7, 6); }
-    line(8, 18, 16, 18, 2); line(7, 19, 17, 19, 1); line(6, 21, 18, 21, 0); line(7, 20, 17, 20, 2); for (const x of [5, 18]) { line(x, 13, x + (x < 9 ? 2 : -2), 18, 5); set(x, 12, 3); } if (b) for (const [x, y] of [[3, 4], [20, 4], [12, 1]]) set(x, y, 6); }
-  if (k === 'claw') { for (let f = 0; f < 3; f++) for (let i = 0; i <= 12; i++) { const q = i / 12, x = 8 + f * 3.2 + q * 7 - q * q * (1 + f), y = 14 + f * 2.4 - q * 11 - Math.sin(q * 3.1) * 1.5; set(x, y, 3); set(x + 1, y, q > 0.85 ? 3 : 2); if (q < 0.75) set(x + 1, y + 1, 0); if (b && i % 4 === 2) set(x, y, 6); }
-    for (let i = 0; i < 11; i++) { set(5 + i, 13 + i * 0.8, 5); set(4 + i, 14 + i * 0.8, 4); set(3 + i, 15 + i * 0.8, 4); set(3 + i, 16 + i * 0.8, i % 3 ? 1 : 2); } if (v) { set(5, 15, 6); set(12, 20, 6); } if (v >= 2) line(2, 17, 9, 22, 5); }
-  if (k === 'xbow') { line(4, 20, 17, 7, 4, 2); line(5, 20, 17, 8, 5); for (const f of [0, 1]) for (let i = 0; i <= 12; i++) { const q = i / 12, w = [13 - q * 9 + q * q * 2, 5 + q * 0.5 + q * q * 4 - q * 2], p = f ? [24 - w[1], 24 - w[0]] : w; set(p[0], p[1], 3); set(p[0] + (f ? 0 : 1), p[1] + 1, i < 3 ? 1 : 2); if (v && i < 8) set(p[0], p[1] + 1, 1); }
-    line(6, 8, 10, 14, '#c8c4b4'); line(16, 18, 10, 14, '#c8c4b4'); line(10, 13, 19, 4, 2); set(20, 3, 3); set(20, 4, 3); set(19, 3, 3); set(8, 18, 2); set(9, 19, 1); if (v >= 2 || b) gem(13, 10); if (b) { set(4, 9, 6); set(15, 20, 6); } }
-  if (k === 'bell') { line(3, 21, 9, 15, 4, 2); line(4, 20, 9, 15, 5); for (let i = 0; i < 9; i++) { const w = 2 + i * 0.55 + (i > 6 ? 1 : 0), cx = 10 + i * 0.75, cy = 14 - i * 0.75; for (let j = -w; j <= w; j += 0.5) set(cx + j * 0.72, cy + j * 0.72, i === 8 ? (j < 0 ? 3 : 2) : j < -w * 0.45 ? 3 : j > w * 0.4 ? 0 : i % 4 === 2 && v ? 5 : 2); } disc(18, 6, 1, (x, y) => set(x, y, 6)); set(8, 15, 6); if (v >= 2) { line(6, 17, 9, 21, 5); set(9, 22, 6); } if (b) for (const [x, y] of [[21, 2], [13, 9], [11, 2]]) set(x, y, 6); }
-  if (k === 'ring') { arc(12, 14, 7, 7, 0, 6.283, i => i > 0.45 && i < 0.8 ? 3 : i < 0.3 ? 0 : 2); arc(12, 14, 6, 6, 0, 6.283, i => i > 0.5 && i < 0.9 ? 1 : 2); if (v) arc(12, 14, 5, 5, 0.4, 2.8, 5); disc(12, 6, v === 1 ? 2 : 3, (x, y, q, l) => set(x, y, q > 0.85 ? 5 : l < -0.4 ? '#ffffff' : l < 0.3 ? 6 : 5)); if (v >= 2) { set(7, 8, 3); set(17, 8, 3); } if (b) { set(8, 4, 6); set(16, 4, 6); set(12, 2, 6); } }
-  if (k === 'amulet') { arc(12, 7, 8, 9, 0.25, 2.9, i => Math.floor(i * 20) % 2 ? 3 : 1); arc(12, 7, 8, 5, 3.3, 6.1, i => Math.floor(i * 20) % 2 ? 2 : 1); for (let y = -4; y <= 5; y++) for (let x = -4; x <= 4; x++) if (Math.abs(x) + Math.abs(y) * (v === 1 ? 1 : 0.8) < 4.4) { const e = Math.abs(x) + Math.abs(y) * 0.8 > 3; set(12 + x, 17 + y, e ? (x + y < 0 ? 3 : 1) : x + y < -1 ? '#ffffff' : x + y < 1 ? 6 : 5); } if (v >= 2 || b) { set(5, 13, 6); set(18, 13, 6); } if (b) { set(7, 17, 5); set(17, 17, 5); } }
-  if (k === 'charm') { for (let y = 5; y < 21; y++) for (let x = 7; x < 18; x++) { if (v === 1 && y > 18 && x % 3 === 0) continue; set(x, y, x === 7 || y === 5 ? '#e0d2aa' : x === 17 || y === 20 ? '#7a6a48' : (x * 5 + y * 3) % 13 === 0 ? '#a8966a' : '#c8b888'); } line(12, 7, 12, 18, 5); line(9, 9, 15, 9, 5); line(10, 12, 15, 12, 4); line(9, 18, 12, 14, 5); line(15, 18, 13, 14, 5); if (v >= 2 || b) { set(9, 15, 6); set(15, 15, 6); } line(12, 1, 12, 5, 4); set(11, 4, 5); set(13, 4, 5); gem(12, 2); if (b) for (const [x, y] of [[8, 6], [16, 6], [8, 19], [16, 19]]) set(x, y, 6); }
-  if (b) { const w = bossWeapon(G, b, k); _gearArt.set(key, w); return w; }   // 보스의 무기는 보스마다 다른 장식(uniq.js)
-  const c = document.createElement('canvas'); c.width = c.height = N; const d = c.getContext('2d');
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { let col = G[y][x]; if (!col) { const nb = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, e]) => (G[y + e] || [])[x + a]); if (nb) col = b ? P[0] : '#08070a'; } if (col) { d.fillStyle = col; d.fillRect(x, y, 1, 1); } }
-  _gearArt.set(key, c); return c;
-}
-const gearPic = o => o.q ? uniqArt(o.q) : gearArt(o.k, o.t, o.b);
-const _gearUrl = new Map();
+// ---------------- 그림: smith.js가 벼린 120×120 도트(종결 무기 arms.js, 나머지 arms2.js) ----------------
+const _gearArt = new Map(), _gearUrl = new Map();
+const gearKey = o => o.q ? 'uq' + o.q : o.k + o.t + '|' + (o.b || 0);
+function gearPic(o) { const k = gearKey(o); if (!_gearArt.has(k)) _gearArt.set(k, o.q ? ARMS[o.q]() : ARMORY(o.k, o.t, o.b || 0)); return _gearArt.get(k); }
+function gearSm(o, n) { const k = gearKey(o) + '@' + n; if (!_gearArt.has(k)) { let c = gearPic(o); while (c.width > n) { const w = Math.max(n, c.width >> 1), q = document.createElement('canvas'), d = (q.width = q.height = w, q.getContext('2d')); d.imageSmoothingQuality = 'high'; d.drawImage(c, 0, 0, w, w); c = q; } _gearArt.set(k, c); } return _gearArt.get(k); }   // 던전에서 작게 그릴 때
 const artUrl = (key, mk) => { if (!_gearUrl.has(key)) _gearUrl.set(key, mk().toDataURL()); return _gearUrl.get(key); };
-const gearImg = (o, px, cls = '') => `<img class="gr-px ${cls}" width="${px}" height="${px}" alt="" src="${artUrl(o.q ? 'uq' + o.q : o.k + o.t + '|' + (o.b || 0), () => gearPic(o))}">`;
+// 처음 보는 그림은 한 장씩 벼려 끼운다(창이 멈칫하지 않게)
+const _gearQ = [], GEAR_BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+function gearForge() { const o = _gearQ.shift(); if (!o) return; const k = gearKey(o), u = artUrl(k, () => gearPic(o)); document.querySelectorAll('img[data-ak]').forEach(e => { if (e.dataset.ak === k) { e.src = u; e.removeAttribute('data-ak'); } }); if (_gearQ.length) setTimeout(gearForge, 0); }
+function gearImg(o, px, cls = '') { const k = gearKey(o), has = _gearUrl.has(k); if (!has && !_gearQ.some(q => gearKey(q) === k)) { _gearQ.push(o); if (_gearQ.length === 1) setTimeout(gearForge, 0); } return `<img class="gr-px ${px < 120 ? 'fine' : ''} ${cls}" width="${px}" height="${px}" alt="" ${has ? '' : `data-ak="${k}"`} src="${has ? _gearUrl.get(k) : GEAR_BLANK}">`; }
 function runeCv(id) { const R = RUNE[id], c = document.createElement('canvas'); c.width = 7; c.height = 9; const d = c.getContext('2d'); [...R.g].forEach((v, i) => { if (v === '1') { d.fillStyle = '#000'; d.fillRect(i % 5 + 2, (i / 5 | 0) + 2, 1, 1); } }); [...R.g].forEach((v, i) => { if (v === '1') { d.fillStyle = R.c; d.fillRect(i % 5 + 1, (i / 5 | 0) + 1, 1, 1); } }); return c; }
 const runeImg = (id, s = 2) => `<img class="gr-px" width="${7 * s}" height="${9 * s}" alt="" src="${artUrl('rune' + id, () => runeCv(id))}">`;
 
@@ -163,10 +99,10 @@ function circleArt() {
 const GV = { sel: null };
 function gearHtml() {
   gearStart(); const L = PROG.gear.items.slice().sort((a, b) => (gearIsOn(b) - gearIsOn(a)) || gearScore(b) - gearScore(a)); let it = L.find(o => o.id === GV.sel) || L[0]; GV.sel = it ? it.id : null;
-  const slot = s => { const o = gearAt(s); return `<button class="gr-slot ${s}${o && it === o ? ' on' : ''}" ${o ? `data-g="${o.id}" style="--rk:${GEAR_RANK[o.r].c}"` : ''}><span class="gr-fr">${o ? gearImg(o, 48) : '<i class="gr-none"></i>'}</span><small>${GEAR_SLOT[s]}</small></button>`; };
-  const cells = L.map(o => `<button class="gr-c${o === it ? ' on' : ''}" data-g="${o.id}" style="--rk:${GEAR_RANK[o.r].c}">${gearImg(o, 48)}${gearIsOn(o) ? '<em>착용</em>' : o.nw ? '<em class="nw">새것</em>' : ''}<span>${(o.u || []).map(() => '<i></i>').join('')}</span></button>`).join('');
+  const slot = s => { const o = gearAt(s); return `<button class="gr-slot ${s}${o && it === o ? ' on' : ''}" ${o ? `data-g="${o.id}" style="--rk:${GEAR_RANK[o.r].c}"` : ''}><span class="gr-fr">${o ? gearImg(o, 50) : '<i class="gr-none"></i>'}</span><small>${GEAR_SLOT[s]}</small></button>`; };
+  const cells = L.map(o => `<button class="gr-c${o === it ? ' on' : ''}" data-g="${o.id}" style="--rk:${GEAR_RANK[o.r].c}">${gearImg(o, 56)}${gearIsOn(o) ? '<em>착용</em>' : o.nw ? '<em class="nw">새것</em>' : ''}<span>${(o.u || []).map(() => '<i></i>').join('')}</span></button>`).join('');
   let det = ''; if (it) { const s = slotOf(it), e = s && gearAt(s), dv = gearVal(it) - (e ? gearVal(e) : 0), on = gearIsOn(it);
-    det = `<div class="gr-dh" style="--rk:${GEAR_RANK[it.r].c}"><span class="gr-big">${gearImg(it, it.q || it.b ? 96 : 72)}</span><div><b>${gearName(it)}</b><small>${GEAR_RANK[it.r].name} · ${it.q ? `${UNIQ[it.q].t} · ${it.q} 전용` : s ? GEAR_SLOT[s] : '다른 길의 무기'}</small><div class="gr-v">위력 ${dnum('+' + gearVal(it), 2, 'gold')}<span class="sm-dim">%</span>${on || !s ? '' : ` <span class="${dv >= 0 ? 'up' : 'dn'}">${dv >= 0 ? '▲' : '▼'} ${Math.abs(dv)}</span>`}</div></div></div>
+    det = `<div class="gr-dh" style="--rk:${GEAR_RANK[it.r].c}"><span class="gr-big">${gearImg(it, 120)}</span><div><b>${gearName(it)}</b><small>${GEAR_RANK[it.r].name} · ${it.q ? `${UNIQ[it.q].t} · ${it.q} 전용` : s ? GEAR_SLOT[s] : '다른 길의 무기'}</small><div class="gr-v">위력 ${dnum('+' + gearVal(it), 2, 'gold')}<span class="sm-dim">%</span>${on || !s ? '' : ` <span class="${dv >= 0 ? 'up' : 'dn'}">${dv >= 0 ? '▲' : '▼'} ${Math.abs(dv)}</span>`}</div></div></div>
       ${it.b ? `<div class="gr-pw">${GEAR_BOSS[it.b].eff}</div>` : ''}${it.q ? `<div class="gr-pw uq">${UNIQ[it.q].e}</div>` : ''}${!it.q && GEAR_TRAIT[it.k] ? `<div class="gr-ru">${runeImg(gearTrait(it)[0])}<b>타고남</b><span>${RUNE[gearTrait(it)[0]].d(gearTrait(it)[1])}</span></div>` : ''}${(it.u || []).map(([k, v]) => `<div class="gr-ru">${runeImg(k)}<b>${RUNE[k].name}</b><span>${RUNE[k].d(v)}</span></div>`).join('')}
       <p>${it.q ? UNIQ[it.q].d : it.b ? GEAR_BOSS[it.b].desc : it.u && it.u.length ? '누군가 새겨 둔 룬이 아직 희미하게 빛난다.' : '새겨진 것이 없다. 그래도 빈손보다는 낫다.'}</p>
       <div class="inv-acts">${on ? '<button class="sm-item" disabled>쥐고 있다</button>' : `${s ? '<button class="sm-item t-go" data-ga="wear">쥔다</button>' : ''}${it.q ? '' : `<button class="sm-item" data-ga="melt">녹인다 <small>쇳조각 ${meltVal(it)}</small></button>`}`}</div>`; }
