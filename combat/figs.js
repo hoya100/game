@@ -227,13 +227,14 @@ const _v11room = enterRoom; enterRoom = function (i) { const r = _v11room(i); S.
 
 // ---- 장비 창·사원에 서 있는 내 모습: 직업·이명 그대로 숨 쉰다 ----
 function figPortrait(cv, id) {
-  let f = FIG.hero(id || FIG.heroId()); const g = cv.getContext('2d'); let n = 0;
+  let f = FIG.hero(id || FIG.heroId()); const g = cv.getContext('2d'); let n = 0, sc = [1, 1];   // sc: 긴 몸(tall.js)에 맞춰 아우라도 늘린다
   // 아우라는 검은 바탕에 더하는 그림이라, 밝기를 투명도로 바꿔 창 바탕 위에 얹는다
   const hc = document.createElement('canvas'), hg = hc.getContext('2d', { willReadFrequently: true }); hc.width = cv.width / 2; hc.height = cv.height / 2;
-  const glow = (f, c, k, W, H) => { const w = hc.width, h = hc.height; hg.globalCompositeOperation = 'source-over'; hg.fillStyle = '#000'; hg.fillRect(0, 0, w, h); hg.save(); hg.scale(k / 2, k / 2); FIG.halo(hg, f, c, W / 2 / k, (H - 14) / k, { k: 1.1, fine: true }); hg.restore(); const im = hg.getImageData(0, 0, w, h), d = im.data; for (let i = 0; i < d.length; i += 4) { const m = Math.max(d[i], d[i + 1], d[i + 2]); if (m) { const q = 255 / m; d[i] *= q; d[i + 1] *= q; d[i + 2] *= q; } d[i + 3] = m; } hg.putImageData(im, 0, 0); };
+  const glow = (f, c, k, W, H) => { const w = hc.width, h = hc.height; hg.globalCompositeOperation = 'source-over'; hg.fillStyle = '#000'; hg.fillRect(0, 0, w, h); hg.save(); hg.scale(k / 2, k / 2); hg.translate(W / 2 / k, (H - 14) / k); hg.scale(sc[0], sc[1]); FIG.halo(hg, f, c, 0, 0, { k: 1.1, fine: true }); hg.restore(); const im = hg.getImageData(0, 0, w, h), d = im.data; for (let i = 0; i < d.length; i += 4) { const m = Math.max(d[i], d[i + 1], d[i + 2]); if (m) { const q = 255 / m; d[i] *= q; d[i + 1] *= q; d[i + 2] *= q; } d[i + 3] = m; } hg.putImageData(im, 0, 0); };
   const tick = () => { if (!cv.isConnected && n > 3) return; n++; if (!f.ok || n % 8 === 0) f = FIG.hero(id || FIG.heroId());
     if (f.ok) { const t = performance.now() / 1000, c = FIG.cellOf(f, 'i', Math.floor(t * 2) % 6, false), W = cv.width, H = cv.height; g.clearRect(0, 0, W, H); const k = Math.min(3, Math.max(1, Math.floor(Math.min(H / 160, W / 150)))) / FIG.SC, base = c; g.imageSmoothingEnabled = false;
-      const save = S.t; S.t = t; g.save(); g.scale(k, k); glow(f, base, k, W, H); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.imageSmoothingEnabled = true; g.drawImage(hc, 0, 0, W, H); g.restore(); g.imageSmoothingEnabled = false; FIG.body(g, f, base, W / 2 / k, (H - 14) / k, { raw: true }); g.restore(); S.t = save; }
+      const q = typeof TALL !== 'undefined' && TALL(f.id || id || FIG.heroId(), Math.floor(t * 2) % 6), m = k * FIG.SC; sc = q ? [q.z, (q.y - q.top) / -base[5]] : [1, 1];
+      const save = S.t; S.t = t; g.save(); g.scale(k, k); glow(f, base, k, W, H); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.imageSmoothingEnabled = true; g.drawImage(hc, 0, 0, W, H); g.restore(); g.imageSmoothingEnabled = false; if (q) { g.setTransform(m, 0, 0, m, Math.round(W / 2), H - 14); g.drawImage(q.c, -q.x, -q.y); } else FIG.body(g, f, base, W / 2 / k, (H - 14) / k, { raw: true }); g.restore(); S.t = save; }
     setTimeout(() => requestAnimationFrame(tick), 90); };
   tick();
 }
