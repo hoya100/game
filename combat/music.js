@@ -28,6 +28,9 @@ const MUS = (() => {
     return saved;
   }
 
+  // 되풀이 한 바퀴(초). 음악은 tools/fig/sound.js가 미리 그려 snd/ 에 둔다(v13.12): 폰에서는 만들지 않고 틀기만 한다
+  const LOOP = { town: 36, dungeon: 60, boss1: 960 / 88, boss2: 9.6, boss3: 960 / 114, hymn: 12, redmoon: 12, citadel: 12, still: 5 };
+
   // ---- 악기 ----
   // 길게 부푸는 패드·현: 톱니/세모 두 개를 살짝 어긋나게 + 저역통과
   function voice(dest, type, f, t, a, hold, r, peak, cut, det = 6) {
@@ -63,25 +66,8 @@ const MUS = (() => {
     if (cont) cont(T);
     return T;
   }
-  function stopTrack(T, fade) {
-    T.alive = false; const t = ac.currentTime;
-    for (const q of [T.g, T.d]) { q.gain.cancelScheduledValues(t); q.gain.setValueAtTime(Math.max(0.0001, q.gain.value), t); q.gain.setTargetAtTime(0.0001, t, fade / 3); }
-    const c = ac; setTimeout(() => { try { T.nodes.forEach(o => o.stop()); T.g.disconnect(); T.d.disconnect(); } catch (e) {} }, (fade + 4.5) * 1000);
-    void c;
-  }
 
-  // v13.8 마디 굽기: 목소리·현을 수십 개씩 그때그때 만들면 폰에서 끊긴다. 마디마다 한 번 그려 두고 완성된 소리 하나로 튼다(아직이면 그때만 바로 연주)
-  const CH = {}, CQ = []; let cbusy = false;
-  function chunk(T, key, t, sec, fn) { const c = CH[key]; if (c && c.buf && !T.off) { const n = ac.createBufferSource(); n.buffer = c.buf; n.connect(T.d); n.start(t); return; } fn(T.g, t); if (!T.off) bakeCh(key, sec, T.wet, fn); }
-  function bakeCh(key, sec, wet, fn) { if (CH[key]) return; CH[key] = { buf: null }; CQ.push([key, sec, wet, fn]); nextCh(); }
-  function nextCh() {
-    if (cbusy || !CQ.length) return; cbusy = true; const [key, sec, wet, fn] = CQ.shift(), done = () => { cbusy = false; setTimeout(nextCh, 60); };
-    try { const R = 24000, OC = window.OfflineAudioContext || window.webkitOfflineAudioContext, oc = new OC(2, Math.ceil((sec + 3.6) * R), R), sv = { ac, bus, duckG, rv, noiseBuf };
-      try { ac = oc; const len = R * 4, b = oc.createBuffer(2, len, R), g = oc.createGain(), s = oc.createGain(), rg = oc.createGain(); rv = oc.createConvolver(); for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3) * (i < 600 ? i / 600 : 1); } rv.buffer = b; rg.gain.value = 0.5; s.gain.value = wet; g.connect(oc.destination); g.connect(s); s.connect(rv); rv.connect(rg); rg.connect(oc.destination); fn(g, 0.0); }
-      finally { ({ ac, bus, duckG, rv, noiseBuf } = sv); }
-      oc.startRendering().then(b => { CH[key].buf = b; done(); }, done);
-    } catch (e) { errN++; lastErr = 'bake ' + e.message; done(); }
-  }
+  const chunk = (T, key, t, sec, fn) => fn(T.g, t);
 
   // 마을: A 단조 i–VI–iv–v, 한 화음에 9초. 선율은 화음 둘에 한 번꼴로 2~3음
   const TOWN_CH = [[45, 52, 57, 60], [41, 48, 57, 60], [38, 50, 53, 57], [40, 47, 52, 55]];
@@ -105,9 +91,9 @@ const MUS = (() => {
     return track(0.75, T => {
       const t = ac.currentTime;
       [[38, 0.05, 'sawtooth'], [45, 0.018, 'triangle'], [26, 0.04, 'sine']].forEach(([n, pk, ty]) => {
-        const o = ac.createOscillator(); o.type = ty; o.frequency.value = mtof(n); o.detune.value = Math.random() * 6 - 3;
+        const o = ac.createOscillator(); o.type = ty; o.frequency.value = Math.round(mtof(n) * LOOP.dungeon) / LOOP.dungeon;   // 되풀이 이음매가 맞물리는 음높이
         const fl = ac.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = 240; fl.Q.value = 0.6;
-        const lfo = ac.createOscillator(), lg = ac.createGain(); lfo.frequency.value = 0.045 + Math.random() * 0.03; lg.gain.value = 90; lfo.connect(lg); lg.connect(fl.frequency);
+        const lfo = ac.createOscillator(), lg = ac.createGain(); lfo.frequency.value = (n === 38 ? 3 : n === 45 ? 4 : 2) / LOOP.dungeon; lg.gain.value = 90; lfo.connect(lg); lg.connect(fl.frequency);
         const g = ac.createGain(); g.gain.value = pk; o.connect(fl); fl.connect(g); g.connect(T.g); o.start(t); lfo.start(t); T.nodes.push(o, lfo);
       });
       T.next = t + 4 + Math.random() * 4;
@@ -227,36 +213,42 @@ const MUS = (() => {
     return S.bossSpawned ? null : 'dungeon';
   }
   const vol = name => level() * (TRU[name] ? TRU[name][4] : name === 'dungeon' ? 0.9 : 1);
-  function fadeIn(T, name) { const t = ac.currentTime, v = vol(name); for (const q of [T.g, T.d]) { q.gain.cancelScheduledValues(t); q.gain.setValueAtTime(0.0001, t); q.gain.setTargetAtTime(v, t + (TRU[name] ? 0 : 0.3), TRU[name] ? 0.02 : name === 'boss' ? 0.9 : 1.6); } }
+  const BUF = {}; let bad = 0;
+  // 파일 모양: 앞에서부터 한 바퀴 + 다음 바퀴의 앞부분(앞 바퀴의 메아리가 얹혀 있다). 되풀이는 그 겹친 곳에서 이어 붙인다
+  function get(k) { if (BUF[k] || !SNDX.mus[k]) return; const c = BUF[k] = { buf: null }; SND.load(k + '.mp3').then(SND.decode).then(b => { c.buf = b; }, e => { errN++; lastErr = k + ': ' + e.message; if (bad++ < 12) setTimeout(() => { delete BUF[k]; }, 2000); }); }
+  function begin(name) {
+    const [gain, L, from] = SNDX.mus[name], t = ac.currentTime, n = ac.createBufferSource(), g = ac.createGain(), v = vol(name); n.buffer = BUF[name].buf; n.loop = true; n.loopStart = from; n.loopEnd = from + L;
+    n.connect(g); g.connect(TRU[name] ? loud : duckG); const a = TRU[name] ? 0.02 : name.startsWith('boss') ? 0.5 : 1.6; g.gain.setValueAtTime(0.0001, t); g.gain.setTargetAtTime(v * gain, t + 0.02, a); n.start(t + 0.02); return { n, g, gain, name };
+  }
+  function end(T, fade) { const t = ac.currentTime; T.g.gain.cancelScheduledValues(t); T.g.gain.setValueAtTime(Math.max(0.0001, T.g.gain.value), t); T.g.gain.setTargetAtTime(0.0001, t, fade / 3); T.n.stop(t + fade * 2); T.n.onended = () => T.g.disconnect(); }
   function pump() {
     try {
-      const w = level() > 0 ? want() : null;
-      if (w !== curName) {
-        if (cur) stopTrack(cur, TRU[w] ? 0.25 : w ? 2.4 : (S && S.dead ? 4 : 1.8));
-        cur = null; curName = w;
-        if (w) { cur = MAKE[w](); if (TRU[w]) cur.next = ac.currentTime + 0.03; fadeIn(cur, w); }
-      }
-      if (cur && cur.phase != null) { const b = S.enemies.find(e => e.kind === 'boss'); if (b) cur.phase = Math.max(1, Math.min(3, b.phase || 1)); }
-      if (cur && cur.sched) cur.sched(ac.currentTime, ac.currentTime + 1.5);
+      let w = level() > 0 ? want() : null; get('town'); get('dungeon'); if (S && S.mode === 'dungeon') for (const k of ['boss1', 'boss2', 'boss3']) get(k);
+      if (w === 'boss') { const b = S.enemies.find(e => e.kind === 'boss'); w = 'boss' + Math.max(1, Math.min(3, b && b.phase || 1)); }
+      if (w) get(w); if (w === curName) return; if (w && !BUF[w]?.buf) { if (cur && TRU[curName]) { end(cur, 0.6); cur = null; curName = null; } return; }   // 아직 못 받았으면 지금 음악을 그대로 둔다
+      if (cur) end(cur, TRU[w] ? 0.25 : w && w.startsWith('boss') ? 1.2 : w ? 2.4 : (S && S.dead ? 4 : 1.8));
+      cur = null; curName = w; if (w) cur = begin(w);
     } catch (e) { errN++; lastErr = e.message; }
   }
   function start() {
-    if (ac || !SND.ctx || !SND.bus) return;
-    graph(SND.ctx, SND.bus);
-    timer = setInterval(() => { if (ac.state === 'running') pump(); }, 200);
+    if (ac || !SND.ctx || !SND.bus || typeof SNDX === 'undefined') return;
+    ac = SND.ctx; duckG = ac.createGain(); duckG.connect(SND.bus); loud = ac.createGain(); loud.connect(SND.bus);   // loud: 진명의 힘은 효과음에 눌리지 않는다
+    timer = setInterval(() => { if (ac.state === 'running') pump(); }, 120);
   }
   return {
     update() { if (!ac) start(); },
-    setLevel() { if (!ac) return; if (cur) { if (level() <= 0) { stopTrack(cur, 0.6); cur = null; curName = null; } else for (const q of [cur.g, cur.d]) q.gain.setTargetAtTime(vol(curName), ac.currentTime, 0.3); } },
+    setLevel() { if (!ac || !cur) return; if (level() <= 0) { end(cur, 0.6); cur = null; curName = null; } else cur.g.gain.setTargetAtTime(vol(curName) * cur.gain, ac.currentTime, 0.3); },
     // 큰 효과음이 날 때 음악을 잠깐 낮춘다(타격·저스트 회피가 묻히지 않게)
     duck(k = 0.45) { if (!ac || !duckG) return; const t = ac.currentTime; if (t - duckT < 0.5 && k >= duckK) return; if (typeof S !== 'undefined' && S && S.truth && S.truth.t > 0) k = Math.max(k, 0.8); else if (t - duckT < 1.2) k = Math.max(k, 0.7); duckT = t; duckK = k;
       const g = duckG.gain; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(Math.min(g.value, k), t + 0.03); g.setTargetAtTime(1, t + 0.11, 0.25); },   // 잇따른 타격마다 뚝뚝 꺼지지 않게: 부드럽게, 이어지면 덜
-    warm(k = 'hymn') { if (!ac || !TRU[k]) return; const [wet, D, fn, M] = TRU[k]; for (let i = 0; i < M; i++) bakeCh(k + i, D, wet, (g, t) => fn(g, t, i)); },
-    // 시험용: 오프라인 컨텍스트에 트랙 하나를 미리 그려 본다
-    render(ctx, name, sec, phase = 1) {
-      const saved = graph(ctx, ctx.destination), T = MAKE[name](); T.off = true;
-      T.g.gain.value = vol(name); if (T.phase != null) T.phase = phase;
-      T.next = 0.05; T.sched(0, sec); ({ ac, bus, loud, duckG, rv, noiseBuf } = saved);
+    warm(k = 'hymn') { if (ac) get(k); },
+    // 굽는 도구용: 곡 하나를 두 바퀴 그린다(크기는 1로)
+    get loops() { return LOOP; }, lap: k => LOOP[k],
+    paint(name, seed) {
+      const L = LOOP[name], R = 24000, oc = new OfflineAudioContext(2, Math.ceil((2 * L + 1) * R), R), saved = graph(oc, oc.destination), rnd = Math.random, bs = name.startsWith('boss');
+      try { let x = 0; Math.random = () => (x = (x * 16807 + 11) % 2147483647) / 2147483647; x = seed; const T = MAKE[bs ? 'boss' : name](); T.g.gain.value = 1; if (bs) T.phase = +name[4]; for (const i of [0, 1, 2]) { x = seed; T.step = 0; T.next = i * L + (name === 'dungeon' ? 3 : 0); T.sched(0, (i + 1) * L - 0.01); } }
+      finally { Math.random = rnd; ({ ac, bus, loud, duckG, rv, noiseBuf } = saved); }
+      return oc.startRendering();
     },
     get now() { return curName; },
     get errors() { return errN ? errN + ' (' + lastErr + ')' : 0; },

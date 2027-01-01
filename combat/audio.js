@@ -14,23 +14,27 @@ const SND = (() => {
   }
   function init() {
     if (ac) return true;
-    try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return false; }
+    const AC = window.AudioContext || window.webkitAudioContext; try { ac = new AC({ latencyHint: 0.03 }); } catch (e) { try { ac = new AC(); } catch (e2) { return false; } }   // v13.12 소리 여유를 조금 더: 폰이 그림을 그리느라 바빠도 소리가 이어진다
     // 마지막 단: 압축기로 여러 소리가 겹쳐도 귀가 아프지 않게
     comp = ac.createDynamicsCompressor(); comp.threshold.value = -18; comp.knee.value = 12; comp.ratio.value = 4; comp.attack.value = 0.004; comp.release.value = 0.25;
     // v13.8 배경음악은 따로 눌러 준다: 큰 효과음이 이어져도 음악까지 눌려 사라지지 않게. 마지막에 넘치는 것만 막는다
-    const lim = ac.createDynamicsCompressor(); lim.threshold.value = -3; lim.knee.value = 3; lim.ratio.value = 14; lim.attack.value = 0.002; lim.release.value = 0.09; lim.connect(ac.destination); comp.connect(lim);
-    mcomp = ac.createDynamicsCompressor(); for (const k of ['threshold', 'knee', 'ratio', 'attack', 'release']) mcomp[k].value = comp[k].value; mcomp.connect(lim);
+    const lim = ac.createDynamicsCompressor(); lim.threshold.value = -3; lim.knee.value = 3; lim.ratio.value = 14; lim.attack.value = 0.002; lim.release.value = 0.09; const low = ac.createBiquadFilter(); low.type = 'highpass'; low.frequency.value = 62; low.Q.value = 0.6; low.connect(lim); const half = ac.createGain(), soft = ac.createWaveShaper(), cv = new Float32Array(2049); half.gain.value = 0.5; for (let i = 0; i < 2049; i++) { const x = (i / 1024 - 1) * 2, a = Math.abs(x); cv[i] = Math.sign(x) * (a < 0.7 ? a : 0.7 + 0.27 * Math.tanh((a - 0.7) / 0.27)); } soft.curve = cv; lim.connect(half); half.connect(soft); soft.connect(ac.destination);   // 큰 소리가 겹쳐 넘칠 때 찢어지지 않고 둥글게 눌린다
+    comp.connect(low);   // 폰 스피커가 내지 못하고 떨기만 하는 아주 낮은 소리는 거른다
+    mcomp = ac.createDynamicsCompressor(); for (const k of ['threshold', 'knee', 'ratio', 'attack', 'release']) mcomp[k].value = comp[k].value; mcomp.connect(low);
     // v7.5: 전체를 어둡게(높은 소리를 깎고 낮은 쪽을 살짝 올림)
     const dark = ac.createBiquadFilter(); dark.type = 'lowpass'; dark.frequency.value = 2600; dark.Q.value = 0.5; dark.connect(comp);
     const body = ac.createBiquadFilter(); body.type = 'lowshelf'; body.frequency.value = 160; body.gain.value = 3; body.connect(dark);
     out = ac.createGain(); out.gain.value = vol() * 0.8; out.connect(body);
+    white = mkNoise(2.5, false); brown = mkNoise(4, true); prep();
+    document.addEventListener('visibilitychange', () => { try { if (document.hidden) ac.suspend(); else if (PREF.sound) ac.resume(); } catch (e) {} });
+    return true;
+  }
+  // 구운 소리 파일을 못 받았을 때만 쓰는 즉석 합성의 메아리
+  function echo() { if (verb) return;
     // 동굴 잔향: 앞은 짙고 뒤로 길게 꺼지는 메아리
     verb = ac.createConvolver(); const len = Math.floor(ac.sampleRate * 2.2), buf = ac.createBuffer(2, len, ac.sampleRate);
     for (let c = 0; c < 2; c++) { const d = buf.getChannelData(c); for (let i = 0; i < len; i++) { const k = i / len; d[i] = (Math.random() * 2 - 1) * Math.pow(1 - k, 2.6) * (i < 600 ? i / 600 : 1); } }
     verb.buffer = buf; wet = ac.createGain(); wet.gain.value = 0.26; verb.connect(wet); wet.connect(out);
-    white = mkNoise(2.5, false); brown = mkNoise(4, true);
-    document.addEventListener('visibilitychange', () => { try { if (document.hidden) ac.suspend(); else if (PREF.sound) ac.resume(); } catch (e) {} });
-    return true;
   }
   const on = () => vol() > 0 && ac && ac.state === 'running';
   const rv = (x, k = 0.06) => x * (1 + (Math.random() * 2 - 1) * k);   // 같은 소리도 매번 조금씩 다르게(반복 피로 줄이기)
@@ -268,7 +272,7 @@ const SND = (() => {
     else if (el === 'nature') { grind(0.4, 0.16 * k, delay); crackle(8, 0.35, 0.07 * k, delay); }
     else { tone('sine', 175, 98, 0.5, 0.09 * k, delay, 1.7, 0.01); tone('sine', 263, 147, 0.5, 0.045 * k, delay, 1.7, 0.01); }
   }
-  const BST = () => drone && typeof S !== 'undefined' && S.mode === 'dungeon' ? S.stage : 0;   // 보스와 싸우는 중이면 단계 번호
+  const BST = () => ARG.st != null ? ARG.st : drone && typeof S !== 'undefined' && S.mode === 'dungeon' ? S.stage : 0;   // 보스와 싸우는 중이면 단계 번호
   const old = { throwShot: SFX.throwShot, wave: SFX.wave, summon: SFX.summon, tell: SFX.tell };
   burstOf = function (el, k) { const s = Math.min(1.7, Math.sqrt(k)); boom(rv(62 / Math.pow(k, 0.25), 0.05), 0.3 * s + 0.12, 0.24 * s); noise(0.3 * s, 'lowpass', 1300, 90, 0.14 * s, 1, 0, 1.2, 0.003); voice(el, Math.min(2.2, 1.1 * s), 0.01); };
   Object.assign(SFX, {
@@ -322,7 +326,8 @@ const SND = (() => {
     beast() { growl(84, 0.5, 0.32, 0, 520, 1150, 0.65); whoosh(0.4, 220, 850, 0.12); },
     spiritKing() { choir([98, 147, 196, 233], 1.9, 0.18); toll(98, 0.07, 2.2, 0.15); },
     ultCharge() { suck(0.78, 0.26, 0, 1700); choir([73, 110, 147], 0.9, 0.17, 0, 0.8); tone('sawtooth', 55, 165, 0.8, 0.04, 0, 1.3, 0.35); },
-    ult() { boom(46, 1.1, 0.34); noise(0.8, 'lowpass', 2400, 90, 0.26, 1, 0, 1.6); const seen = {}; let n = 0; if (typeof LOADOUT !== 'undefined') for (const s of LOADOUT.skills) { const el = s && s[1]; if (!el || seen[el] || n > 2) continue; seen[el] = 1; voice(el, 1.3 - n * 0.2, 0.03 + n++ * 0.11); } boom(40, 1.2, 0.2, 0.2); },
+    ult() { boom(46, 1.1, 0.34); noise(0.8, 'lowpass', 2400, 90, 0.26, 1, 0, 1.6); boom(40, 1.2, 0.2, 0.2); },
+    ultEl() { voice(ARG.el, 1.3, 0.03); },
     // 솟는 기둥: 성질마다 다르다
     pillar() { const el = ARG.el || 'none';
       if (el === 'bolt' || el === 'flash') { thunder(0.55, 1.3); boom(50, 0.5, 0.17, 0.02); return; }
@@ -365,28 +370,58 @@ const SND = (() => {
   // 소리별 최소 간격(초)과 연속 재생 시 줄어드는 정도
   const GAP = { beat: 0.5, bloodFall: 0.07, towerFall: 0.2, groan: 0.5, fortStep: 0.2, fortStomp: 0.3, tick: 0.4, rime: 0.06, godHand: 0.1, godPalm: 0.12, prayer: 0.5, pillar: 0.07, bSwing: 0.12, bHit: 0.085, bDash: 0.2, bRoar: 1, totemTick: 0.35, spiritShot: 0.15, bite: 0.12, golemPunch: 0.2, swingLight: 0.05, swingHeavy: 0.08, burst: 0.07, launch: 0.09, blade: 0.08, zap: 0.08, throwShot: 0.12, circle: 0.1, enemyCircle: 0.2, ignite: 0.25, freeze: 0.25, pool: 0.3, wave: 0.15, erupt: 0.1, cleave: 0.1, step: 0.12, winded: 1.8, crackle: 0, drip: 0, hit: 0.06, hitMetal: 0.06, hitStone: 0.06, block: 0.08, swing: 0.06, hurt: 0.15, kill: 0.08, tell: 0.2, slam: 0.1, pickup: 0.15, potion: 0.6, fire: 1, door: 0.8, fog: 1, bossDie: 1.5, death: 2, just: 0.15 };
   const LOW = { ignite: 1, freeze: 1, throwShot: 1, step: 1, crackle: 1, drip: 1, ui: 1, lock: 1 };   // 동시에 많이 날 때 먼저 빠지는 소리
-  // ---- v13.8 구워 두기: 겹치는 소리는 부품이 수십 개라 폰에서 끊긴다. 처음 날 때 뒤에서 한 번 그려 두고, 다음부터는 완성된 소리 하나만 튼다 ----
-  const BAKE = { godEye: 5.5, godHand: 2.8, godPalm: 3.2, godShut: 4.5, prayer: 4, burst: 3, launch: 2.4, ult: 4, ultCharge: 3, hit: 1.2, hitMetal: 1.6, hitStone: 1.4, pillar: 3, kill: 2, cleave: 2, circle: 2.6, beat: 2.5, moonRise: 5, bloodFall: 2.2, bloodOrb: 2.4, bloodDraw: 2.4, towerFall: 4, wallPush: 2.8, moonSet: 3.6, groan: 3.4, fortRise: 4.5, fortStep: 2, fortStomp: 3, fortFall: 3.6, tick: 2.6, hush: 3.6, rime: 1.4, exhale: 4 }, B = {}, LINE = []; let busy = false;
-  const bkey = (k, a) => k + (k === 'ult' ? (typeof LOADOUT === 'undefined' ? '' : LOADOUT.skills.map(s => s && s[1]).join()) : '') + '|' + (a.el || '') + '|' + (a.k ? Math.round(a.k * 4) / 4 : '') + '|' + (a.n || '') + '|' + (a.d ? Math.round(a.d * 5) / 5 : '');
-  function bake(k, a) { const q = bkey(k, a); if (B[q] || !BAKE[k] || Object.keys(B).length > 90) return; B[q] = { buf: null }; LINE.push([k, a, q]); next(); }
+  // ---- v13.12 구운 소리: 폰에서 소리를 만들지 않는다. tools/fig/sound.js가 모든 소리를 미리 그려 snd/sfx.pack 하나에 담고(차례표는 snddata.js), 여기서는 완성된 소리를 틀기만 한다 ----
+  const near = (L, x) => L.reduce((a, b) => Math.abs(b - x) < Math.abs(a - x) ? b : a);
+  const ELS = ['none', 'holy', 'dark', 'blood', 'earth', 'fire', 'ice', 'bolt', 'curse', 'shadow', 'poison', 'wind', 'flash'], KDS = ['stone', 'poison', 'water', 'blade', 'candle', 'fire', 'shadow', 'glass', 'void', 'night'], BK = [0.5, 1, 1.75, 2.75], DS = [0.3, 0.5, 0.8, 1.1, 1.4], KS = [0.42, 0.9, 1.2, 1.6], MANY = { hit: 3, hitMetal: 3, hitStone: 3, step: 3, swingLight: 3, swingHeavy: 3, block: 2, kill: 2, crackle: 4, drip: 3 };
+  const el1 = a => ELS.includes(a.el) ? a.el : 'none';
+  // 부르는 값이 조금씩 달라도 같은 소리로 모은다: [붙는 값, 크기]
+  const FORM = { burst: a => [{ el: el1(a), k: near(BK, a.k || 1) }, 1], launch: a => [{ el: el1(a), n: 2 }, Math.min(1.5, 0.75 + (a.n || 1) * 0.09) / 0.93], cleave: a => [{ el: el1(a) }, 1], pillar: a => [{ el: el1(a) }, 1], ultEl: a => [{ el: el1(a) }, 1], blade: a => [{ n: Math.min(4, a.n || 1) }, 1], circle: a => [{ d: near(DS, a.d || 0.8) }, 1], enemyCircle: a => [{ d: near(DS, a.d || 0.8), st: BST() ? 1 : 0 }, 1],
+    prayer: a => { const k = near([0.42, 0.9, 1.6], a.k || 1); return [{ k, n: k > 1 ? (a.n < 7 ? 5 : 9) : k > 0.5 ? 11 : 12 }, 1]; }, beat: a => [{ k: near(KS, a.k || 1) }, 1], groan: a => [{ k: near(KS, a.k || 1) }, 1], tick: a => [{ k: near(KS, a.k || 1) }, 1], bloodFall: a => [{ k: near([1, 1.4], a.k || 1) }, 1],
+    bHit: a => [{ kd: KDS.includes(a.kd) ? a.kd : 'stone', r: (a.r || 80) < 90 ? 60 : 125, st: a.kd === 'stone' && BST() === 1 ? 1 : a.kd === 'fire' && BST() === 6 ? 6 : 0 }, a.ch ? 0.62 : 1], bRoar: a => [{ st: BST() || 1, p: a.p ? 1 : 0 }, 1] };
+  for (const k of ['tell', 'wave', 'throwShot', 'bSwing', 'bDash']) FORM[k] = () => [{ st: BST() }, 1];
+  const keyOf = (k, a) => k + Object.keys(a).sort().map(q => '|' + q + a[q]).join('');
+  const B = {}, LINE = [], miss = {}; let busy = false, pack = null, packBad = false, dec = null, sig = '';
+  const b64 = t => { const s = atob(t), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u.buffer; };
+  const load = f => typeof SNDIN !== 'undefined' && SNDIN[f] ? Promise.resolve(b64(SNDIN[f])) : fetch('snd/' + f + '?v=' + SNDX.v).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); });
+  // 24000Hz로 푼다: 기억 공간이 절반이고, 어차피 높은 소리는 거른다
+  function decode(ab) { dec = dec || new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, 1, 24000); return new Promise((y, n) => { const r = dec.decodeAudioData(ab, y, n); if (r && r.catch) r.catch(n); }); }
+  const fetchPack = (left = 4) => load('sfx.pack').then(b => { pack = b; sig = ''; next(); }, () => { if (left) setTimeout(fetchPack, 1500, left - 1); else packBad = true; });
+  if (typeof SNDX !== 'undefined') fetchPack(); else packBad = true;
+  function want(q, first) { if (B[q] || !SNDX.sfx[q]) return; B[q] = { buf: null }; LINE[first ? 'unshift' : 'push'](q); next(); }
   function next() {
-    if (busy || !LINE.length) return; busy = true; const [k, a, q] = LINE.shift(), done = () => { busy = false; setTimeout(next, 30); };
-    try { const OC = window.OfflineAudioContext || window.webkitOfflineAudioContext, R = 24000, oc = new OC(2, Math.ceil(BAKE[k] * R), R), sv = [ac, out, verb, G, ARG]; out = null;
-      try { ac = oc; out = oc.createGain(); out.connect(oc.destination); verb = oc.createConvolver(); const L = Math.floor(R * 2.2), ir = oc.createBuffer(2, L, R); for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < L; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / L, 2.6) * (i < 300 ? i / 300 : 1); } verb.buffer = ir; const w = oc.createGain(); w.gain.value = 0.28; verb.connect(w); w.connect(out); G = 1; ARG = a; SFX[k](); }
-      finally { [ac, out, verb, G, ARG] = sv; }
-      oc.startRendering().then(b => { B[q].buf = b; done(); }, done);
-    } catch (e) { errN++; lastErr = 'bake ' + k + ': ' + e.message; done(); }
+    if (busy || !pack || !LINE.length) return; busy = true; const q = LINE.shift(), [at, len] = SNDX.sfx[q], done = () => { busy = false; setTimeout(next, 12); };
+    decode(pack.slice(at, at + len)).then(b => { const c = B[q]; c.buf = b; if (c.due && performance.now() - c.due[0] < 220) fire(q, c.due[1]); c.due = null; done(); }, e => { errN++; lastErr = 'decode ' + q; done(); });
   }
-  function playBaked(q) { const n = ac.createBufferSource(), g = ac.createGain(); n.buffer = B[q].buf; n.playbackRate.value = rv(1, 0.05); g.gain.value = G; n.connect(g); g.connect(out); n.start(); }
+  function fire(q, g, delay = 0) { const n = ac.createBufferSource(), v = ac.createGain(); n.buffer = B[q].buf; n.playbackRate.value = rv(1, 0.045); v.gain.value = g * SNDX.sfx[q][2]; n.connect(v); v.connect(out); n.start(delay ? ac.currentTime + delay : 0); }
+  // 지금 쓰일 만한 소리를 한가할 때 풀어 둔다: 늘 쓰는 것 + 낀 스킬의 성질 + 이 단계의 보스
+  function prep() {
+    if (!ac || typeof SNDX === 'undefined' || typeof S === 'undefined' || !S) return; const st = S.mode === 'dungeon' ? S.stage : 0, els = ['none', ...(typeof LOADOUT === 'undefined' ? [] : LOADOUT.skills.flat().filter(x => ELS.includes(x)))], z = st + els.join(); if (z === sig) return; sig = z;
+    const big = new Set(['prayer', 'godEye', 'godHand', 'godPalm', 'godShut', ...(typeof POW === 'undefined' ? [] : Object.values(POW).flatMap(q => [...(q.warm || []), q.call]))]);
+    for (const q in SNDX.sfx) { const [k, ...r] = q.split('|'), e = r.find(x => x.startsWith('el')), s = r.find(x => x.startsWith('st')); if (big.has(k) || (e && !els.includes(e.slice(2))) || (s && +s.slice(2) && +s.slice(2) !== st && !(k === 'enemyCircle' && st))) continue; want(q); }
+  }
+  function one(k, a, g, delay = 0) {
+    const [f, m] = (FORM[k] || (() => [{}, 1]))(a); if (MANY[k]) f.v = Math.floor(Math.random() * MANY[k]); const q = keyOf(k, f);
+    if (packBad || !SNDX.sfx[q]) { miss[q] = 1; echo(); ARG = { ...a, ...f }; G = g * m; SFX[k](); ARG = {}; G = 1; return; }
+    want(q, 1); if (B[q].buf) fire(q, g * m, delay); else B[q].due = [performance.now(), g * m];
+  }
+  // 굽는 도구용: 만들 소리 목록과, 소리 하나를 그리는 일
+  function sheet() { const L = [], x = (k, ...o) => { let r = [{}]; for (const [n, vs] of o) r = r.flatMap(a => vs.map(v => ({ ...a, [n]: v }))); for (const a of r) L.push([k, a]); }, st = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], E = ['el', ELS];
+    const V = { burst: [E, ['k', BK]], launch: [E, ['n', [2]]], cleave: [E], pillar: [E], ultEl: [['el', ELS.slice(1)]], blade: [['n', [1, 2, 3, 4]]], circle: [['d', DS]], enemyCircle: [['d', DS], ['st', [0, 1]]], beat: [['k', KS]], groan: [['k', KS]], tick: [['k', KS]], bloodFall: [['k', [1, 1.4]]], bRoar: [['st', st], ['p', [0, 1]]], tell: [['st', [0, ...st]]], wave: [['st', [0, ...st]]], throwShot: [['st', [0, ...st]]], bSwing: [['st', [0, ...st]]], bDash: [['st', [0, ...st]]] };
+    for (const k in SFX) if (k === 'prayer') for (const [q, n] of [[1.6, 9], [1.6, 5], [0.9, 11], [0.42, 12]]) L.push([k, { k: q, n }]); else if (k === 'bHit') { x(k, ['kd', KDS], ['r', [60, 125]], ['st', [0]]); x(k, ['kd', ['stone']], ['r', [60, 125]], ['st', [1]]); x(k, ['kd', ['fire']], ['r', [60, 125]], ['st', [6]]); } else if (MANY[k]) x(k, ['v', [...Array(MANY[k]).keys()]]); else x(k, ...(V[k] || []));
+    return L.map(([k, a]) => [keyOf(k, a), k, a]); }
+  function paint(k, a, sec = 6) { const R = 24000, oc = new OfflineAudioContext(2, sec * R, R), sv = [ac, out, verb, G, ARG, white, brown];
+    try { ac = oc; white = mkNoise(2.5, false); brown = mkNoise(4, true); out = oc.createGain(); out.connect(oc.destination); verb = oc.createConvolver(); const L = Math.floor(R * 2.2), ir = oc.createBuffer(2, L, R); for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < L; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / L, 2.6) * (i < 300 ? i / 300 : 1); } verb.buffer = ir; const w = oc.createGain(); w.gain.value = 0.28; verb.connect(w); w.connect(out); G = 1; ARG = a; SFX[k](); }
+    finally { [ac, out, verb, G, ARG, white, brown] = sv; }
+    return oc.startRendering(); }
   function play(k, arg) {
     if (!on() || !SFX[k]) return;
     const t = ac.currentTime; if (t - (last[k] ?? -9) < (GAP[k] ?? 0.045)) return;
     for (let i = ends.length - 1; i >= 0; i--) if (ends[i] < t) ends.splice(i, 1);
-    if (ends.length >= (LOW[k] ? 10 : 22)) return;   // 동시 재생 제한
+    if (ends.length >= (LOW[k] ? 8 : 16)) return;   // 동시 재생 제한
     rep[k] = t - (last[k] ?? -9) < 0.35 ? Math.min((rep[k] || 0) + 1, 4) : 0;   // 짧게 연달아 나면 점점 작게
-    last[k] = t; ends.push(t + 0.4); G = Math.pow(0.8, rep[k]);
+    last[k] = t; ends.push(t + 0.4); const g = Math.pow(0.8, rep[k]);
     if (DUCK[k] && typeof MUS !== 'undefined') MUS.duck(DUCK[k]);   // v8.0: 큰 효과음이면 배경음악을 잠깐 낮춘다
-    cnt[k] = (cnt[k] || 0) + 1; ARG = arg || {}; try { const q = BAKE[k] ? bkey(k, ARG) : ''; if (q && B[q] && B[q].buf) playBaked(q); else { SFX[k](); if (q) bake(k, ARG); } } catch (e) { errN++; lastErr = k + ': ' + e.message; } G = 1; ARG = {};
+    cnt[k] = (cnt[k] || 0) + 1; try { one(k, arg || {}, g); if (k === 'ult' && typeof LOADOUT !== 'undefined') [...new Set(LOADOUT.skills.map(s => s && s[1]).filter(e => e && e !== 'none'))].slice(0, 3).forEach((el, i) => one('ultEl', { el }, g * (1 - i * 0.15), i * 0.11)); } catch (e) { errN++; lastErr = k + ': ' + e.message; }
   }
   const DUCK = { moonRise: 0.5, fortRise: 0.4, fortStomp: 0.6, exhale: 0.4, godEye: 0.35, godHand: 0.6, godPalm: 0.35, pillar: 0.45, bSwing: 0.5, bHit: 0.45, bDash: 0.5, bRoar: 0.2, wave: 0.5, bell: 0.45, hit: 0.55, hitMetal: 0.5, hitStone: 0.55, block: 0.55, hurt: 0.4, just: 0.3, parry: 0.3, slam: 0.5, bossDie: 0.25, ult: 0.3, burst: 0.6, death: 0.3, tell: 0.6 };
   // 무엇을 쳤는지에 따라 살·쇠·돌
@@ -403,15 +438,14 @@ const SND = (() => {
       const n = ac.createBufferSource(); n.buffer = brown; n.loop = true;
       const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 170;
       const g = ac.createGain(); g.gain.value = 0.0001; n.connect(f); f.connect(g); g.connect(out); n.start();
-      const lfo = ac.createOscillator(), lg = ac.createGain(); lfo.frequency.value = 0.07; lg.gain.value = 60; lfo.connect(lg); lg.connect(f.frequency); lfo.start();
-      bed = { n, g, lfo, lv: -1 };
+      bed = { n, g, lv: -1 };
     }
     if (bed.lv !== level) { bed.lv = level; bed.g.gain.setTargetAtTime(Math.max(0.0001, level), ac.currentTime, 1.5); }
   }
   let stepD = 0, px = null, py = null, dripT = 3, crT = 0, wasWinded = false;
   function tick(dt) {
     if (!on() || typeof S === 'undefined' || !S || !S.p) return;
-    const p = S.p, dun = S.mode === 'dungeon';
+    const p = S.p, dun = S.mode === 'dungeon'; prep();
     bedOn(S.dead ? 0.006 : dun ? (drone ? 0.03 : 0.045) : 0.02);
     // 걸음: 그림의 발이 닿을 때(figs.js footfall, 구르는 중엔 없음)
     if (px != null) { const d = Math.hypot(p.x - px, p.y - py); if (S.footfall) { S.footfall = false; if (d < 40 && !(p.dodging > 0) && !S.dead) play('step'); } }
@@ -423,7 +457,7 @@ const SND = (() => {
     // 화톳불 곁 타닥임(가까울수록 자주)
     if (typeof spots !== 'undefined') {
       let near = 1e9; for (const s of spots) if (s.id === 'fire') near = Math.min(near, Math.hypot(s.x - p.x, s.y - p.y));
-      if (near < 320 && (crT -= dt) <= 0) { crT = 0.25 + Math.random() * 0.6 + near / 200; G = Math.max(0.15, 1 - near / 320); try { SFX.crackle(); } catch (e) { errN++; lastErr = 'crackle: ' + e.message; } G = 1; }
+      if (near < 320 && (crT -= dt) <= 0) { crT = 0.25 + Math.random() * 0.6 + near / 200; try { one('crackle', {}, Math.max(0.15, 1 - near / 320)); } catch (e) { errN++; lastErr = 'crackle: ' + e.message; } }
     }
   }
   return {
@@ -436,13 +470,13 @@ const SND = (() => {
     // v8.0: 보스방의 낮은 울림은 배경음악(music.js 보스곡)이 맡는다. 여기선 보스방 표시와 메아리 길이만
     boss(start) {
       if (!ac) return;
-      if (!start) { if (wet) wet.gain.setTargetAtTime(0.26, ac.currentTime, 0.5); drone = null; return; }
-      if (drone) return; wet.gain.setTargetAtTime(0.36, ac.currentTime, 0.5); drone = true;
+      drone = start ? true : null;
     },
     phase2() { play('bRoar', { p: 1 }); },   // 보스 페이즈가 넘어갈 때(단계마다 다른 포효)
     get ctx() { return ac; },
     get bus() { return mcomp; },
-    warm(L) { if (ac) for (const [k, a] of L) bake(k, a || {}); },   // 곧 쓸 큰 소리를 미리 구워 둔다
+    warm(L) { if (ac && !packBad) for (const [k, a] of L) { const [f] = (FORM[k] || (() => [{}]))(a || {}); want(keyOf(k, f)); } },   // 곧 쓸 큰 소리를 미리 구워 둔다
+    load, decode, sheet, paint, miss,   // miss: 구워 두지 않아 그 자리에서 만든 소리(시험용, 비어 있어야 한다)
     get baked() { return Object.keys(B).filter(k => B[k].buf).length; },
     get ready() { return !!ac; },
     get plays() { return cnt; },   // 시험용
