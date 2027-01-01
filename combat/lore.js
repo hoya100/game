@@ -113,7 +113,7 @@ genOnHit = function (b, dmg, dir) {
 };
 const queenName = () => QUEEN_NAME.join('');
 const _loreBag = bagItems;
-bagItems = function () { const L = _loreBag(); if (PROG.qn) L.splice(L.length - (PROG.frags.length ? 1 : 0), 0, { ic: 'shard', name: '깨진 거울 조각',
+bagItems = function () { const L = _loreBag(); if (PROG.qn) L.splice(L.length - (PROG.frags.length ? 1 : 0), 0, { ic: 'mirror', name: '깨진 거울 조각',
   desc: '거울이 깨질 때마다 글자가 하나씩 비쳤다. 「' + QUEEN_NAME.map((c, i) => i < PROG.qn ? c : '…').join(' ') + '」' + (PROG.qn >= QUEEN_NAME.length ? ' 왕에게도 숨겨 둔 이름이다.' : '') }); return L; };
 
 // ---- 결말: 왕을 쓰러뜨린 뒤 왕관 앞에서 고른다(다시 쓰러뜨리면 다시 고를 수 있다) ----

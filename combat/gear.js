@@ -85,8 +85,9 @@ function gearSm(o, n) { const k = gearKey(o) + '@' + n; if (!_gearArt.has(k)) { 
 const artUrl = (key, mk) => { if (!_gearUrl.has(key)) _gearUrl.set(key, mk().toDataURL()); return _gearUrl.get(key); };
 // 처음 보는 그림은 한 장씩 벼려 끼운다(창이 멈칫하지 않게)
 const _gearQ = [], GEAR_BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
-function gearForge() { const o = _gearQ.shift(); if (!o) return; const k = gearKey(o), u = artUrl(k, () => gearPic(o)); document.querySelectorAll('img[data-ak]').forEach(e => { if (e.dataset.ak === k) { e.src = u; e.removeAttribute('data-ak'); } }); if (_gearQ.length) setTimeout(gearForge, 0); }
-function gearImg(o, px, cls = '') { const k = gearKey(o), has = _gearUrl.has(k); if (!has && !_gearQ.some(q => gearKey(q) === k)) { _gearQ.push(o); if (_gearQ.length === 1) setTimeout(gearForge, 0); } return `<img class="gr-px ${px < 120 ? 'fine' : ''} ${cls}" width="${px}" height="${px}" alt="" ${has ? '' : `data-ak="${k}"`} src="${has ? _gearUrl.get(k) : GEAR_BLANK}">`; }
+function gearForge() { const o = _gearQ.shift(); if (!o) return; const u = artUrl(o.k, o.mk); document.querySelectorAll('img[data-ak]').forEach(e => { if (e.dataset.ak === o.k) { e.src = u; e.removeAttribute('data-ak'); } }); if (_gearQ.length) setTimeout(gearForge, 0); }
+function artImg(k, mk, px, cls = '') { const has = _gearUrl.has(k); if (!has && !_gearQ.some(q => q.k === k)) { _gearQ.push({ k, mk }); if (_gearQ.length === 1) setTimeout(gearForge, 0); } return `<img class="gr-px ${px < 120 ? 'fine' : ''} ${cls}" width="${px}" height="${px}" alt="" ${has ? '' : `data-ak="${k}"`} src="${has ? _gearUrl.get(k) : GEAR_BLANK}">`; }
+const gearImg = (o, px, cls) => artImg(gearKey(o), () => gearPic(o), px, cls);
 function runeCv(id) { const R = RUNE[id], c = document.createElement('canvas'); c.width = 7; c.height = 9; const d = c.getContext('2d'); [...R.g].forEach((v, i) => { if (v === '1') { d.fillStyle = '#000'; d.fillRect(i % 5 + 2, (i / 5 | 0) + 2, 1, 1); } }); [...R.g].forEach((v, i) => { if (v === '1') { d.fillStyle = R.c; d.fillRect(i % 5 + 1, (i / 5 | 0) + 1, 1, 1); } }); return c; }
 const runeImg = (id, s = 2) => `<img class="gr-px" width="${7 * s}" height="${9 * s}" alt="" src="${artUrl('rune' + id, () => runeCv(id))}">`;
 

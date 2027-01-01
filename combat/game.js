@@ -580,7 +580,7 @@ function update(rdt) {
     S.held += st.xp; PROG.stain = null; saveProg(); S.fx.push({ type: 'ring', x: p.x, y: p.y, t: 0.6, max: 0.6 }); SND.play('pickup'); }
   // 숨은 상자: 닿으면 열린다
   if (S.chest && !S.dead && Math.hypot(S.chest.x - p.x, S.chest.y - p.y) < 34) { PROG.chests.push(S.stage);
-    if (S.stage % 2) { PROG.flask++; S.potions++; got({ key: 'shard', name: '약병 조각', rid: 'shard', c: '#9cc4e8', pri: 4 }); } else { S.held += 60 * S.stage; got({ key: 'xp', name: '경험치 덩어리', rid: 'm_xp', c: '#f0a060', pri: 4 }); }
+    if (S.stage % 2) { PROG.flask++; S.potions++; got({ key: 'shard', name: '약병 조각', rid: 'vial', c: '#9cc4e8', pri: 4 }); } else { S.held += 60 * S.stage; got({ key: 'xp', name: '경험치 덩어리', rid: 'm_xp', c: '#f0a060', pri: 4 }); }
     saveProg(); S.fx.push({ type: 'nova', x: S.chest.x, y: S.chest.y, R: 70, color: '#ffd88a', t: 0.5, max: 0.5 }); S.chestOpen = { ...S.chest, t: 2 }; S.chest = null; SND.play('pickup'); }
   S.msg = (S.msgs || []).find(m => Math.hypot(m.x - p.x, m.y - p.y) < 40) || null;
   for (const f of S.fx) {
