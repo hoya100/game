@@ -14,7 +14,7 @@ function bossFinish() {
   PROG.rec[S.stage] = Object.assign({}, better ? R : old, { f: !!(old && old.f) || h === 0, n: ((old && old.n) || 0) + 1 });
   const ult = S.ultT > 0 || (S.ultQueue || []).length > 0, k = S.lastKill || { x: S.p.x, y: S.p.y - 60, r: 30 };
   S.finish = { t: 0, ult, x: k.x, y: k.y, r: k.r || 30, a: Math.atan2(k.y - S.p.y, k.x - S.p.x), col: BOSS_COLOR[S.stage] || '#8e1b22' };
-  if (PROG.job) { S.drop = gearAdd(gearRollBoss(S.stage, g)); S.runNew.unshift(gearName(S.drop)); }
+  if (PROG.job) { S.drop = gearAdd(uqDrop(S.stage) || gearRollBoss(S.stage, g)); S.runNew.unshift(gearName(S.drop)); }
   S.p.invuln = 9; S.hitstop = ult ? 0.62 : 0.45; S.slowLeft = 1.1; S.winT = ult ? 3.1 : 2.7; buzz([40, 30, 120]); saveProg();
 }
 const FINISH = (() => {
@@ -54,17 +54,17 @@ ART.ending = function (g, w, h, kind, t, lines) {
   g.drawImage(gradeArt(R.g), Math.round(w / 2 - s / 2), Math.round(y - s / 2), s, s); g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '14px ' + FONT; g.fillStyle = '#e8dcc0';
   g.textAlign = 'right'; g.fillText(`${recTime(R.t)} 만에 쓰러뜨렸다`, w / 2 - 56, y - 10); g.fillStyle = R.h ? '#a89c84' : '#ffe9a8'; g.fillText(R.h ? `${R.h}번 맞았다` : '한 번도 맞지 않았다', w / 2 - 56, y + 12);
   g.textAlign = 'left'; g.fillStyle = '#e8dcc0'; g.fillText(`저스트 회피 ${R.j}번`, w / 2 + 56, y - 10); g.fillStyle = R.best && R.had ? '#ffe9a8' : '#a89c84'; g.fillText(R.best ? (R.had ? '최고 기록을 새로 썼다' : '첫 기록') : `최고 ${R.old.g} · ${recTime(R.old.t)}`, w / 2 + 56, y + 12);
-  if (S.drop) { const o = S.drop, x = w / 2 - 210; g.fillStyle = 'rgba(8,6,4,0.8)'; g.fillRect(x - 34, h / 2 - 34, 68, 68); g.strokeStyle = GEAR_RANK[o.r].c; g.lineWidth = 2; g.strokeRect(x - 34, h / 2 - 34, 68, 68); g.drawImage(gearArt(o.k, o.t, o.b), x - 30, h / 2 - 30, 60, 60); }
+  if (S.drop) { const o = S.drop, x = w / 2 - 210; g.fillStyle = 'rgba(8,6,4,0.8)'; g.fillRect(x - 34, h / 2 - 34, 68, 68); g.strokeStyle = GEAR_RANK[o.r].c; g.lineWidth = 2; g.strokeRect(x - 34, h / 2 - 34, 68, 68); g.imageSmoothingEnabled = true; g.drawImage(gearPic(o), x - 32, h / 2 - 32, 64, 64); }
   g.globalAlpha = 1; g.imageSmoothingEnabled = true; g.textBaseline = 'alphabetic';
 };
 // ---- 손에 든 무기: 걸을 때는 쥐고, 칠 때는 휘두른다 ----
 const _recPlayer = ART.player;
 ART.player = function (g, p, K) {
   const o = PROG.job && gearAt('main'), up = Math.sin(p.face) < -0.35, A = curJob().attack;
-  const held = () => { if (!o || !p.size) return; const ga = g.globalAlpha, sw = Math.max(0, Math.min(1, p.atkCd / Math.max(0.12, A.cd))), side = Math.cos(p.face) < 0 ? -1 : 1, book = o.k === 'book', far = o.k === 'dagger' && sw > 0.5 ? 20 : 13; g.save(); g.imageSmoothingEnabled = false;
+  const held = () => { if (!o || !p.size) return; const ga = g.globalAlpha, sw = Math.max(0, Math.min(1, p.atkCd / Math.max(0.12, A.cd))), side = Math.cos(p.face) < 0 ? -1 : 1, book = o.k === 'book', far = o.k === 'dagger' && sw > 0.5 ? 20 : 13; g.save(); g.imageSmoothingEnabled = true;
     g.translate(p.x + Math.cos(p.face) * far, p.y + Math.sin(p.face) * far * K); if (p.dodging > 0) g.globalAlpha = ga * 0.5;
-    if (book) { g.translate(0, -3 - sw * 5); g.scale(side, 1); g.drawImage(gearArt(o.k, o.t, o.b), -11, -11, 22, 22); }
-    else { const hit = A.kind === 'melee' ? (sw > 0 ? (0.5 - sw) * 2.6 * side : 0.35 * side) : sw * 0.4 * side; g.rotate(p.face + Math.PI / 4 + hit); const z = o.k === 'sword' ? 38 : o.k === 'staff' ? 36 : 26; g.drawImage(gearArt(o.k, o.t, o.b), -z * 0.22, -z * 0.78, z, z); }
+    if (book) { g.translate(0, -3 - sw * 5); g.scale(side, 1); g.drawImage(gearSm(o, 60), -11, -11, 22, 22); }
+    else { const hit = A.kind === 'melee' ? (sw > 0 ? (0.5 - sw) * 2.6 * side : 0.35 * side) : sw * 0.4 * side; g.rotate(p.face + Math.PI / 4 + hit); const z = o.k === 'sword' ? 38 : o.k === 'staff' ? 36 : 26; g.drawImage(gearSm(o, 60), -z * 0.22, -z * 0.78, z, z); }
     g.restore(); g.globalAlpha = ga; };
   if (up) held(); _recPlayer(g, p, K); if (!up) held();
 };

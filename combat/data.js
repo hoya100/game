@@ -398,18 +398,38 @@ const RELICS = {
   tooth:  { name: '굶주린 이빨', desc: '동굴 짐승의 이빨. 아직 무언가를 씹고 싶어 한다.', eff: '적을 쓰러뜨리면 체력 +3' },
   wick:   { name: '꺼진 심지', desc: '불이 꺼진 지 오래인데도 손끝이 따뜻하다. 칼끝을 피할 때 잠깐 타오른다.', eff: '저스트 회피하면 체력 +4' },
   bead:   { name: '피 묻은 구슬', desc: '목걸이에서 빠진 붉은 구슬. 피를 흘릴수록 무겁게 빛난다.', eff: '체력이 절반 이하일 때 주는 피해 +10%' },
-  // 직업마다 하나(자기 길의 것만 떨어진다)
+  candle: { name: '눈 먼 양초', desc: '심지가 안쪽으로 타들어 간 초. 빛은 없는데 발밑이 가볍다.', eff: '이동 속도 +4%' },
+  coin:   { name: '뚫린 동전', desc: '가운데 얼굴을 누가 파냈다. 떨어뜨리면 늘 무언가가 묻힌 쪽으로 구른다.', eff: '장비를 찾을 확률 +25%' },
+  nail:   { name: '관 못', desc: '안쪽에서 밀려 나온 못. 끝이 아직 날카롭다.', eff: '기본 공격 치명타 +4%' },
+  flint:  { name: '젖은 부싯돌', desc: '물에 잠겨도 꺼지지 않은 돌. 큰 불일수록 잘 붙는다.', eff: '궁극기 위력 +8%' },
+  bandage:{ name: '마른 붕대', desc: '감긴 모양 그대로 굳은 천. 누군가를 끝까지 살리려 했다.', eff: '회복약 회복 +8' },
+  // 직업의 것(자기 길의 것만 떨어진다)
+  plume:  { job: 'knight', name: '꺾인 투구 깃', desc: '무릎 꿇지 않은 기사의 깃. 꺾였지만 떨어지지 않았다.', eff: '최대 체력 +15' },
+  lens:   { job: 'mage', name: '금 간 외알 안경', desc: '금 간 틈으로 보면 마법진이 한 겹 더 보인다.', eff: '기술 범위 +8%' },
+  string: { job: 'rogue', name: '끊어진 활시위', desc: '마지막 한 발을 쏘고 끊어졌다. 그 한 발은 빗나가지 않았다.', eff: '기본 공격 치명타 +6%' },
+  collar: { job: 'summoner', name: '빈 목줄', desc: '묶였던 것은 사라졌는데, 당기면 아직 무언가가 따라온다.', eff: '소환수 위력 +10%' },
   grip:   { job: 'knight', name: '금 간 방패 손잡이', desc: '방패는 사라지고 손잡이만 남았다. 쥐면 막아야 할 때를 몸이 먼저 안다.', eff: '저스트 회피 판정 +0.03초' },
   tallow: { job: 'mage', name: '그을린 촛농', desc: '누군가 밤새 주문을 외던 초의 마지막 방울. 굳었는데도 일렁인다.', eff: '기술 쿨타임 -6%' },
   sheath: { job: 'rogue', name: '닳은 칼집', desc: '칼보다 먼저 닳은 칼집. 굴러서 빠져나온 직후가 가장 날카롭다.', eff: '구른 직후 1초 동안 주는 피해 +12%' },
   moss:   { job: 'summoner', name: '이끼 낀 계약석', desc: '이끼가 계약의 글자를 덮었지만, 골렘은 아직 이 돌을 기억한다.', eff: '골렘이 쓰러지면 더 빨리 돌아온다(-2초)' },
   // 보스 보상(처음 쓰러뜨릴 때)
   visor:  { boss: 1, name: '녹슨 면갑', desc: '이름을 묻던 갑옷의 얼굴. 안쪽에 아무 이름도 새겨져 있지 않다. 쓰면 큰 것 앞에서 덜 움츠러든다.', eff: '보스에게 받는 피해 -10%' },
+  chisel: { boss: 2, name: '묘비 끌', desc: '이름을 새기다 말고, 이름을 깎는 데 쓰였다.', eff: '체력이 30% 아래인 적에게 피해 +15%' },
+  clapper:{ boss: 3, name: '종의 혀', desc: '종에서 떼어 낸 추. 흔들어도 소리가 없고, 몸만 먼저 움직인다.', eff: '저스트 회피하면 기술 쿨타임 -0.6초' },
+  oath:   { boss: 4, name: '맹세의 매듭', desc: '칼자루에 묶여 있던 끈. 쓰러지기 직전에 가장 단단히 조인다.', eff: '체력이 30% 아래일 때 받는 피해 -15%' },
+  ink:    { boss: 5, name: '굳은 먹', desc: '말하지 못한 것을 적던 먹. 뚜껑이 안에서 잠겨 있다.', eff: '기술 쿨타임 -5%' },
+  cinder: { boss: 6, name: '식지 않는 쇳물', desc: '왕관을 붓고 남은 한 줌. 불붙은 것을 알아본다.', eff: '불타는 적에게 피해 +12%' },
+  doll:   { boss: 7, name: '아이의 목각 인형', desc: '그림자가 망토 안에 숨기고 있었다. 얼굴이 닳도록 쥔 자국이 있다.', eff: '최대 체력 +20' },
+  shard:  { boss: 8, name: '늦은 거울 조각', desc: '반 박자 늦게 비친다. 그래서 반 박자 먼저 보인다.', eff: '저스트 회피 판정 +0.02초' },
+  husk:   { boss: 9, name: '빈 껍질', desc: '이름을 다 먹고 남은 것. 귀에 대면 아직 씹는 소리가 난다.', eff: '적을 쓰러뜨리면 체력 +2' },
+  crown:  { boss: 10, name: '왕관 조각', desc: '왕이 내려놓은 밤의 무게. 머리에 쓰지 않아도 무겁다.', eff: '모든 피해 +8%' },
 };
 const JOB_NAME = { knight: '기사', mage: '마법사', rogue: '도적', summoner: '소환사' };
 const hasRelic = id => (PROG.relics || []).includes(id) && (!RELICS[id].job || RELICS[id].job === PROG.job);   // 다른 길의 유물은 지녀도 힘이 없다
-const relicHp = () => hasRelic('ring') ? 10 : 0, relicRegen = () => (hasRelic('button') ? 1.1 : 1) * (1 + gearRune('breath') / 100);
-const relicTaken = () => (hasRelic('cloth') ? 0.94 : 1) * (hasRelic('visor') && S && S.enemies && S.enemies.some(e => e.kind === 'boss') ? 0.9 : 1);
-const relicDmg = () => (hasRelic('bead') && S.p.hp <= S.p.maxHp / 2 ? 1.1 : 1) * (hasRelic('sheath') && S.p.dodgeAge < 1 ? 1.12 : 1) * (gearHas(4) && S.p.dodgeAge < 1 ? 1.15 : 1);
+const relicHp = () => (hasRelic('ring') ? 10 : 0) + (hasRelic('plume') ? 15 : 0) + (hasRelic('doll') ? 20 : 0), relicRegen = () => (hasRelic('button') ? 1.1 : 1) * (1 + gearRune('breath') / 100);
+const relicTaken = () => uqTaken() * (hasRelic('cloth') ? 0.94 : 1) * (hasRelic('oath') && S && S.p.hp <= S.p.maxHp * 0.3 ? 0.85 : 1) * (hasRelic('visor') && S && S.enemies && S.enemies.some(e => e.kind === 'boss') ? 0.9 : 1);
+const foeMul = e => { const q = e.hp / e.maxHp; return (e.kind === 'boss' ? 1 + gearRune('giant') / 100 : 1) * (q < 0.5 ? 1 + gearRune('cruel') / 100 : 1) * (q < 0.3 && hasRelic('chisel') ? 1.15 : 1) * (e.onFire > 0 && hasRelic('cinder') ? 1.12 : 1) * uqFoe(e); };   // v11.9 맞는 적에 따라
+const gearFind = () => 1 + gearRune('luck') / 100 + (hasRelic('coin') ? 0.25 : 0);
+const relicDmg = () => uqDmg() * (hasRelic('crown') ? 1.08 : 1) * (S.p.hp <= S.p.maxHp / 2 ? 1 + gearRune('stand') / 100 : 1) * (hasRelic('bead') && S.p.hp <= S.p.maxHp / 2 ? 1.1 : 1) * (hasRelic('sheath') && S.p.dodgeAge < 1 ? 1.12 : 1) * (gearHas(4) && S.p.dodgeAge < 1 ? 1.15 : 1);
 const FLASK_COST = [3, 5, 8, 12, 16], FLASK_STEP = 8;   // 약병 데우기: 쇳조각 비용(단계별), 단계마다 회복량 +8
-const potHeal = () => CFG.potion.heal + FLASK_STEP * (PROG.flaskLv || 0);
+const potHeal = () => (hasRelic('bandage') ? 8 : 0) + CFG.potion.heal + FLASK_STEP * (PROG.flaskLv || 0);

@@ -1,10 +1,14 @@
 // v10 장비: 검·단검·지팡이·마법북·활. 잡몹은 평범한 것을, 보스는 내 직업의 이름 있는 무기를 떨군다.
 // 물건 하나 = { id, k 종류, t 단계(1~10), r 등급(0 낡은 것 ~ 3 보스의 것), b 보스 번호, u [[룬, 값]...] }. 그림은 종류·단계·보스로 코드가 찍는다(24×24 도트).
 'use strict';
-const GEAR_KIND = { sword: '검', dagger: '단검', staff: '지팡이', book: '마법북', bow: '활' };
-const GEAR_JOB = { knight: ['sword', 'dagger'], mage: ['staff', 'book'], rogue: ['dagger', 'bow'], summoner: ['book', 'staff'] };   // [주 무기, 보조 무기]
-const GEAR_SLOT = { main: '주 무기', sub: '보조 무기' };
-const GEAR_RANK = [{ name: '낡은 것', c: '#a8a49a' }, { name: '벼린 것', c: '#7fb8e8' }, { name: '새긴 것', c: '#c79af0' }, { name: '이름 있는 것', c: '#f2c25a' }];
+const GEAR_KIND = { sword: '검', dagger: '단검', staff: '지팡이', book: '마법북', bow: '활', axe: '도끼', shield: '방패', scythe: '낫', orb: '수정구', claw: '갈고리', xbow: '석궁', bell: '방울', ring: '반지', amulet: '목걸이', charm: '부적' };
+const GEAR_JOB = { knight: [['sword', 'axe'], ['dagger', 'shield']], mage: [['staff', 'scythe'], ['book', 'orb']], rogue: [['dagger', 'claw'], ['bow', 'xbow']], summoner: [['book', 'bell'], ['staff', 'orb']] };   // [주 무기들, 보조 무기들]
+const GEAR_ACC = ['ring', 'amulet', 'charm'], GEAR_SLOTS = ['main', 'sub', 'acc'];   // v11.9 장신구는 누구나
+// 종류마다 타고난 힘(룬과 같은 효과, 단계마다 커진다). 처음부터 있던 다섯은 없는 대신 위력이 조금 높다
+const GEAR_TRAIT = { axe: ['cruel', 6], shield: ['ward', 3], scythe: ['reach', 5], orb: ['haste', 3], claw: ['edge', 5], xbow: ['giant', 4], bell: ['life', 10], ring: ['might', 2], amulet: ['life', 8], charm: ['breath', 8] };
+const gearTrait = o => { const t = GEAR_TRAIT[o.k]; return t ? [t[0], Math.round(t[1] * (1 + 0.1 * Math.max(0, o.t - 1)))] : null; };
+const GEAR_SLOT = { main: '주 무기', sub: '보조 무기', acc: '장신구' };
+const GEAR_RANK = [{ name: '낡은 것', c: '#a8a49a' }, { name: '벼린 것', c: '#7fb8e8' }, { name: '새긴 것', c: '#c79af0' }, { name: '이름 있는 것', c: '#f2c25a' }, { name: '진명의 것', c: '#ff7a4a' }];
 const GEAR_PRE = ['이름 없는', '녹슨', '무덤가의', '물에 잠긴', '성채의', '대성당의', '그을린', '빛바랜', '거울빛', '심연의', '왕가의'];
 // 보스의 무기: 앞이름 + 종류, 고유한 힘 하나
 const GEAR_BOSS = {
@@ -28,90 +32,56 @@ const RUNE = {
   ward:   { name: '지킴', g: '0010001010100011000101010001000010', v: [2, 4],  d: v => `받는 피해 -${v}%`, c: '#d8c080' },
   thirst: { name: '갈증', g: '1111100010001000111000010001001111', v: [1, 2],  d: v => `적을 쓰러뜨리면 체력 +${v}`, c: '#d05a8a' },
   reach:  { name: '울림', g: '01110100010010001110001001000101110', v: [5, 8], d: v => `기술 범위 +${v}%`, c: '#c8a0ff' },
+  giant:  { name: '거인', g: '11111100011000111111100011000111011', v: [4, 7],  d: v => `보스에게 주는 피해 +${v}%`, c: '#e0904a' },
+  cruel:  { name: '잔혹', g: '10001010100010011111001000101010001', v: [6, 10], d: v => `체력이 절반 아래인 적에게 피해 +${v}%`, c: '#e04848' },
+  stand:  { name: '벼랑', g: '00001000110010101001111110000100001', v: [6, 10], d: v => `내 체력이 절반 아래일 때 피해 +${v}%`, c: '#ff9a9a' },
+  step:   { name: '걸음', g: '00100010101000100100010101000100000', v: [2, 4],  d: v => `이동 속도 +${v}%`, c: '#a8e8a0' },
+  luck:   { name: '탐색', g: '01110100011010110001011100010000100', v: [8, 14], d: v => `장비를 찾을 확률 +${v}%`, c: '#f0e080' },
   ember:  { name: '불씨', g: '1000101010001000010001010100011111', v: [6, 10], d: v => `궁극기 위력 +${v}%`, c: '#ffb050' } };
 // ---------------- 지닌 것 ----------------
 PROG.gear = PROG.gear || { items: [], eq: {}, n: 0 };
-const GEAR_MAX = 36;
-const gearSlotOf = (k, job = PROG.job) => { const J = GEAR_JOB[job]; return !J ? null : J[0] === k ? 'main' : J[1] === k ? 'sub' : null; };
-const gearAt = slot => { const id = PROG.gear.eq[slot]; return id ? PROG.gear.items.find(o => o.id === id) || null : null; };
-const gearOn = () => ['main', 'sub'].map(gearAt).filter(Boolean);
-const gearIsOn = o => PROG.gear.eq.main === o.id || PROG.gear.eq.sub === o.id;
-const gearName = o => (o.b ? GEAR_BOSS[o.b].pre : o.t ? GEAR_PRE[o.t] : GEAR_PRE[0]) + ' ' + GEAR_KIND[o.k];
-const gearVal = (o, slot = gearSlotOf(o.k) || 'main') => Math.round((slot === 'main' ? 6 + 3 * o.t : 3 + 1.6 * o.t) * [1, 1.12, 1.25, 1.4][o.r] * (o.t ? 1 : 0.6));   // 위력(%)
+const GEAR_MAX = 48;
+const gearSlotOf = (k, job = PROG.job) => { const J = GEAR_JOB[job]; return !J ? null : GEAR_ACC.includes(k) ? 'acc' : J[0].includes(k) ? 'main' : J[1].includes(k) ? 'sub' : null; };
+const slotOf = o => o.q ? (uqKey() === o.q ? 'main' : null) : gearSlotOf(o.k);   // 종결 무기는 그 진명의 직업만
+const gearAt = slot => { const id = PROG.gear.eq[slot], o = id ? PROG.gear.items.find(o => o.id === id) || null : null; return o && o.q && !slotOf(o) ? null : o; };
+const gearOn = () => GEAR_SLOTS.map(gearAt).filter(Boolean);
+const gearIsOn = o => GEAR_SLOTS.some(s => PROG.gear.eq[s] === o.id);
+const gearName = o => o.q ? UNIQ[o.q].n : (o.b ? GEAR_BOSS[o.b].pre : o.t ? GEAR_PRE[o.t] : GEAR_PRE[0]) + ' ' + GEAR_KIND[o.k];
+const gearVal = (o, slot = slotOf(o) || 'main') => o.q ? 80 : Math.round((slot === 'main' ? 6 + 3 * o.t : slot === 'acc' ? 1 + 0.6 * o.t : 3 + 1.6 * o.t) * (GEAR_TRAIT[o.k] && slot !== 'acc' ? 0.88 : 1) * [1, 1.12, 1.25, 1.4][o.r] * (o.t ? 1 : 0.6));   // 위력(%)
 const gearPow = () => 1 + (gearOn().reduce((s, o) => s + gearVal(o), 0) + gearRune('might')) / 100;
-const gearRune = k => gearOn().reduce((s, o) => s + (o.u || []).filter(q => q[0] === k).reduce((a, q) => a + q[1], 0), 0);
+const gearRune = k => gearOn().reduce((s, o) => s + (o.u || []).filter(q => q[0] === k).reduce((a, q) => a + q[1], 0) + (!o.q && GEAR_TRAIT[o.k] && GEAR_TRAIT[o.k][0] === k ? gearTrait(o)[1] : 0), 0);
 const gearHas = b => gearOn().some(o => o.b === b);
-const gearScore = o => gearVal(o) + (o.u || []).length * 4 + (o.b ? 6 : 0);
+const gearScore = o => gearVal(o) + (o.u || []).length * 4 + (o.b ? 6 : 0) + (!o.q && GEAR_TRAIT[o.k] ? 3 : 0) + (o.q ? 200 : 0);
 function gearMake(k, t, r, runes, b) {
   const pool = Object.keys(RUNE), u = [];
   for (let i = 0; i < runes && pool.length; i++) { const q = pool.splice(Math.floor(Math.random() * pool.length), 1)[0], [lo, hi] = RUNE[q].v; u.push([q, Math.max(1, Math.round((lo + Math.random() * (hi - lo)) * (1 + 0.1 * (t - 1))))]); }
   return { id: ++PROG.gear.n, k, t, r, u, b: b || 0, nw: 1 };
 }
 // 잡몹: 평범한 것. 대부분 내 주 무기, 가끔 보조. 룬은 0~2개
-function gearRoll(stage) { const J = GEAR_JOB[PROG.job], x = Math.random(), r = x < 0.62 ? 0 : x < 0.92 ? 1 : 2; return gearMake(J[Math.random() < 0.6 ? 0 : 1], stage, r, r); }
+const gearPick = L => L[Math.floor(Math.random() * L.length)];
+function gearRoll(stage) { const J = GEAR_JOB[PROG.job], y = Math.random(), x = Math.random(), r = x < 0.62 ? 0 : x < 0.92 ? 1 : 2; return y < 0.24 ? gearMake(gearPick(GEAR_ACC), stage, r, r + 1) : gearMake(gearPick(J[y < 0.7 ? 0 : 1]), stage, r, r); }   // 장신구는 룬이 하나 더
 // 보스: 늘 내 직업의 이름 있는 무기. 잘 싸울수록(등급) 룬이 많다. 처음엔 주 무기, 다음부터는 섞여 나온다
-function gearRollBoss(stage, grade) { const J = GEAR_JOB[PROG.job], has = PROG.gear.items.some(o => o.b === stage && o.k === J[0]); return gearMake(J[!has || Math.random() < 0.45 ? 0 : 1], stage, 3, { S: 3, A: 3, B: 2, C: 1 }[grade] || 1, stage); }
+function gearRollBoss(stage, grade) { const J = GEAR_JOB[PROG.job], has = PROG.gear.items.some(o => o.b === stage && J[0].includes(o.k)), x = has ? Math.random() : 0; return gearMake(gearPick(x < 0.4 ? J[0] : x < 0.7 ? J[1] : GEAR_ACC), stage, 3, { S: 3, A: 3, B: 2, C: 1 }[grade] || 1, stage); }
 function gearAdd(o) {   // 자리가 없으면 끼지 않은 것 중 가장 약한 것을 쇳조각으로 녹인다
-  PROG.gear.items.push(o); const slot = gearSlotOf(o.k); if (slot && !gearAt(slot)) PROG.gear.eq[slot] = o.id;
-  while (PROG.gear.items.length > GEAR_MAX) { const w = PROG.gear.items.filter(q => !gearIsOn(q) && q !== o).sort((a, b) => gearScore(a) - gearScore(b))[0]; if (!w) break; gearMelt(w); }
+  PROG.gear.items.push(o); const slot = slotOf(o); if (slot && !gearAt(slot)) PROG.gear.eq[slot] = o.id;
+  while (PROG.gear.items.length > GEAR_MAX) { const w = PROG.gear.items.filter(q => !gearIsOn(q) && q !== o && !q.q).sort((a, b) => gearScore(a) - gearScore(b))[0]; if (!w) break; gearMelt(w); }
   saveProg(); return o;
 }
-const meltVal = o => [1, 2, 3, 5][o.r];
+const meltVal = o => [1, 2, 3, 5, 20][o.r];
 function gearMelt(o) { if (gearIsOn(o)) return; PROG.gear.items = PROG.gear.items.filter(q => q !== o); PROG.mats.iron = (PROG.mats.iron || 0) + meltVal(o); }
-function gearStart() { if (PROG.job && !PROG.gear.items.length) { const o = gearMake(GEAR_JOB[PROG.job][0], 0, 0, 0); o.nw = 0; gearAdd(o); } }   // 빈손으로 내려가지 않게
-const gearWeak = () => PROG.gear.items.filter(o => { if (gearIsOn(o) || o.r === 3) return false; const s = gearSlotOf(o.k), e = s && gearAt(s); return !s || e && gearScore(o) < gearScore(e); });
+function gearStart() { if (PROG.job && !PROG.gear.items.length) { const o = gearMake(GEAR_JOB[PROG.job][0][0], 0, 0, 0); o.nw = 0; gearAdd(o); } }   // 빈손으로 내려가지 않게
+const gearWeak = () => PROG.gear.items.filter(o => { if (gearIsOn(o) || o.r >= 3) return false; const s = slotOf(o), e = s && gearAt(s); return !s || e && gearScore(o) < gearScore(e); });
 
-// ---------------- 그림: 24×24 도트 ----------------
-// 쇠 색(어두운 → 밝은) + 장식 색(어두운, 밝은) + 보석
-const GEAR_PAL = {
-  0: ['#2c2a28', '#5a5650', '#8a857a', '#b8b2a4', '#3a2a1c', '#6a4e34', '#8a8070'],
-  1: ['#33201a', '#6a4432', '#9a7258', '#d0b098', '#4a2c18', '#8a5830', '#d87040'],
-  2: ['#262c24', '#50604a', '#8a9a7c', '#ccd8b8', '#2c3820', '#5c7a3c', '#a0e060'],
-  3: ['#1c2c3c', '#3c6484', '#74a8c8', '#d0f0ff', '#1c3c4c', '#3c8c9c', '#80f0ff'],
-  4: ['#2c2c30', '#64646c', '#a4a4ac', '#ececf0', '#4c3c28', '#a08048', '#f0e0b0'],
-  5: ['#28203c', '#5c4c84', '#9c88c8', '#e4d8ff', '#3c2450', '#8c50b0', '#e0a0ff'],
-  6: ['#30140c', '#803010', '#d06820', '#ffd070', '#24100c', '#602414', '#ffe080'],
-  7: ['#1c1c28', '#444860', '#8088a4', '#ccd4ec', '#4c4020', '#a08c48', '#f0dc90'],
-  8: ['#2c3c50', '#7090b4', '#b4d0ec', '#ffffff', '#40485c', '#98a4c0', '#ffc0f0'],
-  9: ['#140a20', '#3c1c60', '#7040a8', '#c8a0ff', '#201030', '#582c88', '#f0e0ff'],
-  10: ['#181428', '#40386c', '#887cc0', '#e8e0ff', '#5c4410', '#c89c30', '#fff0a0'] };
-const _gearArt = new Map();
-function gearArt(k, t, b) {
-  const key = k + t + '|' + b; if (_gearArt.has(key)) return _gearArt.get(key);
-  const P = GEAR_PAL[b || t], N = 24, G = Array.from({ length: N }, () => Array(N).fill(null)), set = (x, y, c) => { x = Math.round(x); y = Math.round(y); if (c != null && x > 0 && y > 0 && x < N - 1 && y < N - 1) G[y][x] = typeof c === 'number' ? P[c] : c; };
-  const v = b ? 3 : t < 1 ? 0 : t % 3, line = (x1, y1, x2, y2, c, w = 1) => { const n = Math.ceil(Math.max(Math.abs(x2 - x1), Math.abs(y2 - y1))); for (let i = 0; i <= n; i++) for (let j = 0; j < w; j++) set(x1 + (x2 - x1) * i / n + (j % 2), y1 + (y2 - y1) * i / n + (j >> 1), c); };
-  const blade = (x, y, len, wd, notch) => { for (let i = 0; i <= len; i++) { const tip = i > len - wd - 1 ? Math.max(0, len - i) : wd, u = x + i, q = y - i;   // 칼날: 왼쪽 위가 밝고 오른쪽 아래가 어둡다
-      set(u, q, 2); set(u, q + 1, i % 2 ? 2 : 2); for (let j = 1; j <= tip; j++) { set(u - j, q, j === tip ? 3 : 2); set(u, q + j + 1, 1); if (j === tip && !(notch && i % notch === 2)) set(u, q + j + 1, 0); } if (i === len) set(u, q, 3); }
-    for (let i = 1; i < len - 1; i++) set(x + i, y - i, b ? (i % 3 ? 6 : 3) : 1); };   // 날 가운데 홈(보스의 것은 룬이 빛난다)
-  const gem = (x, y) => { set(x, y, 6); set(x + 1, y, 6); set(x, y + 1, 5); set(x + 1, y + 1, 5); set(x, y, '#ffffff'); };
-  if (k === 'sword') { blade(7, 15, 14, v === 0 ? 1 : 2, v === 1 && !b ? 5 : 0);
-    line(3, 12, 11, 20, 5, 2); line(4, 12, 11, 19, 4); if (v >= 2) { set(2, 11, 5); set(2, 12, 5); set(3, 11, 6); set(12, 21, 5); set(11, 21, 5); set(12, 20, 6); } if (b) { line(2, 13, 3, 10, 5); line(10, 21, 13, 20, 5); }
-    line(5, 17, 2, 20, 4, 2); set(4, 18, 5); set(3, 20, 5); gem(1.6, 20.6); }
-  if (k === 'dagger') { blade(10, 12, v === 0 ? 8 : 9, b ? 2 : 1, 0); if (v === 1) { set(15, 10, 3); set(17, 8, 3); } if (v === 2 || b) { set(12, 14, 1); set(13, 14, 0); set(14, 13, 1); }
-    line(7, 10, 12, 15, 5, 2); if (v >= 2) { set(6, 9, 6); set(13, 17, 6); set(6, 10, 5); set(12, 17, 5); } line(8, 14, 4, 18, 4, 2); set(7, 15, 5); set(5, 17, 5); set(6, 16, 4); gem(3, 19); }
-  if (k === 'staff') { for (let i = 0; i < 14; i++) { set(2 + i, 21 - i, i % 4 === 1 ? 5 : 4); set(3 + i, 21 - i, i % 4 === 1 ? 6 : 5); } const cx = 17, cy = 6;
-    if (v === 0) { for (const [a, c] of [[0, 4], [1, 5], [2, 5]]) { set(cx - 2 + a, cy + 2 - a, c); set(cx - 3 + a, cy - 1 - a, c); set(cx + 1 + a, cy + 3 - a, c); } gem(cx, cy); }
-    else { for (let a = 0; a < 40; a++) { const q = a / 40 * 6.283; if (v === 1 && q > 4.9 && q < 6) continue; set(cx + Math.cos(q) * (b ? 5.4 : 4.6), cy + Math.sin(q) * (b ? 5.4 : 4.6), q > 2.4 && q < 5.4 ? 3 : q < 1.6 ? 0 : 1); if (v === 2 || b) set(cx + Math.cos(q) * 3.9, cy + Math.sin(q) * 3.9, 4); }
-      for (let y = -2; y <= 2; y++) for (let x = -2; x <= 2; x++) if (Math.abs(x) + Math.abs(y) < 4 && (v !== 1 || Math.abs(x) + Math.abs(y) < 3)) set(cx + x, cy + y, x + y < -1 ? '#ffffff' : x + y < 1 ? 6 : 5);
-      if (b) for (const [x, y] of [[22, 1], [11, 2], [22, 11]]) set(x, y, 6); } line(12, 10, 14, 13, 5); }
-  if (k === 'book') { for (let y = 3; y < 21; y++) for (let x = 5; x < 20; x++) set(x, y, x < 7 ? 4 : x > 18 || y > 19 ? 0 : y < 4 ? 5 : (x * 3 + y * 5) % 11 === 0 ? 4 : 5);   // 표지
-    for (let y = 4; y < 20; y++) { set(20, y, y % 2 ? '#d8ccb0' : '#a89878'); set(21, y + 1, '#8a7a5c'); } for (let x = 6; x < 21; x++) set(x, 21, x % 2 ? '#c8bc9c' : '#9a8a6a');   // 종이
-    for (let y = 3; y < 21; y++) for (let x = 7; x < 19; x++) { const q = (x - 7) / 12 * 0.5 + (y - 3) / 18 * 0.5; if (q > 0.62 && (x + y) % 2) set(x, y, 4); }
-    for (const [x, y, sx, sy] of [[7, 4, 1, 1], [18, 4, -1, 1], [7, 19, 1, -1], [18, 19, -1, -1]]) { set(x, y, 3); set(x + sx, y, 2); set(x, y + sy, 2); if (v >= 1) { set(x + 2 * sx, y, 1); set(x, y + 2 * sy, 1); set(x + sx, y + sy, 1); } }
-    for (const y of [6, 12, 18]) { set(5, y, 2); set(6, y, 3); } const cx = 12.5, cy = 11.5;
-    if (v === 0) { line(10, 11, 15, 11, 2); line(12, 8, 12, 15, 2); } else for (let a = 0; a < 36; a++) { const q = a / 36 * 6.283, R = v === 1 ? 3 : 4; set(cx + Math.cos(q) * R, cy + Math.sin(q) * R, q > 3 ? 3 : 1); }
-    if (v >= 1) gem(12, 11); if (v >= 2) for (const [x, y] of [[12, 9], [13, 9], [12, 14], [13, 14], [10, 11], [15, 11]]) set(x, y, 6); if (b) { line(18, 11, 22, 11, 3, 2); set(21, 12, 6); } }
-  if (k === 'bow') { const Q = q => { const a = 1 - q; return [a * a * 3 + 2 * a * q * (v === 0 ? 19 : 21) + q * q * 20, a * a * 4 + 2 * a * q * (v === 0 ? 5 : 3) + q * q * 21]; };
-    line(3, 4, 20, 21, '#c8c4b4'); for (let i = 0; i <= 46; i++) { const q = i / 46, [x, y] = Q(q), m = Math.abs(q - 0.5); set(x, y, m < 0.1 ? 4 : 3); set(x + 1, y, m < 0.1 ? 5 : 2); if (v && m < 0.38) set(x, y + 1, m < 0.1 ? 4 : 1); if (b && i % 6 === 0) set(x, y, 6); }
-    set(2, 3, 3); set(2, 4, 2); set(3, 3, 3); set(21, 21, 2); set(21, 22, 1); set(20, 22, 2); if (v >= 2) { set(1, 5, 5); set(2, 6, 5); set(18, 22, 5); set(17, 21, 5); set(5, 2, 5); set(22, 19, 5); } if (v >= 1) gem(13, 9);
-    line(5, 19, 16, 8, '#8a7048'); set(17, 7, 3); set(18, 6, 3); set(17, 8, 2); set(16, 7, 2); set(4, 20, 6); set(4, 18, 6); set(6, 20, 6); }
-  const c = document.createElement('canvas'); c.width = c.height = N; const d = c.getContext('2d');
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { let col = G[y][x]; if (!col) { const nb = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, e]) => (G[y + e] || [])[x + a]); if (nb) col = b ? P[0] : '#08070a'; } if (col) { d.fillStyle = col; d.fillRect(x, y, 1, 1); } }
-  _gearArt.set(key, c); return c;
-}
-const _gearUrl = new Map();
+// ---------------- 그림: smith.js가 벼린 120×120 도트(종결 무기 arms.js, 나머지 arms2.js) ----------------
+const _gearArt = new Map(), _gearUrl = new Map();
+const gearKey = o => o.q ? 'uq' + o.q : o.k + o.t + '|' + (o.b || 0);
+function gearPic(o) { const k = gearKey(o); if (!_gearArt.has(k)) _gearArt.set(k, o.q ? ARMS[o.q]() : ARMORY(o.k, o.t, o.b || 0)); return _gearArt.get(k); }
+function gearSm(o, n) { const k = gearKey(o) + '@' + n; if (!_gearArt.has(k)) { let c = gearPic(o); while (c.width > n) { const w = Math.max(n, c.width >> 1), q = document.createElement('canvas'), d = (q.width = q.height = w, q.getContext('2d')); d.imageSmoothingQuality = 'high'; d.drawImage(c, 0, 0, w, w); c = q; } _gearArt.set(k, c); } return _gearArt.get(k); }   // 던전에서 작게 그릴 때
 const artUrl = (key, mk) => { if (!_gearUrl.has(key)) _gearUrl.set(key, mk().toDataURL()); return _gearUrl.get(key); };
-const gearImg = (o, px, cls = '') => `<img class="gr-px ${cls}" width="${px}" height="${px}" alt="" src="${artUrl(o.k + o.t + '|' + (o.b || 0), () => gearArt(o.k, o.t, o.b))}">`;
+// 처음 보는 그림은 한 장씩 벼려 끼운다(창이 멈칫하지 않게)
+const _gearQ = [], GEAR_BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+function gearForge() { const o = _gearQ.shift(); if (!o) return; const k = gearKey(o), u = artUrl(k, () => gearPic(o)); document.querySelectorAll('img[data-ak]').forEach(e => { if (e.dataset.ak === k) { e.src = u; e.removeAttribute('data-ak'); } }); if (_gearQ.length) setTimeout(gearForge, 0); }
+function gearImg(o, px, cls = '') { const k = gearKey(o), has = _gearUrl.has(k); if (!has && !_gearQ.some(q => gearKey(q) === k)) { _gearQ.push(o); if (_gearQ.length === 1) setTimeout(gearForge, 0); } return `<img class="gr-px ${px < 120 ? 'fine' : ''} ${cls}" width="${px}" height="${px}" alt="" ${has ? '' : `data-ak="${k}"`} src="${has ? _gearUrl.get(k) : GEAR_BLANK}">`; }
 function runeCv(id) { const R = RUNE[id], c = document.createElement('canvas'); c.width = 7; c.height = 9; const d = c.getContext('2d'); [...R.g].forEach((v, i) => { if (v === '1') { d.fillStyle = '#000'; d.fillRect(i % 5 + 2, (i / 5 | 0) + 2, 1, 1); } }); [...R.g].forEach((v, i) => { if (v === '1') { d.fillStyle = R.c; d.fillRect(i % 5 + 1, (i / 5 | 0) + 1, 1, 1); } }); return c; }
 const runeImg = (id, s = 2) => `<img class="gr-px" width="${7 * s}" height="${9 * s}" alt="" src="${artUrl('rune' + id, () => runeCv(id))}">`;
 
@@ -129,28 +99,28 @@ function circleArt() {
 const GV = { sel: null };
 function gearHtml() {
   gearStart(); const L = PROG.gear.items.slice().sort((a, b) => (gearIsOn(b) - gearIsOn(a)) || gearScore(b) - gearScore(a)); let it = L.find(o => o.id === GV.sel) || L[0]; GV.sel = it ? it.id : null;
-  const slot = s => { const o = gearAt(s); return `<button class="gr-slot ${s}${o && it === o ? ' on' : ''}" ${o ? `data-g="${o.id}" style="--rk:${GEAR_RANK[o.r].c}"` : ''}><span class="gr-fr">${o ? gearImg(o, 48) : '<i class="gr-none"></i>'}</span><small>${GEAR_SLOT[s]}</small></button>`; };
-  const cells = L.map(o => `<button class="gr-c${o === it ? ' on' : ''}" data-g="${o.id}" style="--rk:${GEAR_RANK[o.r].c}">${gearImg(o, 48)}${gearIsOn(o) ? '<em>착용</em>' : o.nw ? '<em class="nw">새것</em>' : ''}<span>${(o.u || []).map(() => '<i></i>').join('')}</span></button>`).join('');
-  let det = ''; if (it) { const s = gearSlotOf(it.k), e = s && gearAt(s), dv = gearVal(it) - (e ? gearVal(e) : 0), on = gearIsOn(it);
-    det = `<div class="gr-dh" style="--rk:${GEAR_RANK[it.r].c}"><span class="gr-big">${gearImg(it, 72)}</span><div><b>${gearName(it)}</b><small>${GEAR_RANK[it.r].name} · ${s ? GEAR_SLOT[s] : '다른 길의 무기'}</small><div class="gr-v">위력 ${dnum('+' + gearVal(it), 2, 'gold')}<span class="sm-dim">%</span>${on || !s ? '' : ` <span class="${dv >= 0 ? 'up' : 'dn'}">${dv >= 0 ? '▲' : '▼'} ${Math.abs(dv)}</span>`}</div></div></div>
-      ${it.b ? `<div class="gr-pw">${GEAR_BOSS[it.b].eff}</div>` : ''}${(it.u || []).map(([k, v]) => `<div class="gr-ru">${runeImg(k)}<b>${RUNE[k].name}</b><span>${RUNE[k].d(v)}</span></div>`).join('')}
-      <p>${it.b ? GEAR_BOSS[it.b].desc : it.u && it.u.length ? '누군가 새겨 둔 룬이 아직 희미하게 빛난다.' : '새겨진 것이 없다. 그래도 빈손보다는 낫다.'}</p>
-      <div class="inv-acts">${on ? '<button class="sm-item" disabled>쥐고 있다</button>' : `${s ? '<button class="sm-item t-go" data-ga="wear">쥔다</button>' : ''}<button class="sm-item" data-ga="melt">녹인다 <small>쇳조각 ${meltVal(it)}</small></button>`}</div>`; }
-  const wk = gearWeak(), best = ['main', 'sub'].some(s => { const e = gearAt(s); return PROG.gear.items.some(o => gearSlotOf(o.k) === s && (!e || gearScore(o) > gearScore(e))); });
-  return `<div class="gr"><div class="gr-l"><div class="gr-dolls"><img class="gr-px gr-cir" alt="" src="${artUrl('circle', circleArt)}"><canvas class="gr-doll" width="400" height="330"></canvas>${slot('main')}${slot('sub')}</div>
+  const slot = s => { const o = gearAt(s); return `<button class="gr-slot ${s}${o && it === o ? ' on' : ''}" ${o ? `data-g="${o.id}" style="--rk:${GEAR_RANK[o.r].c}"` : ''}><span class="gr-fr">${o ? gearImg(o, 50) : '<i class="gr-none"></i>'}</span><small>${GEAR_SLOT[s]}</small></button>`; };
+  const cells = L.map(o => `<button class="gr-c${o === it ? ' on' : ''}" data-g="${o.id}" style="--rk:${GEAR_RANK[o.r].c}">${gearImg(o, 56)}${gearIsOn(o) ? '<em>착용</em>' : o.nw ? '<em class="nw">새것</em>' : ''}<span>${(o.u || []).map(() => '<i></i>').join('')}</span></button>`).join('');
+  let det = ''; if (it) { const s = slotOf(it), e = s && gearAt(s), dv = gearVal(it) - (e ? gearVal(e) : 0), on = gearIsOn(it);
+    det = `<div class="gr-dh" style="--rk:${GEAR_RANK[it.r].c}"><span class="gr-big">${gearImg(it, 120)}</span><div><b>${gearName(it)}</b><small>${GEAR_RANK[it.r].name} · ${it.q ? `${UNIQ[it.q].t} · ${it.q} 전용` : s ? GEAR_SLOT[s] : '다른 길의 무기'}</small><div class="gr-v">위력 ${dnum('+' + gearVal(it), 2, 'gold')}<span class="sm-dim">%</span>${on || !s ? '' : ` <span class="${dv >= 0 ? 'up' : 'dn'}">${dv >= 0 ? '▲' : '▼'} ${Math.abs(dv)}</span>`}</div></div></div>
+      ${it.b ? `<div class="gr-pw">${GEAR_BOSS[it.b].eff}</div>` : ''}${it.q ? `<div class="gr-pw uq">${UNIQ[it.q].e}</div>` : ''}${!it.q && GEAR_TRAIT[it.k] ? `<div class="gr-ru">${runeImg(gearTrait(it)[0])}<b>타고남</b><span>${RUNE[gearTrait(it)[0]].d(gearTrait(it)[1])}</span></div>` : ''}${(it.u || []).map(([k, v]) => `<div class="gr-ru">${runeImg(k)}<b>${RUNE[k].name}</b><span>${RUNE[k].d(v)}</span></div>`).join('')}
+      <p>${it.q ? UNIQ[it.q].d : it.b ? GEAR_BOSS[it.b].desc : it.u && it.u.length ? '누군가 새겨 둔 룬이 아직 희미하게 빛난다.' : '새겨진 것이 없다. 그래도 빈손보다는 낫다.'}</p>
+      <div class="inv-acts">${on ? '<button class="sm-item" disabled>쥐고 있다</button>' : `${s ? '<button class="sm-item t-go" data-ga="wear">쥔다</button>' : ''}${it.q ? '' : `<button class="sm-item" data-ga="melt">녹인다 <small>쇳조각 ${meltVal(it)}</small></button>`}`}</div>`; }
+  const wk = gearWeak(), best = GEAR_SLOTS.some(s => { const e = gearAt(s); return PROG.gear.items.some(o => slotOf(o) === s && (!e || gearScore(o) > gearScore(e))); });
+  return `<div class="gr"><div class="gr-l"><div class="gr-dolls"><img class="gr-px gr-cir" alt="" src="${artUrl('circle', circleArt)}"><canvas class="gr-doll" width="400" height="330"></canvas>${slot('main')}${slot('sub')}${slot('acc')}</div>
       <div class="gr-nm"><b>${esc(PROG.name || '이름 없는 자')}</b><small>${lvLine()}</small></div>
       <div class="gr-st"><span>장비 위력</span>${dnum('+' + Math.round((gearPow() - 1) * 100), 2, 'gold')}<span>최대 체력</span>${dnum(maxHp(), 2)}</div></div>
     <div class="gr-m"><div class="gr-g">${cells}</div><div class="gr-b"><button class="sm-item" data-ga="best" ${best ? '' : 'disabled'}>좋은 것으로 쥔다</button><button class="sm-item" data-ga="weak" ${wk.length ? '' : 'disabled'}>약한 것 녹이기${wk.length ? ` <small>${wk.length}</small>` : ''}</button></div></div>
     <div class="gr-d">${det}</div></div>`;
 }
-function gearWear(o) { const s = gearSlotOf(o.k); if (!s) return; PROG.gear.eq[s] = o.id; o.nw = 0; }
+function gearWear(o) { const s = slotOf(o); if (!s) return; PROG.gear.eq[s] = o.id; o.nw = 0; }
 function gearRefresh() { if (S && S.p) { const m = maxHp(); S.p.hp = Math.min(m, S.p.hp); S.p.maxHp = m; } saveProg(); }
 function gearBind(M) {
   const dl = M.querySelector('.gr-doll'); if (dl) figPortrait(dl);   // 지금 직업·이명의 모습이 숨 쉬며 서 있다
   M.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { GV.sel = +b.dataset.g; const o = PROG.gear.items.find(q => q.id === GV.sel); if (o && o.nw) { o.nw = 0; saveProg(); } const y = M.querySelector('.gr-g').scrollTop; openInv(); const q = document.querySelector('.gr-g'); if (q) q.scrollTop = y; });
   M.querySelectorAll('[data-ga]').forEach(b => b.onclick = () => { const a = b.dataset.ga, it = PROG.gear.items.find(q => q.id === GV.sel);
     if (a === 'wear' && it) { gearWear(it); SND.play('level'); } if (a === 'melt' && it) { gearMelt(it); GV.sel = null; SND.play('fire'); }
-    if (a === 'best') { for (const s of ['main', 'sub']) { const o = PROG.gear.items.filter(q => gearSlotOf(q.k) === s).sort((x, y) => gearScore(y) - gearScore(x))[0]; if (o) gearWear(o); } GV.sel = PROG.gear.eq.main; SND.play('level'); }
+    if (a === 'best') { for (const s of GEAR_SLOTS) { const o = PROG.gear.items.filter(q => slotOf(q) === s).sort((x, y) => gearScore(y) - gearScore(x))[0]; if (o) gearWear(o); } GV.sel = PROG.gear.eq.main; SND.play('level'); }
     if (a === 'weak') { gearWeak().forEach(gearMelt); SND.play('fire'); }
     gearRefresh(); openInv(); });
 }

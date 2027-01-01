@@ -207,7 +207,7 @@ function shrineNodes() {
     desc: (m ? `각성: ${AWAKEN[AWAKEN_OF[m[2]]].desc}. ` : '') + `몸이 진화한다. ${tierDesc(NAME_CFG.tier4)}, 기술 범위 ${areaPct(3)}.`,
     need: m ? `Lv${NAME_CFG.aliasLv}와 ${B.name}의 이름 조각이 필요하다` : '먼저 섞여야 한다', alias: canAlias() });
   add('tn', { icon: 'name', els: [m ? m[3] : 'none'], title: trueOn() ? '진명: ' + PROG.trueName[j] : '진명', cap: '5단', got: trueOn(), open: aliasOn() && !trueOn(),
-    desc: `별칭 앞부분을 스스로 짓는다. 한 번 지으면 바꿀 수 없다. 다시 진화한다: ${tierDesc(NAME_CFG.tier5)}, 기술 범위 ${areaPct(4)}. 던전에서 한 번, 죽음을 버티고 일어선다.`,
+    desc: `별칭 앞부분을 스스로 짓는다. 한 번 지으면 바꿀 수 없다. 다시 진화한다: ${tierDesc(NAME_CFG.tier5)}, 기술 범위 ${areaPct(4)}. 던전에서 한 번, 죽음을 버티고 일어선다.` + (m && aliasOn() ? ` ${m[2]}만 쥐는 ${UNIQ[m[2]].t} '${UNIQ[m[2]].n}'${iga(UNIQ[m[2]].n)} ${BOSSES[10].name}에게 있다.` : ''),
     need: '먼저 별칭을 얻어야 한다', name: aliasOn() && !trueOn() });
   // 섞은 직업
   const opts = u && !m ? PROG.scrolls.map(s => [s, mixFor(u.id, s)]).filter(x => x[1]) : [];
@@ -273,7 +273,7 @@ function bagItems() {
     L.push({ ic: 'scroll', name: subName(s) + '의 전직서', desc: `다른 길을 걷던 자가 남긴 기록. 사원에서 Lv${MIX_CFG.lv}부터 쓸 수 있다.` + (x ? ` 지금 길과 섞으면 ${x[2]}${iga(x[2])} 된다.` : ' 지금 길과는 섞이지 않는다.') }); });
   PROG.frags.slice().sort((a, b) => a - b).forEach(k => L.push({ ic: 'frag', name: BOSSES[k].name + '의 이름 조각', desc: `${LORE[k] ? LORE[k].frag : BOSSES[k].name + iga(BOSSES[k].name) + ' 삼키고 있던 이름의 조각.'} 아직 따뜻하다. 별칭을 얻을 때 쓴다.` }));
   if (PROG.mats.iron) L.push({ ic: 'iron', name: '쇳조각', n: PROG.mats.iron, desc: '쓰러진 자들의 갑옷에서 떨어진 녹슨 쇠. 화톳불에 녹여 약병을 데운다.' });
-  (PROG.relics || []).forEach(id => { const R = RELICS[id]; if (R) L.push({ ic: R.boss ? 'relic boss' : 'relic', name: R.name, desc: R.desc + ' (' + R.eff + (R.job ? ` · ${JOB_NAME[R.job]}만` : '') + ')' }); });
+  (PROG.relics || []).forEach(id => { const R = RELICS[id]; if (R) L.push({ rid: id, ic: R.boss ? 'relic boss' : 'relic', name: R.name, desc: R.desc + ' (' + R.eff + (R.job ? ` · ${JOB_NAME[R.job]}만` : '') + ')' }); });
   if (PROG.frags.length) L.push({ ic: 'title', name: '칭호', desc: titles().join(' · ') });
   return L;
 }

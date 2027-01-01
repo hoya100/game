@@ -3,7 +3,7 @@
 // - 계약 소환수: 스킬로 부르고 죽을 때까지 남는다. 칸(SUMMON.capByTier)만큼만. 칸이 차면 가장 오래된 것이 돌아간다.
 // - 소환수는 소환사 곁의 적만 쫓고, 멀어지거나 벽에 막히면 소환사 곁으로 순간이동한다.
 'use strict';
-const sumPow = () => PROG.job === 'summoner' && subOf('summoner') ? 1.1 : 1, sumExtra = () => 0;
+const sumPow = () => (PROG.job === 'summoner' && subOf('summoner') ? 1.1 : 1) * (hasRelic('collar') ? 1.1 : 1), sumExtra = () => 0;
 const isNecro = () => PROG.job === 'summoner' && (subOf('summoner') || {}).id === 'necro';
 const guardKind = () => { const u = PROG.job === 'summoner' ? subOf('summoner') : null; return u ? SUMMON.guardOf[u.id] : 'golem'; };
 const guardDef = () => SUMMON.guard[guardKind()];
