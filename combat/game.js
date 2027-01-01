@@ -35,12 +35,13 @@ function floorT() { const z = cam.z; g.setTransform(dpr * z, 0, 0, dpr * z * VIE
 // 서 있는 것: 발(x, y)이 바닥 위 제자리에 오고, 몸은 lift만큼 떠서 그려진다(원래 그림 함수는 (x, y)를 몸 가운데로 그림)
 function standT(x, y, lift) { const z = cam.z; g.setTransform(dpr * z, 0, 0, dpr * z, dpr * (scrX(x) - z * x), dpr * (scrY(y) - z * (y + lift))); }
 function screenT() { g.setTransform(dpr, 0, 0, dpr, 0, 0); }
+const bigK = () => (S.truth && S.truth.big) || 1;   // 거인기사가 몸을 키운 만큼
 function updateCam(dt) {
   const boss = S.enemies.find(e => e.kind === 'boss' && !e.hidden), k0 = dt > 0 ? Math.min(1, dt * 3) : 1;
   cam.zm = (cam.zm || 1) + ((S.finish && S.finish.t > 0.3 ? 1.12 : S.mode !== 'dungeon' ? VIEW.town : boss ? VIEW.boss : VIEW.dungeon) - (cam.zm || 1)) * k0; cam.z = scale * cam.zm;   // 보스방은 조금 물러나 둘 다 보이게
   const z = cam.z, visW = vw / z, visH = vh / (z * VIEW.K), top = -(boss ? 190 : S.mode === 'town' ? 175 : 135) / VIEW.K, bot = H + 6;   // 동굴 보스방 성문은 벽보다 높다
   let tx = S.p.x, ty = S.p.y;
-  if (S.truth && S.truth.open > 0) ty -= 50 * S.truth.open;   // 등 뒤의 눈이 다 보이게
+  if (S.truth && S.truth.open > 0) ty -= (POW[S.truth.kind] ? POW[S.truth.kind].lift : 50) * S.truth.open;   // 등 뒤의 눈이 다 보이게
   if (S.mode === 'town') ty -= 62;   // 건물이 높아 위쪽을 더 보여 준다
   if (boss) { tx += (boss.x - tx) * 0.45; ty += (boss.y - 85 - ty) * 0.5; }   // 다크소울 락온 카메라처럼 나와 보스 사이
   tx = visW >= W ? W / 2 : Math.max(visW / 2, Math.min(W - visW / 2, tx));
@@ -454,6 +455,7 @@ function damage(e, dmg, dir, kb = 1) {
   // 등 뒤 치기(다크소울의 백스탭): 공격 준비·돌진·쉬는 중인 적의 등을 치면 ×1.6(보스 ×1.3)
   const face = (e.state === 'windup' || e.state === 'dash' || e.state === 'rest' || e.opening > 0) ? (e.aimF ?? e.aim) : null, back = face != null && Math.abs(angDiff(dir, face)) < 0.9;
   if (back) { dmg *= e.kind === 'boss' ? 1.3 : 1.6; burstParts(e.x, e.y, e.r, 14, '#ffd88a', 1.4, dir); SND.play('kill'); }
+  if (S.truth && S.truth.stop > 0 && POW[S.truth.kind].line(S.truth, e, dmg, dir)) return;   // 멎은 동안의 상처는 숨을 내쉴 때 터진다
   uqDealt(Math.min(dmg, Math.max(0, e.hp))); e.hp -= dmg; if (S.t - (e.flT ?? -9) > 0.35) { e.flash = 0.1; e.flT = S.t; } SND.hit(e);
   burstParts(e.x, e.y, e.r, 7 + Math.min(10, dmg / 4), e.kind === 'boss' ? '#ffb07a' : '#ffe2c0', 1, dir);   // 타격 불꽃
   if (e.hp <= 0) deathParts(e);
@@ -520,9 +522,10 @@ function update(rdt) {
   // 화톳불·횃불 불티
   for (const s of spots) if (s.id === 'fire' && Math.random() < rdt * 14) addPart(s.x + (Math.random() - 0.5) * 16, s.y + 6, 18, (Math.random() - 0.5) * 20, -6, 50 + Math.random() * 40, 1.2 + Math.random(), Math.random() < 0.5 ? '#ffb060' : '#ffd890', 2, true, true);
   // 적
+  const still = S.truth && S.truth.stop > 0;   // 서리살수: 숨이 멎은 동안 나만 움직인다
   const dt0 = dt, small = e => e.kind !== 'boss' && !PROP_AI[e.kind] && e.kind !== 'tomb';
   let turn = HORDE.turn(S.stage || 1); for (const e of S.enemies) if (small(e) && (e.state === 'windup' || e.state === 'dash')) turn--;   // 한꺼번에 달려드는 수를 막는다
-  for (const e of S.enemies) {
+  if (!still) for (const e of S.enemies) {
     const dt = dt0 * (e.slow > 0 ? SKILL_CFG.slowMul : 1);
     e.slow -= dt0; e.cursed -= dt0; e.onFire -= dt0; tickBurn(e, dt0);
     const tg = enemyTarget(e);   // 보통은 주인공, 은신·골렘이면 다른 곳
@@ -568,13 +571,13 @@ function update(rdt) {
     if (o > 0 && a.state !== 'dash' && b.state !== 'dash') { moveBody(a, -dx / d * o / 2, -dy / d * o / 2, a.r * 0.7); moveBody(b, dx / d * o / 2, dy / d * o / 2, b.r * 0.7); }
   }
   // 탄환
-  for (const b of S.shots) {
+  if (!still) for (const b of S.shots) {
     b.x += b.vx * dt; b.y += b.vy * dt;
     if (hitsWall(b.x, b.y, 2)) b.dead = true;
     else if (Math.hypot(b.x - p.x, b.y - p.y) < b.r + p.size / 2 && hitPlayer(b.dmg, b.dir)) { b.dead = true; hitEffect(b); }
   }
   S.shots = S.shots.filter(b => !b.dead);
-  updateHazards(dt); updateStage(dt);
+  if (!still) { updateHazards(dt); updateStage(dt); }
   const before = S.enemies.length;
   for (const e of S.enemies) if (e.hp <= 0) { S.lastKill = e; propDeath(e); if (!corpseRevive(e)) gainXp(e.kind); if (e.kind !== 'illusion') SND.play(e.kind === 'boss' ? 'bossDie' : 'kill'); }
   S.enemies = S.enemies.filter(e => e.hp > 0); S.stats.kills += before - S.enemies.length;
@@ -773,7 +776,7 @@ function draw() {
   drawStageFloor(g);
   // 마법진은 FX2 도트 층에서 그린다(v5.9)
   for (const e of S.enemies) if (!e.hidden && castsShadow(e)) ART.shadow(g, e.x, e.y + (e.kind === 'boss' ? 8 : 4), e.r * (e.kind === 'tomb' ? 0.9 : e.kind === 'boss' ? 1.35 : 1.1));
-  if (!(S.over === 'dead')) ART.shadow(g, S.p.x, S.p.y + 5, S.p.size * 0.62);
+  if (!(S.over === 'dead')) ART.shadow(g, S.p.x, S.p.y + 5, S.p.size * 0.62 * bigK());
   if (S.golem && !S.colossus && !S.march) ART.shadow(g, S.golem.x, S.golem.y, guardR(S.golem));
   for (const b of S.shots) ART.shadow(g, b.x, b.y, b.r * 0.8, 0.25);
   for (const b of S.pshots) ART.shadow(g, b.x, b.y, b.r * 0.8, 0.2);
