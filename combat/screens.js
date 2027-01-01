@@ -207,7 +207,7 @@ function shrineNodes() {
     desc: (m ? `각성: ${AWAKEN[AWAKEN_OF[m[2]]].desc}. ` : '') + `몸이 진화한다. ${tierDesc(NAME_CFG.tier4)}, 기술 범위 ${areaPct(3)}.`,
     need: m ? `Lv${NAME_CFG.aliasLv}와 ${B.name}의 이름 조각이 필요하다` : '먼저 섞여야 한다', alias: canAlias() });
   add('tn', { icon: 'name', els: [m ? m[3] : 'none'], title: trueOn() ? '진명: ' + PROG.trueName[j] : '진명', cap: '5단', got: trueOn(), open: aliasOn() && !trueOn(),
-    desc: `별칭 앞부분을 스스로 짓는다. 한 번 지으면 바꿀 수 없다. 다시 진화한다: ${tierDesc(NAME_CFG.tier5)}, 기술 범위 ${areaPct(4)}. 던전에서 한 번, 죽음을 버티고 일어선다.`,
+    desc: `별칭 앞부분을 스스로 짓는다. 한 번 지으면 바꿀 수 없다. 다시 진화한다: ${tierDesc(NAME_CFG.tier5)}, 기술 범위 ${areaPct(4)}. 던전에서 한 번, 죽음을 버티고 일어선다.` + (m && aliasOn() ? ` ${m[2]}만 쥐는 ${UNIQ[m[2]].t} '${UNIQ[m[2]].n}'${iga(UNIQ[m[2]].n)} ${BOSSES[10].name}에게 있다.` : ''),
     need: '먼저 별칭을 얻어야 한다', name: aliasOn() && !trueOn() });
   // 섞은 직업
   const opts = u && !m ? PROG.scrolls.map(s => [s, mixFor(u.id, s)]).filter(x => x[1]) : [];

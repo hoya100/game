@@ -330,7 +330,7 @@ function tryAct(id) {
     const i = +id.slice(5); if (p.silenced > 0) return true;
     if (S.skillCd[i] > 0) return true;
     if (p.casting > 0 || p.lunge || p.leap || p.dodging > 0 || p.recover > 0 || p.stamina < CFG.stamina.skill) return false;
-    castSkill(i); if (S.skillCd[i] > 0) { useStam(CFG.stamina.skill); p.recover = CFG.recover; } return true;
+    castSkill(i); if (S.skillCd[i] > 0) { uqCast(); useStam(CFG.stamina.skill); p.recover = CFG.recover; } return true;
   }
   if (id === 'dodge') {
     if (p.casting > 0 || p.lunge || p.dodging > 0 || p.recover > 0) return false;   // 휘두르는 중: 저장했다가 끝나면 구른다
@@ -353,6 +353,7 @@ function tryAct(id) {
     if (Math.random() < critChance(A)) dmg *= 2;
     if (p.ambush) { dmg *= 3; p.ambush = false; S.stealth = 0; }   // 은신 중 첫 공격
     SND.play(A.kind === 'command' ? 'command' : A.kind === 'ranged' ? 'cast' : PROG.job === 'rogue' ? 'swingLight' : 'swingHeavy');
+    uqSwing();
     if (A.kind === 'command') { commandShot(A, dmg); return true; }
     if (A.kind === 'ranged') {
       const c = rangedCount(), sp = A.speed * rangedMul();
@@ -445,7 +446,7 @@ function damage(e, dmg, dir, kb = 1) {
   // 등 뒤 치기(다크소울의 백스탭): 공격 준비·돌진·쉬는 중인 적의 등을 치면 ×1.6(보스 ×1.3)
   const face = (e.state === 'windup' || e.state === 'dash' || e.state === 'rest' || e.opening > 0) ? (e.aimF ?? e.aim) : null, back = face != null && Math.abs(angDiff(dir, face)) < 0.9;
   if (back) { dmg *= e.kind === 'boss' ? 1.3 : 1.6; burstParts(e.x, e.y, e.r, 14, '#ffd88a', 1.4, dir); SND.play('kill'); }
-  e.hp -= dmg; e.flash = 0.1; SND.hit(e);
+  uqDealt(Math.min(dmg, Math.max(0, e.hp))); e.hp -= dmg; e.flash = 0.1; SND.hit(e);
   burstParts(e.x, e.y, e.r, 7 + Math.min(10, dmg / 4), e.kind === 'boss' ? '#ffb07a' : '#ffe2c0', 1, dir);   // 타격 불꽃
   if (e.hp <= 0) deathParts(e);
   if (e.kind === 'boss') { kb *= 0.12; bossCheckPhase(e); }
@@ -462,7 +463,8 @@ function hitPlayer(dmg, dir, unblockable) {   // unblockable: 방어 깨기(내�
     return false;
   }
   if (p.hurt > 0) return false;
-  p.hp -= dmg * takenMul() * (S.mode === 'dungeon' ? STAGE_DMG(S.stage) : 1); p.hurt = CFG.hurtInvuln; S.stats.hits++; SND.play('hurt'); buzz(18);
+  if (uqBlock()) return true;   // 겨울의 맹세
+  p.hp -= dmg * takenMul() * (S.mode === 'dungeon' ? STAGE_DMG(S.stage) : 1); p.hurt = CFG.hurtInvuln; S.stats.hits++; SND.play('hurt'); buzz(18); uqHurt();
   burstParts(p.x, p.y, p.size / 2, 12, '#d8323c', 1.1, dir);
   moveBody(p, Math.cos(dir) * 24, Math.sin(dir) * 24, p.size / 2);
   S.edge = { kind: 'hurt', t: 0.4, max: 0.4 }; S.hitstop = CFG.feel.hurtStop; S.shake = CFG.feel.shakeHurt;

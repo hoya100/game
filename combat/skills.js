@@ -54,14 +54,14 @@ const awaken = () => aliasOn() ? AWAKEN_OF[mix()[2]] : null, awk = k => awaken()
 const areaTier = () => trueOn() ? 4 : aliasOn() ? 3 : mix() ? 2 : sub() ? 1 : 0;
 const areaMul = () => (AREA[PROG.job] || AREA.other)[areaTier()] * (1 + gearRune('reach') / 100 + (hasRelic('lens') ? 0.08 : 0));
 const areaUlt = () => 1 + (areaMul() - 1) * 0.35, areaShot = () => 1 + (areaMul() - 1) * 0.5;
-const ultMulNow = () => SKILL_CFG.ultMul * tierMul('ult') * (1 + gearRune('ember') / 100 + (hasRelic('flint') ? 0.08 : 0)) * (gearHas(10) ? 1.25 : 1);
+const ultMulNow = () => SKILL_CFG.ultMul * tierMul('ult') * (1 + gearRune('ember') / 100 + (hasRelic('flint') ? 0.08 : 0)) * (gearHas(10) ? 1.25 : 1) * (uqOn('암흑신도') ? 1.35 : 1);
 const T = (job, lv, opt) => PROG.job === job && (PROG.train[job] || {})[lv] === opt && jobLv(job) >= LVS.train[lv];
 const nextHitMul = () => CFG.just.nextHit, lvPow = () => 1 + JOB_CFG.powPer * (curLv() - 1), atkDmgMul = () => tierMul('atk') * lvPow() * gearPow();
 const maxHp = () => Math.round(CFG.player.hp * (curJob().hpMul || 1) * tierMul('hp')) + (T('knight', 10, 'a') ? 30 : 0) + (T(PROG.job, 15, 'a') && PROG.job !== 'summoner' ? 40 : 0) + relicHp() + JOB_CFG.hpPer * (curLv() - 1) + gearRune('life'), ultCut = () => T('knight', 10, 'b') ? 30 : CFG.just.ultCut;
 const rangedMul = () => 1, skillDmgMul = () => (PROG.job === 'mage' ? 1 : 1.2) * (mix() ? MIX_CFG.skillMul : 1) * tierMul('skill') * lvPow() * gearPow();   // 성질 없는 직업은 스킬 위력 +20%
 const ultCast = () => T('mage', 10, 'a') ? 0.4 : CFG.ult.cast, rangedCount = () => T('mage', 10, 'b') ? 2 : 1;
 const critChance = A => (A.crit || 0) + (isSub('blade') ? SUB_CFG.bladeCrit : 0) + gearRune('edge') / 100 + (hasRelic('nail') ? 0.04 : 0) + (hasRelic('string') ? 0.06 : 0), moveMul = () => tierMul('move') * (1 + gearRune('step') / 100 + (hasRelic('candle') ? 0.04 : 0)) * (S && S.mode === 'dungeon' && !S.enemies.length ? 1.25 : 1);   // 적이 없으면 넓은 길을 조금 빨리 걷는다
-const iframeMul = () => (T('rogue', 10, 'a') ? 1.5 : 1) * (awk('stam') ? AWAKEN.stam.iframe : 1), atkCdMul = () => (T('rogue', 10, 'b') ? 0.7 : 1) * (isSub('blade') ? SUB_CFG.bladeCd : 1);
+const iframeMul = () => (T('rogue', 10, 'a') ? 1.5 : 1) * (awk('stam') ? AWAKEN.stam.iframe : 1), atkCdMul = () => (T('rogue', 10, 'b') ? 0.7 : 1) * (isSub('blade') ? SUB_CFG.bladeCd : 1) * (uqOn('정령검사') ? 0.83 : 1);
 // 1차 전직 상시 효과: 광전사(잃은 체력만큼 위력), 암살자(회피 직후 위력), 수호기사(받는 피해 감소)
 const subDmgMul = () => relicDmg() * weakMul() * (isSub('berserk') ? 1 + SUB_CFG.bloodMax * Math.max(0, 1 - S.p.hp / S.p.maxHp) : 1) * (isSub('assassin') && S.p.dodgeAge < SUB_CFG.shadowTime ? SUB_CFG.shadowMul : 1);
 const takenMul = () => relicTaken() * (1 - gearRune('ward') / 100) * (gearHas(7) ? 0.9 : 1) * (isSub('guardian') ? SUB_CFG.earthTaken : 1) * (awk('lowArmor') && S.p.hp <= S.p.maxHp * AWAKEN.lowArmor.at ? AWAKEN.lowArmor.mul : 1);
@@ -82,6 +82,7 @@ const stamMax = () => CFG.dodge.staminaMax + (PROG.job === 'rogue' ? 1 : 0) + (a
 const cdMul = () => (1 - gearRune('haste') / 100) * (gearHas(5) ? 0.9 : 1) * (hasRelic('tallow') ? 0.94 : 1) * (hasRelic('ink') ? 0.95 : 1) * (PROG.job === 'mage' ? 0.9 : 1) * (T(PROG.job, 15, 'b') && PROG.job !== 'summoner' ? 0.85 : 1) * tierMul('cd');
 const killPay = () => S.lastKill && S.lastKill.weak ? HORDE.pay : 1;   // 잔챙이는 숙련·회복이 적다
 function gainXp(kind) {
+  uqKill(S.lastKill);
   if (awk('killHeal')) S.p.hp = Math.min(S.p.maxHp, S.p.hp + AWAKEN.killHeal.heal * killPay());
   if (awk('killBurst') && S.lastKill && !(S.t - S.killB < 0.09)) { S.killB = S.t; burst(S.lastKill.x, S.lastKill.y, AWAKEN.killBurst.r, AWAKEN.killBurst.dmg * skillDmgMul(), [sub().el]); }   // 연달아 번지되 한 순간에 몰리지 않는다
   if (PROG.job === 'summoner' && isSub('necro')) necroRaise(S.lastKill);   // v8.5 네크로맨서(소환사): 쓰러진 적이 해골로 일어난다
@@ -292,7 +293,7 @@ function applyHit(e, dmg, dir, els, chained) {
   const n = k => els.filter(x => x === k).length, C = SUB_CFG;
   if (n('fire') && !(e.onFire > 0)) SND.play('ignite'); if (n('ice') && !(e.slow > 0)) SND.play('freeze');   // v7.8 불붙음·얼어붙음은 그 성질일 때만
   dmg *= subDmgMul(); if (e.cursed > 0) dmg *= C.curseMul;
-  damage(e, dmg, dir, 1 + n('wind') * (SKILL_CFG.windKnock - 1));
+  uqHit(e, chained); damage(e, dmg, dir, 1 + n('wind') * (SKILL_CFG.windKnock - 1));
   if (n('holy')) S.p.hp = Math.min(S.p.maxHp, S.p.hp + C.holyHeal);
   if (n('curse')) e.cursed = C.curseTime;
   if (n('plague')) { e.burn = C.poisonTime; e.burnDmg = C.poisonDmg * 1.5 * n('plague'); e.burnT = e.burnT || SKILL_CFG.burnTick; }
@@ -312,7 +313,7 @@ function applyHit(e, dmg, dir, els, chained) {
 function tickBurn(e, dt) {
   if (!(e.burn > 0)) return;
   e.burn -= dt; e.burnT -= dt;
-  if (e.burnT <= 0) { e.burnT = SKILL_CFG.burnTick; if (e.invuln > 0) return; e.hp -= e.burnDmg; e.flash = 0.05; if (e.kind === 'boss') bossCheckPhase(e); }
+  if (e.burnT <= 0) { e.burnT = SKILL_CFG.burnTick; if (e.invuln > 0) return; e.hp -= e.burnDmg * uqBurn(); e.flash = 0.05; if (e.kind === 'boss') bossCheckPhase(e); }
 }
 
 function updateSkills(dt) {

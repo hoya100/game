@@ -427,9 +427,9 @@ const RELICS = {
 const JOB_NAME = { knight: '기사', mage: '마법사', rogue: '도적', summoner: '소환사' };
 const hasRelic = id => (PROG.relics || []).includes(id) && (!RELICS[id].job || RELICS[id].job === PROG.job);   // 다른 길의 유물은 지녀도 힘이 없다
 const relicHp = () => (hasRelic('ring') ? 10 : 0) + (hasRelic('plume') ? 15 : 0) + (hasRelic('doll') ? 20 : 0), relicRegen = () => (hasRelic('button') ? 1.1 : 1) * (1 + gearRune('breath') / 100);
-const relicTaken = () => (hasRelic('cloth') ? 0.94 : 1) * (hasRelic('oath') && S && S.p.hp <= S.p.maxHp * 0.3 ? 0.85 : 1) * (hasRelic('visor') && S && S.enemies && S.enemies.some(e => e.kind === 'boss') ? 0.9 : 1);
-const foeMul = e => { const q = e.hp / e.maxHp; return (e.kind === 'boss' ? 1 + gearRune('giant') / 100 : 1) * (q < 0.5 ? 1 + gearRune('cruel') / 100 : 1) * (q < 0.3 && hasRelic('chisel') ? 1.15 : 1) * (e.onFire > 0 && hasRelic('cinder') ? 1.12 : 1); };   // v11.9 맞는 적에 따라
+const relicTaken = () => uqTaken() * (hasRelic('cloth') ? 0.94 : 1) * (hasRelic('oath') && S && S.p.hp <= S.p.maxHp * 0.3 ? 0.85 : 1) * (hasRelic('visor') && S && S.enemies && S.enemies.some(e => e.kind === 'boss') ? 0.9 : 1);
+const foeMul = e => { const q = e.hp / e.maxHp; return (e.kind === 'boss' ? 1 + gearRune('giant') / 100 : 1) * (q < 0.5 ? 1 + gearRune('cruel') / 100 : 1) * (q < 0.3 && hasRelic('chisel') ? 1.15 : 1) * (e.onFire > 0 && hasRelic('cinder') ? 1.12 : 1) * uqFoe(e); };   // v11.9 맞는 적에 따라
 const gearFind = () => 1 + gearRune('luck') / 100 + (hasRelic('coin') ? 0.25 : 0);
-const relicDmg = () => (hasRelic('crown') ? 1.08 : 1) * (S.p.hp <= S.p.maxHp / 2 ? 1 + gearRune('stand') / 100 : 1) * (hasRelic('bead') && S.p.hp <= S.p.maxHp / 2 ? 1.1 : 1) * (hasRelic('sheath') && S.p.dodgeAge < 1 ? 1.12 : 1) * (gearHas(4) && S.p.dodgeAge < 1 ? 1.15 : 1);
+const relicDmg = () => uqDmg() * (hasRelic('crown') ? 1.08 : 1) * (S.p.hp <= S.p.maxHp / 2 ? 1 + gearRune('stand') / 100 : 1) * (hasRelic('bead') && S.p.hp <= S.p.maxHp / 2 ? 1.1 : 1) * (hasRelic('sheath') && S.p.dodgeAge < 1 ? 1.12 : 1) * (gearHas(4) && S.p.dodgeAge < 1 ? 1.15 : 1);
 const FLASK_COST = [3, 5, 8, 12, 16], FLASK_STEP = 8;   // 약병 데우기: 쇳조각 비용(단계별), 단계마다 회복량 +8
 const potHeal = () => (hasRelic('bandage') ? 8 : 0) + CFG.potion.heal + FLASK_STEP * (PROG.flaskLv || 0);

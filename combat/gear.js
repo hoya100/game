@@ -8,7 +8,7 @@ const GEAR_ACC = ['ring', 'amulet', 'charm'], GEAR_SLOTS = ['main', 'sub', 'acc'
 const GEAR_TRAIT = { axe: ['cruel', 6], shield: ['ward', 3], scythe: ['reach', 5], orb: ['haste', 3], claw: ['edge', 5], xbow: ['giant', 4], bell: ['life', 10], ring: ['might', 2], amulet: ['life', 8], charm: ['breath', 8] };
 const gearTrait = o => { const t = GEAR_TRAIT[o.k]; return t ? [t[0], Math.round(t[1] * (1 + 0.1 * Math.max(0, o.t - 1)))] : null; };
 const GEAR_SLOT = { main: '주 무기', sub: '보조 무기', acc: '장신구' };
-const GEAR_RANK = [{ name: '낡은 것', c: '#a8a49a' }, { name: '벼린 것', c: '#7fb8e8' }, { name: '새긴 것', c: '#c79af0' }, { name: '이름 있는 것', c: '#f2c25a' }];
+const GEAR_RANK = [{ name: '낡은 것', c: '#a8a49a' }, { name: '벼린 것', c: '#7fb8e8' }, { name: '새긴 것', c: '#c79af0' }, { name: '이름 있는 것', c: '#f2c25a' }, { name: '진명의 것', c: '#ff7a4a' }];
 const GEAR_PRE = ['이름 없는', '녹슨', '무덤가의', '물에 잠긴', '성채의', '대성당의', '그을린', '빛바랜', '거울빛', '심연의', '왕가의'];
 // 보스의 무기: 앞이름 + 종류, 고유한 힘 하나
 const GEAR_BOSS = {
@@ -42,15 +42,16 @@ const RUNE = {
 PROG.gear = PROG.gear || { items: [], eq: {}, n: 0 };
 const GEAR_MAX = 48;
 const gearSlotOf = (k, job = PROG.job) => { const J = GEAR_JOB[job]; return !J ? null : GEAR_ACC.includes(k) ? 'acc' : J[0].includes(k) ? 'main' : J[1].includes(k) ? 'sub' : null; };
-const gearAt = slot => { const id = PROG.gear.eq[slot]; return id ? PROG.gear.items.find(o => o.id === id) || null : null; };
+const slotOf = o => o.q ? (uqKey() === o.q ? 'main' : null) : gearSlotOf(o.k);   // 종결 무기는 그 진명의 직업만
+const gearAt = slot => { const id = PROG.gear.eq[slot], o = id ? PROG.gear.items.find(o => o.id === id) || null : null; return o && o.q && !slotOf(o) ? null : o; };
 const gearOn = () => GEAR_SLOTS.map(gearAt).filter(Boolean);
 const gearIsOn = o => GEAR_SLOTS.some(s => PROG.gear.eq[s] === o.id);
-const gearName = o => (o.b ? GEAR_BOSS[o.b].pre : o.t ? GEAR_PRE[o.t] : GEAR_PRE[0]) + ' ' + GEAR_KIND[o.k];
-const gearVal = (o, slot = gearSlotOf(o.k) || 'main') => Math.round((slot === 'main' ? 6 + 3 * o.t : slot === 'acc' ? 1 + 0.6 * o.t : 3 + 1.6 * o.t) * (GEAR_TRAIT[o.k] && slot !== 'acc' ? 0.88 : 1) * [1, 1.12, 1.25, 1.4][o.r] * (o.t ? 1 : 0.6));   // 위력(%)
+const gearName = o => o.q ? UNIQ[o.q].n : (o.b ? GEAR_BOSS[o.b].pre : o.t ? GEAR_PRE[o.t] : GEAR_PRE[0]) + ' ' + GEAR_KIND[o.k];
+const gearVal = (o, slot = slotOf(o) || 'main') => o.q ? 80 : Math.round((slot === 'main' ? 6 + 3 * o.t : slot === 'acc' ? 1 + 0.6 * o.t : 3 + 1.6 * o.t) * (GEAR_TRAIT[o.k] && slot !== 'acc' ? 0.88 : 1) * [1, 1.12, 1.25, 1.4][o.r] * (o.t ? 1 : 0.6));   // 위력(%)
 const gearPow = () => 1 + (gearOn().reduce((s, o) => s + gearVal(o), 0) + gearRune('might')) / 100;
-const gearRune = k => gearOn().reduce((s, o) => s + (o.u || []).filter(q => q[0] === k).reduce((a, q) => a + q[1], 0) + (GEAR_TRAIT[o.k] && GEAR_TRAIT[o.k][0] === k ? gearTrait(o)[1] : 0), 0);
+const gearRune = k => gearOn().reduce((s, o) => s + (o.u || []).filter(q => q[0] === k).reduce((a, q) => a + q[1], 0) + (!o.q && GEAR_TRAIT[o.k] && GEAR_TRAIT[o.k][0] === k ? gearTrait(o)[1] : 0), 0);
 const gearHas = b => gearOn().some(o => o.b === b);
-const gearScore = o => gearVal(o) + (o.u || []).length * 4 + (o.b ? 6 : 0) + (GEAR_TRAIT[o.k] ? 3 : 0);
+const gearScore = o => gearVal(o) + (o.u || []).length * 4 + (o.b ? 6 : 0) + (!o.q && GEAR_TRAIT[o.k] ? 3 : 0) + (o.q ? 200 : 0);
 function gearMake(k, t, r, runes, b) {
   const pool = Object.keys(RUNE), u = [];
   for (let i = 0; i < runes && pool.length; i++) { const q = pool.splice(Math.floor(Math.random() * pool.length), 1)[0], [lo, hi] = RUNE[q].v; u.push([q, Math.max(1, Math.round((lo + Math.random() * (hi - lo)) * (1 + 0.1 * (t - 1))))]); }
@@ -62,14 +63,14 @@ function gearRoll(stage) { const J = GEAR_JOB[PROG.job], y = Math.random(), x = 
 // 보스: 늘 내 직업의 이름 있는 무기. 잘 싸울수록(등급) 룬이 많다. 처음엔 주 무기, 다음부터는 섞여 나온다
 function gearRollBoss(stage, grade) { const J = GEAR_JOB[PROG.job], has = PROG.gear.items.some(o => o.b === stage && J[0].includes(o.k)), x = has ? Math.random() : 0; return gearMake(gearPick(x < 0.4 ? J[0] : x < 0.7 ? J[1] : GEAR_ACC), stage, 3, { S: 3, A: 3, B: 2, C: 1 }[grade] || 1, stage); }
 function gearAdd(o) {   // 자리가 없으면 끼지 않은 것 중 가장 약한 것을 쇳조각으로 녹인다
-  PROG.gear.items.push(o); const slot = gearSlotOf(o.k); if (slot && !gearAt(slot)) PROG.gear.eq[slot] = o.id;
-  while (PROG.gear.items.length > GEAR_MAX) { const w = PROG.gear.items.filter(q => !gearIsOn(q) && q !== o).sort((a, b) => gearScore(a) - gearScore(b))[0]; if (!w) break; gearMelt(w); }
+  PROG.gear.items.push(o); const slot = slotOf(o); if (slot && !gearAt(slot)) PROG.gear.eq[slot] = o.id;
+  while (PROG.gear.items.length > GEAR_MAX) { const w = PROG.gear.items.filter(q => !gearIsOn(q) && q !== o && !q.q).sort((a, b) => gearScore(a) - gearScore(b))[0]; if (!w) break; gearMelt(w); }
   saveProg(); return o;
 }
-const meltVal = o => [1, 2, 3, 5][o.r];
+const meltVal = o => [1, 2, 3, 5, 20][o.r];
 function gearMelt(o) { if (gearIsOn(o)) return; PROG.gear.items = PROG.gear.items.filter(q => q !== o); PROG.mats.iron = (PROG.mats.iron || 0) + meltVal(o); }
 function gearStart() { if (PROG.job && !PROG.gear.items.length) { const o = gearMake(GEAR_JOB[PROG.job][0][0], 0, 0, 0); o.nw = 0; gearAdd(o); } }   // 빈손으로 내려가지 않게
-const gearWeak = () => PROG.gear.items.filter(o => { if (gearIsOn(o) || o.r === 3) return false; const s = gearSlotOf(o.k), e = s && gearAt(s); return !s || e && gearScore(o) < gearScore(e); });
+const gearWeak = () => PROG.gear.items.filter(o => { if (gearIsOn(o) || o.r >= 3) return false; const s = slotOf(o), e = s && gearAt(s); return !s || e && gearScore(o) < gearScore(e); });
 
 // ---------------- 그림: 24×24 도트 ----------------
 // 쇠 색(어두운 → 밝은) + 장식 색(어두운, 밝은) + 보석
@@ -136,13 +137,15 @@ function gearArt(k, t, b) {
   if (k === 'ring') { arc(12, 14, 7, 7, 0, 6.283, i => i > 0.45 && i < 0.8 ? 3 : i < 0.3 ? 0 : 2); arc(12, 14, 6, 6, 0, 6.283, i => i > 0.5 && i < 0.9 ? 1 : 2); if (v) arc(12, 14, 5, 5, 0.4, 2.8, 5); disc(12, 6, v === 1 ? 2 : 3, (x, y, q, l) => set(x, y, q > 0.85 ? 5 : l < -0.4 ? '#ffffff' : l < 0.3 ? 6 : 5)); if (v >= 2) { set(7, 8, 3); set(17, 8, 3); } if (b) { set(8, 4, 6); set(16, 4, 6); set(12, 2, 6); } }
   if (k === 'amulet') { arc(12, 7, 8, 9, 0.25, 2.9, i => Math.floor(i * 20) % 2 ? 3 : 1); arc(12, 7, 8, 5, 3.3, 6.1, i => Math.floor(i * 20) % 2 ? 2 : 1); for (let y = -4; y <= 5; y++) for (let x = -4; x <= 4; x++) if (Math.abs(x) + Math.abs(y) * (v === 1 ? 1 : 0.8) < 4.4) { const e = Math.abs(x) + Math.abs(y) * 0.8 > 3; set(12 + x, 17 + y, e ? (x + y < 0 ? 3 : 1) : x + y < -1 ? '#ffffff' : x + y < 1 ? 6 : 5); } if (v >= 2 || b) { set(5, 13, 6); set(18, 13, 6); } if (b) { set(7, 17, 5); set(17, 17, 5); } }
   if (k === 'charm') { for (let y = 5; y < 21; y++) for (let x = 7; x < 18; x++) { if (v === 1 && y > 18 && x % 3 === 0) continue; set(x, y, x === 7 || y === 5 ? '#e0d2aa' : x === 17 || y === 20 ? '#7a6a48' : (x * 5 + y * 3) % 13 === 0 ? '#a8966a' : '#c8b888'); } line(12, 7, 12, 18, 5); line(9, 9, 15, 9, 5); line(10, 12, 15, 12, 4); line(9, 18, 12, 14, 5); line(15, 18, 13, 14, 5); if (v >= 2 || b) { set(9, 15, 6); set(15, 15, 6); } line(12, 1, 12, 5, 4); set(11, 4, 5); set(13, 4, 5); gem(12, 2); if (b) for (const [x, y] of [[8, 6], [16, 6], [8, 19], [16, 19]]) set(x, y, 6); }
+  if (b) { const w = bossWeapon(G, b, k); _gearArt.set(key, w); return w; }   // 보스의 무기는 보스마다 다른 장식(uniq.js)
   const c = document.createElement('canvas'); c.width = c.height = N; const d = c.getContext('2d');
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { let col = G[y][x]; if (!col) { const nb = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, e]) => (G[y + e] || [])[x + a]); if (nb) col = b ? P[0] : '#08070a'; } if (col) { d.fillStyle = col; d.fillRect(x, y, 1, 1); } }
   _gearArt.set(key, c); return c;
 }
+const gearPic = o => o.q ? uniqArt(o.q) : gearArt(o.k, o.t, o.b);
 const _gearUrl = new Map();
 const artUrl = (key, mk) => { if (!_gearUrl.has(key)) _gearUrl.set(key, mk().toDataURL()); return _gearUrl.get(key); };
-const gearImg = (o, px, cls = '') => `<img class="gr-px ${cls}" width="${px}" height="${px}" alt="" src="${artUrl(o.k + o.t + '|' + (o.b || 0), () => gearArt(o.k, o.t, o.b))}">`;
+const gearImg = (o, px, cls = '') => `<img class="gr-px ${cls}" width="${px}" height="${px}" alt="" src="${artUrl(o.q ? 'uq' + o.q : o.k + o.t + '|' + (o.b || 0), () => gearPic(o))}">`;
 function runeCv(id) { const R = RUNE[id], c = document.createElement('canvas'); c.width = 7; c.height = 9; const d = c.getContext('2d'); [...R.g].forEach((v, i) => { if (v === '1') { d.fillStyle = '#000'; d.fillRect(i % 5 + 2, (i / 5 | 0) + 2, 1, 1); } }); [...R.g].forEach((v, i) => { if (v === '1') { d.fillStyle = R.c; d.fillRect(i % 5 + 1, (i / 5 | 0) + 1, 1, 1); } }); return c; }
 const runeImg = (id, s = 2) => `<img class="gr-px" width="${7 * s}" height="${9 * s}" alt="" src="${artUrl('rune' + id, () => runeCv(id))}">`;
 
@@ -162,26 +165,26 @@ function gearHtml() {
   gearStart(); const L = PROG.gear.items.slice().sort((a, b) => (gearIsOn(b) - gearIsOn(a)) || gearScore(b) - gearScore(a)); let it = L.find(o => o.id === GV.sel) || L[0]; GV.sel = it ? it.id : null;
   const slot = s => { const o = gearAt(s); return `<button class="gr-slot ${s}${o && it === o ? ' on' : ''}" ${o ? `data-g="${o.id}" style="--rk:${GEAR_RANK[o.r].c}"` : ''}><span class="gr-fr">${o ? gearImg(o, 48) : '<i class="gr-none"></i>'}</span><small>${GEAR_SLOT[s]}</small></button>`; };
   const cells = L.map(o => `<button class="gr-c${o === it ? ' on' : ''}" data-g="${o.id}" style="--rk:${GEAR_RANK[o.r].c}">${gearImg(o, 48)}${gearIsOn(o) ? '<em>착용</em>' : o.nw ? '<em class="nw">새것</em>' : ''}<span>${(o.u || []).map(() => '<i></i>').join('')}</span></button>`).join('');
-  let det = ''; if (it) { const s = gearSlotOf(it.k), e = s && gearAt(s), dv = gearVal(it) - (e ? gearVal(e) : 0), on = gearIsOn(it);
-    det = `<div class="gr-dh" style="--rk:${GEAR_RANK[it.r].c}"><span class="gr-big">${gearImg(it, 72)}</span><div><b>${gearName(it)}</b><small>${GEAR_RANK[it.r].name} · ${s ? GEAR_SLOT[s] : '다른 길의 무기'}</small><div class="gr-v">위력 ${dnum('+' + gearVal(it), 2, 'gold')}<span class="sm-dim">%</span>${on || !s ? '' : ` <span class="${dv >= 0 ? 'up' : 'dn'}">${dv >= 0 ? '▲' : '▼'} ${Math.abs(dv)}</span>`}</div></div></div>
-      ${it.b ? `<div class="gr-pw">${GEAR_BOSS[it.b].eff}</div>` : ''}${GEAR_TRAIT[it.k] ? `<div class="gr-ru">${runeImg(gearTrait(it)[0])}<b>타고남</b><span>${RUNE[gearTrait(it)[0]].d(gearTrait(it)[1])}</span></div>` : ''}${(it.u || []).map(([k, v]) => `<div class="gr-ru">${runeImg(k)}<b>${RUNE[k].name}</b><span>${RUNE[k].d(v)}</span></div>`).join('')}
-      <p>${it.b ? GEAR_BOSS[it.b].desc : it.u && it.u.length ? '누군가 새겨 둔 룬이 아직 희미하게 빛난다.' : '새겨진 것이 없다. 그래도 빈손보다는 낫다.'}</p>
-      <div class="inv-acts">${on ? '<button class="sm-item" disabled>쥐고 있다</button>' : `${s ? '<button class="sm-item t-go" data-ga="wear">쥔다</button>' : ''}<button class="sm-item" data-ga="melt">녹인다 <small>쇳조각 ${meltVal(it)}</small></button>`}</div>`; }
-  const wk = gearWeak(), best = GEAR_SLOTS.some(s => { const e = gearAt(s); return PROG.gear.items.some(o => gearSlotOf(o.k) === s && (!e || gearScore(o) > gearScore(e))); });
+  let det = ''; if (it) { const s = slotOf(it), e = s && gearAt(s), dv = gearVal(it) - (e ? gearVal(e) : 0), on = gearIsOn(it);
+    det = `<div class="gr-dh" style="--rk:${GEAR_RANK[it.r].c}"><span class="gr-big">${gearImg(it, it.q || it.b ? 96 : 72)}</span><div><b>${gearName(it)}</b><small>${GEAR_RANK[it.r].name} · ${it.q ? `${UNIQ[it.q].t} · ${it.q} 전용` : s ? GEAR_SLOT[s] : '다른 길의 무기'}</small><div class="gr-v">위력 ${dnum('+' + gearVal(it), 2, 'gold')}<span class="sm-dim">%</span>${on || !s ? '' : ` <span class="${dv >= 0 ? 'up' : 'dn'}">${dv >= 0 ? '▲' : '▼'} ${Math.abs(dv)}</span>`}</div></div></div>
+      ${it.b ? `<div class="gr-pw">${GEAR_BOSS[it.b].eff}</div>` : ''}${it.q ? `<div class="gr-pw uq">${UNIQ[it.q].e}</div>` : ''}${!it.q && GEAR_TRAIT[it.k] ? `<div class="gr-ru">${runeImg(gearTrait(it)[0])}<b>타고남</b><span>${RUNE[gearTrait(it)[0]].d(gearTrait(it)[1])}</span></div>` : ''}${(it.u || []).map(([k, v]) => `<div class="gr-ru">${runeImg(k)}<b>${RUNE[k].name}</b><span>${RUNE[k].d(v)}</span></div>`).join('')}
+      <p>${it.q ? UNIQ[it.q].d : it.b ? GEAR_BOSS[it.b].desc : it.u && it.u.length ? '누군가 새겨 둔 룬이 아직 희미하게 빛난다.' : '새겨진 것이 없다. 그래도 빈손보다는 낫다.'}</p>
+      <div class="inv-acts">${on ? '<button class="sm-item" disabled>쥐고 있다</button>' : `${s ? '<button class="sm-item t-go" data-ga="wear">쥔다</button>' : ''}${it.q ? '' : `<button class="sm-item" data-ga="melt">녹인다 <small>쇳조각 ${meltVal(it)}</small></button>`}`}</div>`; }
+  const wk = gearWeak(), best = GEAR_SLOTS.some(s => { const e = gearAt(s); return PROG.gear.items.some(o => slotOf(o) === s && (!e || gearScore(o) > gearScore(e))); });
   return `<div class="gr"><div class="gr-l"><div class="gr-dolls"><img class="gr-px gr-cir" alt="" src="${artUrl('circle', circleArt)}"><canvas class="gr-doll" width="400" height="330"></canvas>${slot('main')}${slot('sub')}${slot('acc')}</div>
       <div class="gr-nm"><b>${esc(PROG.name || '이름 없는 자')}</b><small>${lvLine()}</small></div>
       <div class="gr-st"><span>장비 위력</span>${dnum('+' + Math.round((gearPow() - 1) * 100), 2, 'gold')}<span>최대 체력</span>${dnum(maxHp(), 2)}</div></div>
     <div class="gr-m"><div class="gr-g">${cells}</div><div class="gr-b"><button class="sm-item" data-ga="best" ${best ? '' : 'disabled'}>좋은 것으로 쥔다</button><button class="sm-item" data-ga="weak" ${wk.length ? '' : 'disabled'}>약한 것 녹이기${wk.length ? ` <small>${wk.length}</small>` : ''}</button></div></div>
     <div class="gr-d">${det}</div></div>`;
 }
-function gearWear(o) { const s = gearSlotOf(o.k); if (!s) return; PROG.gear.eq[s] = o.id; o.nw = 0; }
+function gearWear(o) { const s = slotOf(o); if (!s) return; PROG.gear.eq[s] = o.id; o.nw = 0; }
 function gearRefresh() { if (S && S.p) { const m = maxHp(); S.p.hp = Math.min(m, S.p.hp); S.p.maxHp = m; } saveProg(); }
 function gearBind(M) {
   const dl = M.querySelector('.gr-doll'); if (dl) figPortrait(dl);   // 지금 직업·이명의 모습이 숨 쉬며 서 있다
   M.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { GV.sel = +b.dataset.g; const o = PROG.gear.items.find(q => q.id === GV.sel); if (o && o.nw) { o.nw = 0; saveProg(); } const y = M.querySelector('.gr-g').scrollTop; openInv(); const q = document.querySelector('.gr-g'); if (q) q.scrollTop = y; });
   M.querySelectorAll('[data-ga]').forEach(b => b.onclick = () => { const a = b.dataset.ga, it = PROG.gear.items.find(q => q.id === GV.sel);
     if (a === 'wear' && it) { gearWear(it); SND.play('level'); } if (a === 'melt' && it) { gearMelt(it); GV.sel = null; SND.play('fire'); }
-    if (a === 'best') { for (const s of GEAR_SLOTS) { const o = PROG.gear.items.filter(q => gearSlotOf(q.k) === s).sort((x, y) => gearScore(y) - gearScore(x))[0]; if (o) gearWear(o); } GV.sel = PROG.gear.eq.main; SND.play('level'); }
+    if (a === 'best') { for (const s of GEAR_SLOTS) { const o = PROG.gear.items.filter(q => slotOf(q) === s).sort((x, y) => gearScore(y) - gearScore(x))[0]; if (o) gearWear(o); } GV.sel = PROG.gear.eq.main; SND.play('level'); }
     if (a === 'weak') { gearWeak().forEach(gearMelt); SND.play('fire'); }
     gearRefresh(); openInv(); });
 }
