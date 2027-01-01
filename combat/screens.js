@@ -139,7 +139,7 @@ function renderLoadout() {
       <div class="wk-name"><input class="lo-in" maxlength="12" placeholder="궁극기 이름"><button class="wk-btn lo-rec">추천</button></div>
       <div class="wk-cap">재료 ${loUlt + 1}에 넣을 것</div><div class="wk-tiles">${tiles}</div>${elRow(cur)}`;
   }
-  LO.innerHTML = `<div class="wk${sumJob() && isNecro() ? ' necro' : ''}"><div class="wk-top"><b class="wk-title">공방</b><span class="wk-job">${jobTitle()} · Lv${curLv()}</span>${summonBar()}<button class="wk-btn wk-close">닫기</button></div>
+  LO.innerHTML = `<div class="wk${sumJob() && isNecro() ? ' necro' : ''}"><div class="wk-top">${S.mode === 'town' ? '<button class="inv-tab on">기술</button><button class="inv-tab wk-up">무기 강화</button>' : '<b class="wk-title">공방</b>'}<span class="wk-job">${jobTitle()} · Lv${curLv()}</span>${summonBar()}<button class="wk-btn wk-close">닫기</button></div>
     <div class="wk-body"><div class="wk-left">${rows}</div><div class="wk-right">${ed}</div></div></div>`;
   LO.querySelectorAll('[data-ic]').forEach(el => { const [sh, e, z] = el.dataset.ic.split(','); el.appendChild(iconCanvas(sh, [e], +z)); });
   LO.querySelectorAll('[data-ult]').forEach(el => { const u = ultParts(); el.appendChild(iconCanvas(u.icon, u.els, 26)); });
@@ -157,7 +157,7 @@ function renderLoadout() {
     else if (isU) loUlt = Math.min(2, loUlt + 1);
     re(); });
   LO.querySelectorAll('[data-el]').forEach(b => b.onclick = () => { (isU ? ul[loUlt] : sk[F])[1] = b.dataset.el; re(); });
-  LO.querySelector('.wk-close').onclick = closeLoadout;
+  LO.querySelector('.wk-close').onclick = closeLoadout; const up = LO.querySelector('.wk-up'); if (up) up.onclick = () => { closeLoadout(); openForge(); };
   const cv = LO.querySelector('.wk-cv');
   if (cv) { const W = cv.clientWidth || 300, H = cv.clientHeight || 70; cv.width = W * 2; cv.height = H * 2; const g = cv.getContext('2d'), t0 = performance.now();
     const loop = () => { if (!cv.isConnected || LO.style.display === 'none') return; g.setTransform(2, 0, 0, 2, 0, 0); try { forgePreview(g, W, H, (performance.now() - t0) / 1000); } catch (e) {} requestAnimationFrame(loop); };
@@ -273,6 +273,7 @@ function bagItems() {
     L.push({ ic: 'scroll', name: subName(s) + '의 전직서', desc: `다른 길을 걷던 자가 남긴 기록. 사원에서 Lv${MIX_CFG.lv}부터 쓸 수 있다.` + (x ? ` 지금 길과 섞으면 ${x[2]}${iga(x[2])} 된다.` : ' 지금 길과는 섞이지 않는다.') }); });
   PROG.frags.slice().sort((a, b) => a - b).forEach(k => L.push({ ic: 'frag', name: BOSSES[k].name + '의 이름 조각', desc: `${LORE[k] ? LORE[k].frag : BOSSES[k].name + iga(BOSSES[k].name) + ' 삼키고 있던 이름의 조각.'} 아직 따뜻하다. 별칭을 얻을 때 쓴다.` }));
   if (coins()) L.push({ ic: 'coin', name: COIN, n: coins(), desc: '왕의 얼굴이 닳아 지워진 은화. 누구의 이름도 남지 않았지만 상점에서는 아직 받아 준다.' });
+  for (const k of ['up', 'king']) if (matN(k)) L.push({ mat: k, ic: 'mat', name: MATS[k].name, n: matN(k), desc: MATS[k].desc + ' ' + MATS[k].eff });
   (PROG.relics || []).forEach(id => { const R = RELICS[id]; if (R) L.push({ rid: id, ic: R.boss ? 'relic boss' : 'relic', name: R.name, desc: R.desc + ' (' + R.eff + (R.job ? ` · ${JOB_NAME[R.job]}만` : '') + ')' }); });
   if (PROG.frags.length) L.push({ ic: 'title', name: '칭호', desc: titles().join(' · ') });
   return L;

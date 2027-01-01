@@ -14,10 +14,10 @@ function dnum(str, s = 2, pal = 'white') {
 }
 
 // ---- 물건 분류: 가방 안을 묶음별로 나눠 보여 준다 ----
-const INV_CATS = [['use', '쓰는 것'], ['mat', '돈'], ['rec', '기록'], ['relic', '유물']];
+const INV_CATS = [['use', '쓰는 것'], ['mat', '돈과 재료'], ['rec', '기록'], ['relic', '유물']];
 function invCat(o) {
   if (o.ic === 'flask' || o.name === '약병 조각') return 'use';
-  if (o.ic === 'coin') return 'mat';
+  if (o.ic === 'coin' || o.mat) return 'mat';
   if (/relic/.test(o.ic)) return 'relic';
   return 'rec';
 }
@@ -54,6 +54,7 @@ function invBagHtml() {
       ${acts.length ? `<div class="inv-acts">${acts.map(([a, t]) => `<button class="sm-item t-go" data-act="${a}">${t}</button>`).join('')}</div>` : ''}</div></div>`;
 }
 function invActs(it) {   // 고른 물건으로 바로 할 수 있는 일
+  if (it.mat) return S.mode === 'town' ? [['forge', '공방으로']] : [];
   if ((it.cat === 'use' || it.cat === 'mat') && S.mode === 'town') return [['shop', '상점으로']];
   if ((it.ic === 'scroll' || it.ic === 'frag') && S.mode === 'town') return [['shrine', '사원으로']];
   return [];
@@ -62,6 +63,7 @@ function invBagBind(M) {
   M.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { INV.sel = +b.dataset.i; openInv(); });
   M.querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
     if (b.dataset.act === 'shop') { INV.back = null; openShop(); }
+    if (b.dataset.act === 'forge') { INV.back = null; openForge(); }
     if (b.dataset.act === 'shrine') { INV.back = null; menuClose(); openShrine(); }
   });
   const on = M.querySelector('.inv-c.on'); if (on) on.scrollIntoView({ block: 'nearest' });
@@ -86,7 +88,7 @@ function openSettings(back) {
   menuOpen('panel', `<div class="sm-panel inv"><div class="inv-top"><span class="sm-cap">설정</span><button class="sm-x inv-x" data-a="back">닫기</button></div>
     <div class="sm-body inv-set">${rows.map(([k, t, opts, cur]) => `<div class="inv-row"><span>${t}</span><div class="inv-seg">${opts.map((o, i) => `<button class="${i === cur ? 'on' : ''}" data-k="${k}" data-v="${i}">${o}</button>`).join('')}</div></div>`).join('')}
       ${PC.on ? `<div class="inv-row inv-keys"><span>키보드</span><div class="sm-dim">왼손: 이동 WASD · 구르기 Space(또는 Shift) · 기술 Q E R · 궁극기 F · 회복약 C · 장비 Tab · 일시정지 Esc<br>오른손: 마우스 왼쪽 클릭 공격(문·화톳불 앞에선 들어가기, 적을 누르면 그 적을 노림) · 오른쪽 클릭 구르기</div></div>` : ''}
-      <div class="inv-row"><span>버전</span><div class="sm-dim">v12.7 · 그림 ${FIG.stat.ok}장${FIG.stat.bad.length ? ' · 못 읽음 ' + FIG.stat.bad.length + '장' : ''} · 화질 ${Math.round(QUAL.k * 100)}%</div></div>
+      <div class="inv-row"><span>버전</span><div class="sm-dim">v12.9 · 그림 ${FIG.stat.ok}장${FIG.stat.bad.length ? ' · 못 읽음 ' + FIG.stat.bad.length + '장' : ''} · 화질 ${Math.round(QUAL.k * 100)}%</div></div>
       <div class="inv-row inv-wipe"><span>기록</span><div class="inv-seg"><button data-a="wipe">처음부터 다시</button></div></div></div></div>`, M => {
     M.querySelector('[data-a=back]').onclick = () => back ? back() : menuClose();
     M.querySelector('[data-a=wipe]').onclick = () => openWipe(() => { mnKind = null; S.paused = false; openSettings(back); });

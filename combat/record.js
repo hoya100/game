@@ -14,7 +14,7 @@ function bossFinish() {
   PROG.rec[S.stage] = Object.assign({}, better ? R : old, { f: !!(old && old.f) || h === 0, n: ((old && old.n) || 0) + 1 });
   const ult = S.ultT > 0 || (S.ultQueue || []).length > 0, k = S.lastKill || { x: S.p.x, y: S.p.y - 60, r: 30 };
   S.finish = { t: 0, ult, x: k.x, y: k.y, r: k.r || 30, a: Math.atan2(k.y - S.p.y, k.x - S.p.x), col: BOSS_COLOR[S.stage] || '#8e1b22' };
-  if (PROG.job) { S.drop = gearAdd(uqDrop(S.stage) || gearRollBoss(S.stage, g)); S.runNew.unshift(gearName(S.drop)); }
+  if (PROG.job) { S.drop = gearAdd(uqDrop(S.stage) || gearRollBoss(S.stage, g)); gotGear(S.drop, true); }
   S.p.invuln = 9; S.hitstop = ult ? 0.62 : 0.45; S.slowLeft = 1.1; S.winT = ult ? 3.1 : 2.7; buzz([40, 30, 120]); saveProg();
 }
 const FINISH = (() => {
@@ -40,7 +40,7 @@ const FINISH = (() => {
   function sayAgain(g) { const s = S.say; if (!s) return; screenT(); g.globalAlpha = Math.max(0, Math.min(1, (s.max - s.t) * 2.5, s.t * 1.5)); g.font = '16px ' + FONT; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#ece4d2'; g.fillText(s.text, vw / 2, vh - Math.max(30, vh * 0.14)); g.textBaseline = 'alphabetic'; g.globalAlpha = 1; }   // 왕의 마지막 말은 고요 속에서 들린다
   return { draw(g) { const F = S.finish; if (!F) return false; if (!flash(g, F)) { calm(g, F); sayAgain(g); } return true; } };
 })();
-// ---- 끝 화면: 등급 인장 + 기록 한 줄 + 얻은 무기 ----
+// ---- 끝 화면: 등급 인장 + 기록 + 이름을 삼켰다 + 글 + 얻은 것 가로 한 줄(loot.js) ----
 const GRADE_G = { S: '01110100011000001110000011000101110', A: '00100010101000110001111111000110001', B: '11110100011000111110100011000111110', C: '01110100011000010000100001000101110' };
 function gradeCv(k) { const c = document.createElement('canvas'); c.width = 27; c.height = 27; const d = c.getContext('2d'), G = GRADES[k], p = (x, y, col, w = 1) => { d.fillStyle = col; d.fillRect(x, y, w, w); };
   for (let i = 0; i < 90; i++) { const a = i / 90 * 6.283; p(Math.round(13 + Math.cos(a) * 12), Math.round(13 + Math.sin(a) * 12), G.c); if (i % 6 < 3) p(Math.round(13 + Math.cos(a) * 10), Math.round(13 + Math.sin(a) * 10), '#5a4828'); }
@@ -49,12 +49,17 @@ function gradeCv(k) { const c = document.createElement('canvas'); c.width = 27; 
 const _gradeC = {}, gradeArt = k => _gradeC[k] || (_gradeC[k] = gradeCv(k));
 const _recEnd = ART.ending;
 ART.ending = function (g, w, h, kind, t, lines) {
-  _recEnd(g, w, h, kind, t, lines); const R = S.record; if (kind !== 'won' || !R) return;
-  const a = Math.max(0, Math.min(1, (t - 1.1) / 0.7)); if (!a) return; g.globalAlpha = a; g.imageSmoothingEnabled = false; const z = 1 + (1 - a) * 0.7, s = 81 * z, y = Math.max(48, h / 2 - 94);
+  const R = S.record; if (kind !== 'won' || !R) return _recEnd(g, w, h, kind, t, lines);
+  t = Math.max(0, t); const txt = Math.max(0, Math.min(1, (t - 0.7) / 1.6)), items = gotList().length ? GOT_H + 8 : 0, H = 84 + 46 + lines.length * 17 + 10 + items + 18, top = Math.max(4, (h - H) / 2), y = top + 42, ty = top + 108;
+  g.fillStyle = `rgba(0,0,0,${0.66 * Math.min(1, t / 2.2)})`; g.fillRect(0, 0, w, h); g.fillStyle = `rgba(0,0,0,${0.5 * txt})`; g.fillRect(0, ty - 24, w, 48); g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillStyle = `rgba(225,200,140,${txt})`; g.font = '32px ' + FONT; g.fillText('이름을 삼켰다', w / 2, ty);
+  g.font = '13px ' + FONT; g.fillStyle = `rgba(225,205,150,${txt * 0.9})`; lines.forEach((l, i) => g.fillText(l, w / 2, ty + 34 + i * 17, w - 24));
+  const gy = ty + 34 + lines.length * 17; if (items) drawGot(g, w, gy, t - 1.3);
+  if (t > 1.8) { g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = `rgba(200,200,200,${Math.min(0.6, (t - 1.8) * 0.6)})`; g.font = '13px ' + FONT; g.fillText('눌러서 계속', w / 2, Math.min(h - 10, gy + items + 8)); }
+  const a = Math.max(0, Math.min(1, (t - 1.1) / 0.7)); if (!a) return; g.globalAlpha = a; g.imageSmoothingEnabled = false; const z = 1 + (1 - a) * 0.7, s = 81 * z;
   g.drawImage(gradeArt(R.g), Math.round(w / 2 - s / 2), Math.round(y - s / 2), s, s); g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '14px ' + FONT; g.fillStyle = '#e8dcc0';
   g.textAlign = 'right'; g.fillText(`${recTime(R.t)} 만에 쓰러뜨렸다`, w / 2 - 56, y - 10); g.fillStyle = R.h ? '#a89c84' : '#ffe9a8'; g.fillText(R.h ? `${R.h}번 맞았다` : '한 번도 맞지 않았다', w / 2 - 56, y + 12);
   g.textAlign = 'left'; g.fillStyle = '#e8dcc0'; g.fillText(`저스트 회피 ${R.j}번`, w / 2 + 56, y - 10); g.fillStyle = R.best && R.had ? '#ffe9a8' : '#a89c84'; g.fillText(R.best ? (R.had ? '최고 기록을 새로 썼다' : '첫 기록') : `최고 ${R.old.g} · ${recTime(R.old.t)}`, w / 2 + 56, y + 12);
-  if (S.drop) { const o = S.drop, x = w / 2 - 210; g.fillStyle = 'rgba(8,6,4,0.8)'; g.fillRect(x - 34, h / 2 - 34, 68, 68); g.strokeStyle = GEAR_RANK[o.r].c; g.lineWidth = 2; g.strokeRect(x - 34, h / 2 - 34, 68, 68); g.imageSmoothingEnabled = true; g.drawImage(gearPic(o), x - 32, h / 2 - 32, 64, 64); }
   g.globalAlpha = 1; g.imageSmoothingEnabled = true; g.textBaseline = 'alphabetic';
 };
 // ---- 손에 든 무기: 걸을 때는 쥐고, 칠 때는 휘두른다 ----
