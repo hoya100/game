@@ -4,7 +4,7 @@
 // 반응 합체 — 맞은 적에게 성질 표식이 3초 남는다. 다른 성질이 닿으면 둘이 반응해 제3의 현상이 터진다.
 'use strict';
 // ---------- 동사 ----------
-// ② 칸 모양 → 동사. 직업 기술이 ②면 그 기술과 닮은 모양의 동사를 쓴다(PREV_JOB의 두 번째 칸).
+// ② 칸 모양 → 동사. 직업 기술이 ②면 아래 VERBS_JOB.
 const VERBS = {
   bolt:   { id: 'throw',  name: '날린다',   desc: '①을 빛 덩어리로 날려, 닿은 곳에서 ①이 터진다' },
   fan:    { id: 'split',  name: '갈라진다', desc: '①이 세 갈래로 갈라져 날아가, 각자 닿은 곳에서 터진다(각 60%)' },
@@ -17,7 +17,22 @@ const VERBS = {
   charge: { id: 'dash',   name: '꿰뚫는다', desc: '앞으로 꿰뚫고 달려 나가, 멈춘 자리에서 ①이 120%로 터진다(달리는 동안 무적)' },
   lance:  { id: 'pull',   name: '끌어당긴다', desc: '①을 쓴 뒤, 주위 적을 앞으로 끌어모아 한데 친다' },
 };
-const verbOf = L => { if (!L) return null; const k = L[2] ? (PREV_JOB[actOf(L)] || [])[1] : L[0]; return VERBS[k] || VERBS.bolt; };
+// v13.2 직업 기술은 저마다 자기 동사를 가진다(예전에는 비슷한 모양의 동사를 빌려 써서 '메아리친다'가 여럿이었다)
+const VERBS_JOB = {
+  guard:   { id: 'ward',    name: '막아 낸다',   desc: '0.7초 동안 앞을 막는다. 막아 낸 순간 ①이 160%로 터지고, 아무도 치지 않으면 그대로 ①이 나간다' },
+  leap:    { id: 'pound',   name: '뛰어내린다', desc: '가까운 적에게 뛰어올라, 내려앉은 자리에서 ①이 120%로 터진다(공중 무적)' },
+  stance:  { id: 'riposte', name: '되받아친다', desc: '3초 동안 다가온 적에게 ①이 저절로 나간다(세 번, 각 60%)' },
+  blink:   { id: 'shift',   name: '건너뛴다',   desc: '순간이동으로 적을 건너뛴다. 떠난 자리와 내린 자리에서 ①이 함께 터진다(각 75%)' },
+  rune:    { id: 'brew',    name: '차오른다',   desc: '적 발밑에 마법진이 1.1초 동안 차오르고, 다 차면 ①이 180%로 터진다' },
+  meteor:  { id: 'drop',    name: '내리꽂힌다', desc: '①을 품은 유성이 가까운 적 둘에게 하늘에서 떨어진다(각 80%)' },
+  smoke:   { id: 'hide',    name: '덮친다',     desc: '연기 속에 숨었다가, 0.9초 뒤 가까운 적의 등 뒤에서 ①이 160%로 터진다' },
+  knives:  { id: 'volley',  name: '잇따른다',   desc: '표창 셋이 잇따라 날아가, 꽂힐 때마다 ①이 터진다(각 45%)' },
+  clone:   { id: 'mirror',  name: '따라 한다', desc: '①이 나가고, 적 너머에 선 그림자가 ①을 한 번 더 쓴다(80%)' },
+  taunt:   { id: 'entrust', name: '맡긴다',     desc: '①이 수호수 자리에서 130%로 터지고, 1.5초 동안 적이 수호수만 본다' },
+  golemUp: { id: 'march',   name: '번져 간다', desc: '①이 앞으로 세 걸음 번져 가며 갈수록 세게 터진다(45 · 70 · 105%)' },
+  king:    { id: 'reign',   name: '다스린다',   desc: '정령왕의 눈이 떠서, 0.8초마다 가까운 적에게 ①을 내린다(네 번, 각 45%)' },
+};
+const verbOf = L => !L ? null : (L[2] ? VERBS_JOB[actOf(L)] : VERBS[L[0]]) || VERBS.bolt;
 const vjosa = (w, a, b) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return w + (c >= 0 && c < 11172 && c % 28 ? a : b); };
 fuseDesc = function (s) { const v = verbOf(linkMove(s)); if (!v) return null; const n = moveName(s);
   return v.desc.replace(/①([이을은])/g, (m, j) => j === '이' ? vjosa(n, '이', '가') : j === '을' ? vjosa(n, '을', '를') : vjosa(n, '은', '는')).replace(/①/g, n); };
@@ -62,8 +77,30 @@ castSkill = function (i) {
       vq(0.25, () => { for (const e of S.enemies) if (e.state !== 'spawn' && e.kind !== 'boss' && Math.hypot(e.x - cx, e.y - cy) < 280 * areaShot()) { moveBody(e, (cx - e.x) * 0.65, (cy - e.y) * 0.65, e.r);
         S.fx.push({ type: 'zap', x: e.x, y: e.y, x2: cx, y2: cy, t: 0.12, max: 0.12 }); }
         burst(cx, cy, 80, 14 * mul, [el]); }); break; }
+    // ---- v13.2 직업 기술의 동사 ----
+    case 'ward': { const G = p.guard = { t: 0.7, age: 0, dir, omni: false, els: [el], mul: mul * 0.5, cd: 0 }; SND.play('guardUp'); G.onBlock = k => { G.onBlock = null; if (p.guard === G) p.guard = null; cast(p.x, p.y, G.dir, k, true); }; vq(0.7, () => { if (G.onBlock) G.onBlock(1); }); break; }
+    case 'pound': { const t = nearest(280), tx = t ? t.x : p.x + Math.cos(dir) * 160, ty = t ? t.y : p.y + Math.sin(dir) * 160; SND.play('leapUp');
+      p.leap = { sx: p.x, sy: p.y, tx, ty, t: 0, max: 0.35, els: [el], dmg: 12 * mul, R: 60, onEnd: () => cast(p.x, p.y, aimDir(), 1.2) }; p.invuln = Math.max(p.invuln, 0.45); break; }
+    case 'riposte': S.rip = { t: 3, n: 3, cd: 0.1, el, fire: (e, a) => cast(e.x, e.y, a, 0.6) }; SND.play('stance'); break;
+    case 'shift': { const x = p.x, y = p.y, t = nearest(600), m = moveInput(), a = m.x || m.y ? Math.atan2(m.y, m.x) : t ? Math.atan2(t.y - y, t.x - x) : dir; SND.play('blink');
+      for (let i = 0; i < 16; i++) moveBody(p, Math.cos(a) * 10, Math.sin(a) * 10, p.size / 2); p.invuln = Math.max(p.invuln, 0.2); S.trails.push({ x: p.x, y: p.y, a: 1 }); S.fx.push({ type: 'zap', x, y, x2: p.x, y2: p.y, el, t: 0.2, max: 0.2 });
+      cast(x, y, dir, 0.75); vq(0.12, () => cast(p.x, p.y, aimDir(), 0.75)); break; }
+    case 'brew': { const t = nearest(500), x = t ? t.x : p.x + Math.cos(dir) * 140, y = t ? t.y : p.y + Math.sin(dir) * 140; SND.play('circle', { d: 1.1 });
+      S.runes.push({ x, y, t: 1.1, max: 1.1, r: 84 * areaMul(), dmg: 0, els: [el], hollow: true }); vq(1.1, () => cast(x, y, dir, 1.8)); break; }
+    case 'drop': { const ts = foesBy(p).slice(0, 2); if (!ts.length) ts.push({ x: p.x + Math.cos(dir) * 140, y: p.y + Math.sin(dir) * 140 }); SND.play('meteor');
+      ts.forEach((e, i) => { const x = e.x, y = e.y, w = 0.5 + i * 0.16; S.runes.push({ x, y, t: w, max: w, r: 66 * areaMul(), dmg: 0, els: [el], fall: true, hollow: true });
+        vq(w, () => { const n = S.fx.length; cast(x, y, dir, 0.8); for (let j = n; j < S.fx.length; j++) if (S.fx[j].type === 'nova') S.fx[j].slam = 2; }); }); break; }
+    case 'hide': { S.stealth = Math.max(S.stealth || 0, 1.1); SND.play('smoke'); S.fx.push({ type: 'nova', x: p.x, y: p.y, R: 70, color: '#556', smoke: true, t: 0.4, max: 0.4 });
+      vq(0.9, () => { const e = nearest(460), a = e ? Math.atan2(e.y - p.y, e.x - p.x) : p.face, x = e ? e.x + Math.cos(a) * (e.r + 22) : p.x + Math.cos(a) * 120, y = e ? e.y + Math.sin(a) * (e.r + 22) : p.y + Math.sin(a) * 120; S.fx.push({ type: 'nova', x, y, R: 46, color: '#556', smoke: true, t: 0.3, max: 0.3 }); cast(x, y, a + Math.PI, 1.6); }); break; }
+    case 'volley': for (let i = 0; i < 3; i++) { const f = () => { const a = aimDir(); SND.play('blade', { n: 1 }); carrier(a, { x: p.x, y: p.y, r: 6, life: 0.65, look: 'star', keepLook: true, vx: Math.cos(a) * 760, vy: Math.sin(a) * 760, onEnd: (x, y, d) => cast(x, y, d, 0.45) }); }; if (i) vq(i * 0.14, f); else f(); } break;
+    case 'mirror': { cast(p.x, p.y, dir, 1, true); const px = p.x, py = p.y; vq(0.35, () => { const e = nearest(420), a = e ? Math.atan2(e.y - py, e.x - px) : dir, d = e ? Math.hypot(e.x - px, e.y - py) + e.r + 46 : 200, x = px + Math.cos(a) * d, y = py + Math.sin(a) * d; SND.play('shadow'); if (!S.clone) S.clone = { x, y, t: 0.7 }; cast(x, y, a + Math.PI, 0.8); }); break; }
+    case 'entrust': { const G = S.golem; if (!G) { cast(p.x, p.y, dir, 1.3, true); break; } const t = nearestFrom(G.x, G.y, 400); S.golemTaunt = Math.max(S.golemTaunt || 0, 1.5); SND.play('golemRoar'); cast(G.x, G.y, t ? Math.atan2(t.y - G.y, t.x - G.x) : dir, 1.3); break; }
+    case 'march': { const x = p.x, y = p.y; SND.play('golem'); [0.45, 0.7, 1.05].forEach((k, i) => vq(0.08 + i * 0.2, () => { cast(x + Math.cos(dir) * (70 + i * 78), y + Math.sin(dir) * (70 + i * 78), dir, k); S.shake = Math.max(S.shake, 3 + i * 2); })); break; }
+    case 'reign': SND.play('spiritKing'); for (let i = 0; i < 4; i++) vq(0.5 + i * 0.8, () => { const e = summonTarget(p.x, p.y, 480); if (!e) return; S.fx.push({ type: 'zap', x: p.x, y: p.y - 60, x2: e.x, y2: e.y, el, t: 0.2, max: 0.2 }); cast(e.x, e.y, Math.atan2(e.y - p.y, e.x - p.x), 0.45); }); break;
   }
 };
+const foesBy = o => S.enemies.filter(e => e.state !== 'spawn').sort((a, b) => Math.hypot(a.x - o.x, a.y - o.y) - Math.hypot(b.x - o.x, b.y - o.y));
+const _vGuard = tryGuard; tryGuard = function (dir) { const G = S.p.guard, r = _vGuard(dir); if (r && G && G.onBlock) G.onBlock(1.6); return r; };
 
 // ---------- 반응 ----------
 // 같은 적에게 다른 성질이 3초 안에 닿으면 반응. 반응 피해에는 성질이 붙지 않는다(연쇄 폭주 방지)
@@ -118,6 +155,7 @@ updateSkills = function (dt) {
     for (let i = 0; i < 3; i++) { const a = O.a + i * 2.094, x = p.x + Math.cos(a) * 88, y = p.y + Math.sin(a) * 88;
       for (const e of S.enemies) if (e.state !== 'spawn' && O.n < 6 && Math.hypot(e.x - x, e.y - y) < e.r + 16 && !(O.cd.get(e) > S.t)) { O.cd.set(e, S.t + 0.6); O.n++; O.fire(e); } }
     if (O.t <= 0 || O.n >= 6) S.orbs = null; }
+  const V = S.rip; if (V) { V.t -= dt; V.cd -= dt; if (V.cd <= 0) { const e = nearest(140 * areaShot()); if (e) { const a = Math.atan2(e.y - p.y, e.x - p.x); V.n--; V.cd = 0.45; SND.play('blade', { n: 1 }); V.fire(e, a); } } if (V.t <= 0 || V.n <= 0) S.rip = null; }
 };
 
 // ---------- 그리기(어둠 위) ----------

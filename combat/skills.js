@@ -189,7 +189,7 @@ function jobPayload(act, x, y, dir, ex, mul, els) {   // 직업 스킬이 ②일
   if (act === 'leap') { burst(x, y, 90, d * 1.2, els); S.shake = Math.max(S.shake, 5); }
   if (act === 'blink') burst(x, y, 60, d, els);
   if (act === 'rune') S.runes.push({ x, y, t: 0.8, max: 0.8, r: 90 * areaMul(), dmg: d * 1.6, els });
-  if (act === 'meteor') S.runes.push({ x: t ? t.x : x, y: t ? t.y : y, t: 0.5, max: 0.5, r: 80 * areaMul(), dmg: d * 1.4, els });
+  if (act === 'meteor') S.runes.push({ x: t ? t.x : x, y: t ? t.y : y, t: 0.5, max: 0.5, r: 80 * areaMul(), dmg: d * 1.4, els, fall: true });
   if (act === 'smoke') { S.fx.push({ type: 'nova', x, y, R: 90, color: '#556', t: 0.4, max: 0.4 }); for (const e of S.enemies) if (Math.hypot(e.x - x, e.y - y) < 90 + e.r) e.slow = 2.5; }
   if (act === 'knives') for (let i = -1; i <= 1; i++) { const a = aim + i * 0.12; S.pshots.push({ x, y, vx: Math.cos(a) * 720, vy: Math.sin(a) * 720, r: 5, dmg: d * 0.5, els, life: 0.5, pierce: true, hit: new Set(ex ? [ex] : []), dir: a }); }
   if (act === 'clone') { const e = t && Math.hypot(t.x - x, t.y - y) < 140 ? t : ex; if (e) { S.fx.push({ type: 'slash', x: e.x, y: e.y, dir: aim, t: 0.15, max: 0.15, range: 50 * areaMul(), arc: 2 }); applyHit(e, d * 1.2, aim, els); } }
