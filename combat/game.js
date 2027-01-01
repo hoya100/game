@@ -113,7 +113,7 @@ function enterRoom(i) {   // 방 옮기기: 숙련·체력·쿨은 그대로, �
   S.chest = R.chest && !PROG.chests.includes(S.stage) ? { x: R.chest[0] * TILE + TILE / 2, y: R.chest[1] * TILE + TILE / 2 } : null;
   S.msgs = S.stage === 1 && i === 0 && !PROG.frags.length ? FLOOR_MSGS : []; S.fadeIn = 0.6; S.parts = []; S.roomWaves = R.waves || []; S.wave = 0; S.bossSpawned = false; S.cleared = !!R.rest;
   const keepSum = S.summons || [];   // v8.4 계약 소환수는 방을 옮겨도 따라온다
-  Object.assign(S, { enemies: [], shots: [], pshots: [], runes: [], summons: [], spirits: [], plQueue: [], ultQueue: [], slams: [], rings: [], fx: [], trails: [], mark: null, clone: null, king: null, pools: [], lock: null, buf: null, winT: 0, traps: [], orbs: null, vq: [] });
+  Object.assign(S, { enemies: [], shots: [], pshots: [], runes: [], summons: [], spirits: [], plQueue: [], ultQueue: [], slams: [], rings: [], fx: [], trails: [], mark: null, clone: null, king: null, pools: [], lock: null, buf: null, winT: 0, traps: [], orbs: null, rip: null, vq: [] });
   const p = S.p; p.x = W / 2; p.y = H - TILE * 2.5; p.lunge = null; p.leap = null; if (S.golem) { S.golem.x = p.x + 40; S.golem.y = p.y; }
   stageEnter(R);
   S.summons = keepSum; keepSum.forEach(s => { const at = summonSpot(s.slot + 1); Object.assign(s, at, { tpCd: 0, lastD: 0, stuck: false }); });
