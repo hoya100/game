@@ -221,7 +221,7 @@ function figTip(g, b) {
 function figPreload() {
   if (!PROG.job) { for (const j in JOBS) FIG.load(j); return; }
   const me = FIG.heroId(); FIG.hero(me); FIG.drop(new Set([me, me.replace(/[45]$/, ''), FIG.bodyOf(me), 'b' + (S.mode === 'dungeon' ? S.stage : 0), FIG.lastHero && FIG.lastHero.id])); if (PROG.job === 'summoner') { for (const s of S.golem ? [S.golem] : []) FIG.load(FIG.sumOf(s)[0]); for (const k of isNecro() ? ['wraith', 'skel', 'skelArcher', 'skelBrute'] : ['wisp', 'beast', 'griffin', 'boar', 'king0', 'stag', 'golem']) FIG.load(k); }
-  if (S.mode === 'dungeon') { for (const k in FIG.ENEMY) FIG.load(k); FIG.load('b' + S.stage); }
+  if (S.mode === 'dungeon' && S.stage) { for (const k in FIG.ENEMY) FIG.load(k); FIG.load('b' + S.stage); }
 }
 const _v11reset = reset; reset = function (...a) { const r = _v11reset(...a); S.fallen = []; for (const n of ['chains', 'scars', 'stuck', 'puffs', 'chunks', 'spouts', 'cuts', 'airs', 'winds']) S[n] = []; if (typeof DUN !== 'undefined') DUN.keep(); figPreload(); return r; };
 const _v11room = enterRoom; enterRoom = function (i) { const r = _v11room(i); S.fallen = []; for (const n of ['chains', 'scars', 'stuck', 'puffs', 'chunks', 'spouts', 'cuts', 'airs', 'winds']) S[n] = []; if (typeof BFX !== 'undefined' && S.enemies.some(e => e.kind === 'boss')) BFX.prep(); figPreload(); return r; };

@@ -239,7 +239,7 @@ const MUS = (() => {
     if (typeof S === 'undefined' || !S || !S.p) return null;
     if (S.dead || S.winT > 0) return null;   // 죽음·결과: 잦아든다
     if (S.truth && S.truth.t > 0) return (POW[S.truth.kind] || {}).mus || 'hymn';
-    if (S.mode === 'town') return 'town';
+    if (S.mode === 'town' || S.train) return 'town';
     const b = S.enemies && S.enemies.find(e => e.kind === 'boss');
     if (S.bossSpawned && b) return 'boss';
     return S.bossSpawned ? null : 'dungeon';

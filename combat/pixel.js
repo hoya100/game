@@ -160,7 +160,7 @@ const PIX = (() => {
     for (let ty = 0; ty < ROOM_H; ty++) for (let tx = 0; tx < ROOM_W; tx++) { const ch = map[ty][tx], px = tx * PT, py = ty * PT;
       if (ch === 'P') castShadow(d, px + 3, py + 9, 10, 6, 22, 0.42);
       if (ch === 'R') castShadow(d, px + 4, py + 10, 8, 4, 10, 0.4);
-      if ((ch === 'x' || ch === 'F' || ch === 'H' || ch === 'M') && ((map[ty] || '')[tx + 1] === '.' || (map[ty + 1] || '')[tx] === '.')) castShadow(d, px + 8, py + 8, 8, 8, 18, 0.32); }
+      if ((ch === 'x' || ch === 'F' || ch === 'H' || ch === 'M' || ch === 'Y') && ((map[ty] || '')[tx + 1] === '.' || (map[ty + 1] || '')[tx] === '.')) castShadow(d, px + 8, py + 8, 8, 8, 18, 0.32); }
     for (let y = PT; y < PT * 2.2; y++) { const f = 1 - (y - PT) / (PT * 1.2); d.fillStyle = `rgba(0,0,0,${f > 0.7 ? 0.38 : f > 0.4 ? 0.24 : 0.1})`; d.fillRect(0, y, Wd, 1); }   // 위 벽이 드리운 그늘
     grade(cv); byMap.set(key, cv); return cv;
   }

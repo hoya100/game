@@ -120,7 +120,7 @@ const ART = (() => {
   const propCache = new Map();
   function propList(map) {
     if (!propCache.has(map)) { const out = [];
-      map.forEach((row, ty) => [...row].forEach((ch, tx) => { if ('PRFHCM'.includes(ch)) out.push({ ch, tx, ty, x: tx * TILE + TILE / 2, y: (ty + 1) * TILE - 2 }); }));
+      map.forEach((row, ty) => [...row].forEach((ch, tx) => { if ('PRFHCMY'.includes(ch)) out.push({ ch, tx, ty, x: tx * TILE + TILE / 2, y: (ty + 1) * TILE - 2 }); }));
       propCache.set(map, out); }
     return propCache.get(map);
   }
@@ -146,7 +146,7 @@ const ART = (() => {
       g.imageSmoothingEnabled = false; g.drawImage(PIX.grave(), x0, yf - 15 * u, x1 - x0, 15 * u); g.imageSmoothingEnabled = true;
       return;
     }
-    if (o.ch === 'F' || o.ch === 'H' || o.ch === 'M') {   // 마을 공방·사원·상점: 5칸 크기 도트 건물. 뒤에 서면 반투명
+    if (o.ch === 'F' || o.ch === 'H' || o.ch === 'M' || o.ch === 'Y') {   // 마을 공방·사원·상점: 5칸 크기 도트 건물. 뒤에 서면 반투명
       const behind = p && p.y < (o.ty + 1) * T && p.y > (o.ty - 6) * T && Math.abs(p.x - o.x) < T * 2.5;
       g.globalAlpha = behind ? 0.5 : 1; PIX.drawBuilding(g, V, o, t); g.globalAlpha = 1; return;
     }
