@@ -13,7 +13,7 @@ const VERBS = {
   spin:   { id: 'orbit',  name: '맴돈다',   desc: '①을 품은 빛 셋이 3초 동안 내 주위를 돈다. 스치는 적마다 ①이 작게 터진다' },
   dagger: { id: 'stick',  name: '꽂힌다',   desc: '단검이 적에게 꽂히고, 1초 뒤 그 적의 몸에서 ①이 140%로 터진다' },
   sprite: { id: 'seek',   name: '쫓는다',   desc: '①을 품은 정령 둘이 가까운 적을 쫓아가 터진다(각 70%)' },
-  fist:   { id: 'erupt',  name: '솟는다',   desc: '①이 가까운 적 둘의 발밑에서 솟아오른다(각 70%)' },
+  fist:   { id: 'knock',  name: '두드린다', desc: '돌주먹이 가까운 적 하나를 세 번 두드리고, 그때마다 ①이 터진다(각 50%)' },
   charge: { id: 'dash',   name: '꿰뚫는다', desc: '앞으로 꿰뚫고 달려 나가, 멈춘 자리에서 ①이 120%로 터진다(달리는 동안 무적)' },
   lance:  { id: 'pull',   name: '끌어당긴다', desc: '①을 쓴 뒤, 주위 적을 앞으로 끌어모아 한데 친다' },
 };
@@ -23,7 +23,7 @@ const VERBS_JOB = {
   leap:    { id: 'pound',   name: '뛰어내린다', desc: '가까운 적에게 뛰어올라, 내려앉은 자리에서 ①이 120%로 터진다(공중 무적)' },
   stance:  { id: 'riposte', name: '되받아친다', desc: '3초 동안 다가온 적에게 ①이 저절로 나간다(세 번, 각 60%)' },
   blink:   { id: 'shift',   name: '건너뛴다',   desc: '순간이동으로 적을 건너뛴다. 떠난 자리와 내린 자리에서 ①이 함께 터진다(각 75%)' },
-  rune:    { id: 'brew',    name: '차오른다',   desc: '적 발밑에 마법진이 1.1초 동안 차오르고, 다 차면 ①이 180%로 터진다' },
+  rune:    { id: 'erupt',   name: '솟는다',     desc: '가까운 적 셋의 발밑에 마법진이 깔리고, 기둥이 솟으며 ①이 함께 터진다(각 80%)' },
   meteor:  { id: 'drop',    name: '내리꽂힌다', desc: '①을 품은 유성이 가까운 적 둘에게 하늘에서 떨어진다(각 80%)' },
   smoke:   { id: 'hide',    name: '덮친다',     desc: '연기 속에 숨었다가, 0.9초 뒤 가까운 적의 등 뒤에서 ①이 160%로 터진다' },
   knives:  { id: 'volley',  name: '잇따른다',   desc: '표창 셋이 잇따라 날아가, 꽂힐 때마다 ①이 터진다(각 45%)' },
@@ -68,10 +68,7 @@ castSkill = function (i) {
     case 'stick': carrier(dir, { r: 5, vx: Math.cos(dir) * 820, vy: Math.sin(dir) * 820, onEnd: (x, y, d, e) => { if (e) vq(1.0, () => cast(e.x, e.y, d, 1.4), e); else cast(x, y, d, 0.7); } }); break;
     case 'seek': { const ts = S.enemies.filter(e => e.state !== 'spawn').sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y)).slice(0, 2);
       (ts.length ? ts : [null, null]).forEach((e, i) => carrier(dir + (i ? 0.7 : -0.7), { homing: true, life: 1.4, r: 7, onEnd: (x, y, d) => cast(x, y, d, 0.7) })); break; }
-    case 'erupt': { const ts = S.enemies.filter(e => e.state !== 'spawn').sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y)).slice(0, 2);
-      if (!ts.length) ts.push({ x: p.x + Math.cos(dir) * 140, y: p.y + Math.sin(dir) * 140 });
-      ts.forEach((e, i) => { S.runes.push({ x: e.x, y: e.y, t: 0.3, max: 0.3, r: 46 * areaMul(), dmg: 0, els: [el], pillar: true });   // v11.4 주먹 대신 성질마다 다른 기둥(skillfx.js pillar)
-         vq(0.3 + i * 0.1, () => cast(e.x, e.y, dir, 0.7)); }); break; }
+    case 'knock': for (let i = 0; i < 3; i++) vq(0.05 + i * 0.28, () => { const e = nearest(460), x = e ? e.x : p.x + Math.cos(dir) * 130, y = e ? e.y : p.y + Math.sin(dir) * 130; S.runes.push({ x, y, t: 0.22, max: 0.22, r: 42 * areaMul(), dmg: 5 * mul, els: [el], fist: true }); vq(0.22, () => cast(x, y, dir, 0.5)); }); break;
     case 'dash': p.lunge = { dir, left: 220, speed: 1300, dmg: 10 * mul, els: [el], hit: new Set(), width: 34, pl: null, plD: 0, plN: 0, onEnd: () => cast(p.x, p.y, dir, 1.2) }; p.invuln = Math.max(p.invuln, 0.3); break;
     case 'pull': { cast(p.x, p.y, dir, 1, true); const cx = p.x + Math.cos(dir) * 90, cy = p.y + Math.sin(dir) * 90;
       vq(0.25, () => { for (const e of S.enemies) if (e.state !== 'spawn' && e.kind !== 'boss' && Math.hypot(e.x - cx, e.y - cy) < 280 * areaShot()) { moveBody(e, (cx - e.x) * 0.65, (cy - e.y) * 0.65, e.r);
@@ -85,8 +82,8 @@ castSkill = function (i) {
     case 'shift': { const x = p.x, y = p.y, t = nearest(600), m = moveInput(), a = m.x || m.y ? Math.atan2(m.y, m.x) : t ? Math.atan2(t.y - y, t.x - x) : dir; SND.play('blink');
       for (let i = 0; i < 16; i++) moveBody(p, Math.cos(a) * 10, Math.sin(a) * 10, p.size / 2); p.invuln = Math.max(p.invuln, 0.2); S.trails.push({ x: p.x, y: p.y, a: 1 }); S.fx.push({ type: 'zap', x, y, x2: p.x, y2: p.y, el, t: 0.2, max: 0.2 });
       cast(x, y, dir, 0.75); vq(0.12, () => cast(p.x, p.y, aimDir(), 0.75)); break; }
-    case 'brew': { const t = nearest(500), x = t ? t.x : p.x + Math.cos(dir) * 140, y = t ? t.y : p.y + Math.sin(dir) * 140; SND.play('circle', { d: 1.1 });
-      S.runes.push({ x, y, t: 1.1, max: 1.1, r: 84 * areaMul(), dmg: 0, els: [el], hollow: true }); vq(1.1, () => cast(x, y, dir, 1.8)); break; }
+    case 'erupt': { const ts = foesBy(p).slice(0, 3); if (!ts.length) ts.push({ x: p.x + Math.cos(dir) * 140, y: p.y + Math.sin(dir) * 140 }); SND.play('circle', { d: 0.5 });
+      ts.forEach((e, i) => { const x = e.x, y = e.y, w = 0.5 + i * 0.12; S.runes.push({ x, y, t: w, max: w, r: 60 * areaMul(), dmg: 0, els: [el], pillar: true }); vq(w, () => cast(x, y, dir, 0.8)); }); break; }   // 솟는 기둥은 이 동작에만 쓴다(skillfx.js pillar)
     case 'drop': { const ts = foesBy(p).slice(0, 2); if (!ts.length) ts.push({ x: p.x + Math.cos(dir) * 140, y: p.y + Math.sin(dir) * 140 }); SND.play('meteor');
       ts.forEach((e, i) => { const x = e.x, y = e.y, w = 0.5 + i * 0.16; S.runes.push({ x, y, t: w, max: w, r: 66 * areaMul(), dmg: 0, els: [el], fall: true, hollow: true });
         vq(w, () => { const n = S.fx.length; cast(x, y, dir, 0.8); for (let j = n; j < S.fx.length; j++) if (S.fx[j].type === 'nova') S.fx[j].slam = 2; }); }); break; }

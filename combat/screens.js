@@ -54,8 +54,8 @@ function rowSub(s) {
 }
 // 궁극기 설명(소환사는 합신 / 네크로는 장송 행진)
 const VERB_SHORT = { throw: '①을 날린다', split: '①이 세 갈래로', echo: '①이 다시 울린다', rune: '①을 바닥에 새긴다', orbit: '①이 내 주위를 돈다', stick: '꽂힌 적에서 ①',
-  seek: '①이 적을 쫓는다', erupt: '①이 발밑에서 솟는다', dash: '달려간 끝에서 ①', pull: '① 뒤 적을 끌어모은다',
-  ward: '막아 내고 ①', riposte: '다가오면 ①', pound: '뛰어내리며 ①', shift: '건너뛰며 두 번 ①', brew: '차오른 뒤 큰 ①', drop: '하늘에서 ①',
+  seek: '①이 적을 쫓는다', erupt: '발밑에서 ①이 솟는다', dash: '달려간 끝에서 ①', pull: '① 뒤 적을 끌어모은다',
+  ward: '막아 내고 ①', riposte: '다가오면 ①', pound: '뛰어내리며 ①', shift: '건너뛰며 두 번 ①', knock: '①을 세 번 두드린다', drop: '하늘에서 ①',
   hide: '숨었다 뒤에서 ①', volley: '①이 세 번 연달아', mirror: '그림자도 ①', entrust: '수호수가 ①', march: '①이 점점 크게', reign: '저절로 ① 네 번' };
 const ULT_WORD = { beam: '빛줄기', dash: '돌진', slam: '내려찍기', roar: '포효' };
 function ultDesc() {
