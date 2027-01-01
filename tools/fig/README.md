@@ -8,3 +8,4 @@
 4. `python3 bundle.py 폴더` : 폰 시험판용으로 스크립트와 그림을 index.html 한 장에 넣는다(16MB 안에서, 남는 그림은 폴더의 fig/).
 
 보스 1~4의 앞모습(얼굴·가슴)은 `front.js`에 있다.
+5. `node tall.js` : 장비 창에 서는 긴 비율의 모습(`combat/tall.js`)을 만든다. `hero3.js`나 `shade.js`를 고치면 다시 돌린다.
