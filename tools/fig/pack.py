@@ -21,6 +21,15 @@ if __name__=='__main__':
     for i in ids:
         m=json.load(open(O+i+'.json')); m['f']=R[i]; M[i]=m
         m['clips']={k:{'hit':c['hit']} for k,c in m['clips'].items() if 'hit' in c}
+    # 이번에 굽지 않은 그림은 있던 자리표를 그대로 둔다
+    old=open(G+'figdata.js').read() if os.path.exists(G+'figdata.js') else ''
+    if old:
+        a,b=old.split('const FIGDATA = {T:',1)[1].split(',\nF:',1); OT=json.loads(a); OF=json.loads(b.rsplit('};',1)[0]); N={}
+        for i,m in OF.items():
+            if i in M: N[i]=M[i]
+            else: m['clips']=OT[m['clips']]; N[i]=m
+        for i in M: N.setdefault(i,M[i])
+        M=N
     # 직업끼리 같은 동작 시간표는 한 번만
     T=[];
     for m in M.values():

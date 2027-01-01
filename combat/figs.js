@@ -22,7 +22,7 @@ const FIG = (() => {
   const RIMC = { knight: '#ffd49a', mage: '#a9c4ff', rogue: '#c8f0dc', summoner: '#8ff0dc' }, SUMS = new Set(['golem', 'treant', 'fortress', 'stag', 'wraith', 'wisp', 'beast', 'skel', 'skelArcher', 'skelBrute', 'griffin', 'boar', 'king0']), BOSSC = [0, '#ffb27a', '#b8e07a', '#7cc8ff', '#dfe6ff', '#d6a4ff', '#ff9a4a', '#a9a6ff', '#ffe0ea', '#b48aff', '#ffd870'];
   function lit(im, id) {
     const w = im.naturalWidth, h = im.naturalHeight, [c, x] = mk(w, h), [t, y] = mk(w, h), [e, z] = mk(w, h), bn = /^b(\d+)$/.exec(id), mine = SUMS.has(id), hero = !bn && !mine && !FIG.ENEMY[id];
-    x.drawImage(im, 0, 0); x.globalCompositeOperation = 'screen'; for (const k of bn ? [.62] : hero ? [.9, .3] : [1, .55]) { x.globalAlpha = k; x.drawImage(im, 0, 0); } x.globalAlpha = 1;
+    x.drawImage(im, 0, 0); x.globalCompositeOperation = 'screen'; for (const k of bn ? [.9, .3] : hero ? [.9, .3] : [1, .55]) { x.globalAlpha = k; x.drawImage(im, 0, 0); } x.globalAlpha = 1;
     y.fillStyle = bn ? BOSSC[bn[1]] : mine ? RIMC.summoner : hero ? RIMC[bodyOf(id)] : '#ff7a5c';
     for (const [dx, dy] of [[0, 2], [2, 0], [-2, 0], [0, 1], [1, 0], [-1, 0]]) { y.globalCompositeOperation = 'source-over'; y.clearRect(0, 0, w, h); y.drawImage(im, 0, 0); y.globalCompositeOperation = 'source-in'; y.fillRect(0, 0, w, h); y.globalCompositeOperation = 'destination-out'; y.drawImage(im, dx, dy); z.globalAlpha = Math.abs(dx + dy) > 1 ? .4 : 1; z.drawImage(t, 0, 0); }
     x.globalCompositeOperation = 'source-atop'; x.globalAlpha = bn ? .8 : .95; x.drawImage(e, 0, 0); t.width = e.width = 0; return c;
@@ -117,14 +117,19 @@ const FIG = (() => {
   }
   const ENEMY = { charger: '돌진', shooter: '석궁 쏘기', shield: '찌르기', brute: '내려찍기', corpse: '할퀴기', eye: '응시' };
   // 보스의 패턴마다 어느 동작을 쓰나(없으면 첫 동작)
-  const BOSS = { 1: { a: '내려찍기', b: '방패 밀치기', dash: 'b', windup: 'b', shield: 'b', fan: 'a' }, 2: { a: '낫 휘두르기', b: '무덤 일으키기', pool: 'b', raise: 'b' }, 3: { a: '닻 내려찍기', b: '종 울리기', bell: 'b', bellPlant: 'b' }, 4: { a: '휩쓸기', b: '내려찍기', parry: 'b', lunge: 'b' }, 5: { a: '속삭임', b: '기록 찢기', summon: 'b', blink: 'b' }, 6: { a: '망치 내려찍기', b: '불 토하기' }, 7: { a: '끌어 베기', b: '내려찍기', fan: 'b' }, 8: { a: '거울 조각', b: '비추기', mirror: 'b' }, 9: { a: '내려치기', b: '집어삼키기', devour: 'b' }, 10: { a: '밤의 파도', b: '홀 내려찍기', combo: 'b', lunge: 'b', dive: 'b', void: 'b', behind: 'b', blinkSlam: 'b' } };
+  const BOSS = { 1: { a: '내려찍기', b: '방패 밀치기', dash: 'b', windup: 'b', shield: 'b', fan: 'a' }, 2: { a: '낫 휘두르기', b: '무덤 일으키기', pool: 'b', raise: 'b' }, 3: { a: '닻 내려찍기', b: '종 울리기', bell: 'b', bellPlant: 'b' }, 4: { a: '휩쓸기', b: '내려찍기', parry: 'b', lunge: 'b', charge: 'b' }, 5: { a: '속삭임', b: '기록 찢기', summon: 'b', blink: 'b' }, 6: { a: '망치 내려찍기', b: '불 토하기' }, 7: { a: '끌어 베기', b: '내려찍기', fan: 'b' }, 8: { a: '거울 조각', b: '비추기', mirror: 'b' }, 9: { a: '내려치기', b: '집어삼키기', devour: 'b' }, 10: { a: '밤의 파도', b: '홀 내려찍기', combo: 'b', lunge: 'b', dive: 'b', void: 'b', behind: 'b', blinkSlam: 'b' } };
   function bossClip(e) { const B = BOSS[e.stage || 1]; if (e.stage === 6 && e.last === 'form') return e.formNow === 'sword' ? B.b : B.a; return B[B[e.gen ? e.last : e.state] || 'a']; }
   function nextHit(e) { const L = S.slams.filter(s => !s.src).map(s => s.t); if (L.length) return Math.min(...L); return Math.min(9, ...(e.q || []).filter(i => !i.done).map(i => i.t)); }
+  // v11.5 보스는 얼굴을 보인다: 서 있거나 숨을 고르거나 도는 동안은 늘 앞모습. 위쪽의 나를 칠 때와 멀리 위로 걸어갈 때만 등이 보인다. 돌 때는 몸이 잠깐 접혔다 펴진다
+  function bossSide(q, e, a, hot) {
+    const t = now(), c = Math.cos(a), s = Math.sin(a), far = S.p && Math.hypot(S.p.x - e.x, S.p.y - e.y) > 210, fl = Math.abs(c) > .22 ? c < 0 : q.flip, bk = s < -.5 && (hot || (far && q.mv > .45 && q.vy < 0));
+    if ((fl !== q.flip || bk !== q.back) && t - (q.tt == null ? -9 : q.tt) > (hot ? .12 : .4)) { q.flip = fl; q.back = bk; q.tt = t; } }
+  const turnK = q => { const u = q.tt == null ? 1 : (now() - q.tt) / .2; return u >= 1 || u < 0 ? 1 : .32 + .68 * Math.sin(u * 1.571); };
   function bossPose(e, f, P) {
     const q = of(e), t = now(), run = moved(q, e); let c = null; const go = (cl, d = 0.6) => { q.act = { c: cl, t0: t, d }; };
     if (e.gen) { const nx = e.state === 'act' ? nextHit(e) : 9; if (q.nx != null && q.nx < 0.12 && nx > q.nx + 0.05) go(bossClip(e), Math.min(0.75, Math.max(0.35, nx < 5 ? nx * 0.9 : 0.75))); q.nx = nx; if (e.moveT > 0 && !(q.mt > 0)) go(bossClip(e), 0.6); q.mt = e.moveT; if (!q.act && nx < 0.6) c = wind(f, bossClip(e), 1 - nx / 0.6); }
     else { const pre = { windup: 1, ringPrep: 1, scythe: 1, raise: 1, slam: 1, fan: 1, pool: 1 }; if (e.state !== q.s && pre[q.s]) go(q.cl, 0.7); if (e.state !== q.s) { q.s = e.state; q.m = Math.max(0.05, e.timer); q.cl = bossClip(e); } if (e.state === 'shield') c = ['방패 밀치기', 1]; else if (pre[e.state]) c = wind(f, q.cl, 1 - e.timer / q.m); }
-    if (q.act && t - q.act.t0 > q.act.d) q.act = null; if (!(q.act || c) || e.state === 'act') side(q, Math.atan2(S.p.y - e.y, S.p.x - e.x)); if (e.moveT > 0 || e.state === 'dash') side(q, Math.atan2(e.vy, e.vx));
+    if (q.act && t - q.act.t0 > q.act.d) q.act = null; if (e.moveT > 0 || e.state === 'dash') bossSide(q, e, Math.atan2(e.vy, e.vx), true); else if (e.state === 'windup' || e.state === 'shield') bossSide(q, e, e.aim, true); else if (e.state === 'act' && !(e.parry > 0)) { const L = S.slams.find(s => s.arc && !s.src); bossSide(q, e, L ? L.a : Math.atan2(S.p.y - e.y, S.p.x - e.x), !!(L || q.act || c)); } else if (!q.act) bossSide(q, e, Math.atan2(S.p.y - e.y, S.p.x - e.x), false);
     if (e.state === 'roar') c = wind(f, BOSS[e.stage || 1].b, 0.9); else if (e.groggy > 0) c = ['쓰러짐', 1]; else if (q.act) c = strike(f, q.act.c, t - q.act.t0, q.act.d); else if (!c && e.parry > 0) c = [BOSS[4].b, 1];
     if (!c && e.opening > 0) { const cl = q.cl || bossClip(e), h = (f.clips[cl] || {}).hit || 1; c = [cl, e.opening > 0.45 ? h + 3 : h + 5]; }   // 틈: 무기를 내린 채 숨을 고른다
     if (!c) c = run ? walk(q, 120, .9) : idle(q, 2); q.f = cellOf(f, c[0], c[1], q.back); return q;
@@ -148,7 +153,7 @@ const FIG = (() => {
     if (s.dash) { const h = (f.clips[D[1]] || {}).hit || 1; c = [D[1], h + 1]; } else if (q.act) c = strike(f, D[1], t - q.act.t0, q.act.d); else c = run ? walk(q, 72, /beast|stag|boar|griffin|alpha/.test(D[0]) ? 1.9 : D[2] >= .78 && s !== S.golem ? 1.4 : 1.1) : idle(q, D[2] > 0.8 && D[0].length > 5 ? 1.5 : 1);
     q.f = cellOf(f, c[0], c[1], q.back); return q;
   }
-  return { SC, load, hero, drop, stat, heroId, bodyOf, body, halo, cellOf, heroPose, bossPose, mobPose, sumPose, sumOf, of, ENEMY, SUM, M };
+  return { SC, load, hero, drop, stat, heroId, bodyOf, body, halo, cellOf, heroPose, bossPose, turnK, mobPose, sumPose, sumOf, of, ENEMY, SUM, M };
 })();
 
 // ---- 주인공 ----
@@ -172,7 +177,7 @@ ART.enemy = function (g, e, P) {
   const f = figEnemy(e); if (!f || !f.ok) return _v11enemy(g, e, P);
   const boss = e.kind === 'boss' || e.kind === 'illusion', q = boss ? FIG.bossPose(e.kind === 'illusion' ? Object.assign(e, { stage: 8 }) : e, f, P) : FIG.mobPose(e, f), y = figFoot(e, P), s = 1.05;
   const tint = e.kind === 'boss' && e.invuln > 0 && e.state !== 'roar' ? 'rgba(20,18,24,0.45)' : e.risen ? 'rgba(70,96,52,0.28)' : e.slow > 0 ? 'rgba(110,170,220,0.3)' : e.burn > 0 || e.onFire > 0 ? 'rgba(220,96,30,0.22)' : null;
-  FIG.body(g, f, q.f, e.x, y, { flip: q.flip, s, white: e.flash > 0, tint });
+  const tk = boss ? FIG.turnK(q) : 1; FIG.body(g, f, q.f, e.x, y, { flip: q.flip, s, white: e.flash > 0, tint, sx: tk < 1 ? tk : 0, sy: 1 });
   if (!boss) hpBar(g, e, y + q.f[5] * FIG.SC * s - 8, 16);
 };
 // ---- 소환수 ----
