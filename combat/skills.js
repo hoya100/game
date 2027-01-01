@@ -52,15 +52,15 @@ const tierMul = k => PROG.job === 'summoner' && (k === 'atk' || k === 'skill') ?
 const awaken = () => aliasOn() ? AWAKEN_OF[mix()[2]] : null, awk = k => awaken() === k;
 // v11.7 기술 범위 배율. areaMul=터지는 범위, areaUlt=궁극기(이미 넓어서 조금만), areaShot=탄 굵기
 const areaTier = () => trueOn() ? 4 : aliasOn() ? 3 : mix() ? 2 : sub() ? 1 : 0;
-const areaMul = () => (AREA[PROG.job] || AREA.other)[areaTier()] * (1 + gearRune('reach') / 100);
+const areaMul = () => (AREA[PROG.job] || AREA.other)[areaTier()] * (1 + gearRune('reach') / 100 + (hasRelic('lens') ? 0.08 : 0));
 const areaUlt = () => 1 + (areaMul() - 1) * 0.35, areaShot = () => 1 + (areaMul() - 1) * 0.5;
-const ultMulNow = () => SKILL_CFG.ultMul * tierMul('ult') * (1 + gearRune('ember') / 100) * (gearHas(10) ? 1.25 : 1);
+const ultMulNow = () => SKILL_CFG.ultMul * tierMul('ult') * (1 + gearRune('ember') / 100 + (hasRelic('flint') ? 0.08 : 0)) * (gearHas(10) ? 1.25 : 1);
 const T = (job, lv, opt) => PROG.job === job && (PROG.train[job] || {})[lv] === opt && jobLv(job) >= LVS.train[lv];
 const nextHitMul = () => CFG.just.nextHit, lvPow = () => 1 + JOB_CFG.powPer * (curLv() - 1), atkDmgMul = () => tierMul('atk') * lvPow() * gearPow();
 const maxHp = () => Math.round(CFG.player.hp * (curJob().hpMul || 1) * tierMul('hp')) + (T('knight', 10, 'a') ? 30 : 0) + (T(PROG.job, 15, 'a') && PROG.job !== 'summoner' ? 40 : 0) + relicHp() + JOB_CFG.hpPer * (curLv() - 1) + gearRune('life'), ultCut = () => T('knight', 10, 'b') ? 30 : CFG.just.ultCut;
 const rangedMul = () => 1, skillDmgMul = () => (PROG.job === 'mage' ? 1 : 1.2) * (mix() ? MIX_CFG.skillMul : 1) * tierMul('skill') * lvPow() * gearPow();   // 성질 없는 직업은 스킬 위력 +20%
 const ultCast = () => T('mage', 10, 'a') ? 0.4 : CFG.ult.cast, rangedCount = () => T('mage', 10, 'b') ? 2 : 1;
-const critChance = A => (A.crit || 0) + (isSub('blade') ? SUB_CFG.bladeCrit : 0) + gearRune('edge') / 100, moveMul = () => tierMul('move') * (S && S.mode === 'dungeon' && !S.enemies.length ? 1.25 : 1);   // 적이 없으면 넓은 길을 조금 빨리 걷는다
+const critChance = A => (A.crit || 0) + (isSub('blade') ? SUB_CFG.bladeCrit : 0) + gearRune('edge') / 100 + (hasRelic('nail') ? 0.04 : 0) + (hasRelic('string') ? 0.06 : 0), moveMul = () => tierMul('move') * (1 + gearRune('step') / 100 + (hasRelic('candle') ? 0.04 : 0)) * (S && S.mode === 'dungeon' && !S.enemies.length ? 1.25 : 1);   // 적이 없으면 넓은 길을 조금 빨리 걷는다
 const iframeMul = () => (T('rogue', 10, 'a') ? 1.5 : 1) * (awk('stam') ? AWAKEN.stam.iframe : 1), atkCdMul = () => (T('rogue', 10, 'b') ? 0.7 : 1) * (isSub('blade') ? SUB_CFG.bladeCd : 1);
 // 1차 전직 상시 효과: 광전사(잃은 체력만큼 위력), 암살자(회피 직후 위력), 수호기사(받는 피해 감소)
 const subDmgMul = () => relicDmg() * weakMul() * (isSub('berserk') ? 1 + SUB_CFG.bloodMax * Math.max(0, 1 - S.p.hp / S.p.maxHp) : 1) * (isSub('assassin') && S.p.dodgeAge < SUB_CFG.shadowTime ? SUB_CFG.shadowMul : 1);
@@ -77,9 +77,9 @@ const partnerJob = () => { const m = mix(); if (!m) return null; const id = PROG
 const uniqueOpen = uid => { const [j, l] = uid.split(':'); return (j === PROG.job || j === partnerJob()) && curLv() >= LVS.skill[l]; };   // 내 직업(+섞은 상대 직업)일 때만
 let slotName = s => (s[2] ? uniqueDef(s[2]).name : skillName(s[0], s[1])) + (s[3] ? ' + ' + moveName(linkMove(s)) : '');
 const slotMods = s => s[2] ? {} : {};
-const justWin = () => CFG.just.window + (PROG.job === 'knight' ? 0.05 : 0) + (hasRelic('grip') ? 0.03 : 0) + (gearHas(8) ? 0.04 : 0);
+const justWin = () => CFG.just.window + (PROG.job === 'knight' ? 0.05 : 0) + (hasRelic('grip') ? 0.03 : 0) + (gearHas(8) ? 0.04 : 0) + (hasRelic('shard') ? 0.02 : 0);
 const stamMax = () => CFG.dodge.staminaMax + (PROG.job === 'rogue' ? 1 : 0) + (awk('stam') ? 1 : 0);
-const cdMul = () => (1 - gearRune('haste') / 100) * (gearHas(5) ? 0.9 : 1) * (hasRelic('tallow') ? 0.94 : 1) * (PROG.job === 'mage' ? 0.9 : 1) * (T(PROG.job, 15, 'b') && PROG.job !== 'summoner' ? 0.85 : 1) * tierMul('cd');
+const cdMul = () => (1 - gearRune('haste') / 100) * (gearHas(5) ? 0.9 : 1) * (hasRelic('tallow') ? 0.94 : 1) * (hasRelic('ink') ? 0.95 : 1) * (PROG.job === 'mage' ? 0.9 : 1) * (T(PROG.job, 15, 'b') && PROG.job !== 'summoner' ? 0.85 : 1) * tierMul('cd');
 const killPay = () => S.lastKill && S.lastKill.weak ? HORDE.pay : 1;   // 잔챙이는 숙련·회복이 적다
 function gainXp(kind) {
   if (awk('killHeal')) S.p.hp = Math.min(S.p.maxHp, S.p.hp + AWAKEN.killHeal.heal * killPay());

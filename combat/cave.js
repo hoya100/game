@@ -684,7 +684,7 @@ function dropLoot(e) {
   if (e.weak && Math.random() > HORDE.pay) return;   // 잔챙이는 가끔만 떨군다
   const own = new Set([...(PROG.relics || []), ...S.loot.filter(l => l.relic).map(l => l.relic)]), left = Object.keys(RELICS).filter(id => !own.has(id) && !RELICS[id].boss && (!RELICS[id].job || RELICS[id].job === PROG.job));
   if (left.length && Math.random() < (DROP.relic[e.kind] || 0)) { S.loot.push(lootSpot({ x: e.x, y: e.y, relic: left[Math.floor(Math.random() * left.length)], t: 0 })); return; }
-  if (PROG.job && Math.random() < (DROP.gear[e.kind] || 0)) S.loot.push(lootSpot({ x: e.x - 12, y: e.y + 4, gear: gearRoll(S.stage), t: 0 }));
+  if (PROG.job && Math.random() < (DROP.gear[e.kind] || 0) * gearFind()) S.loot.push(lootSpot({ x: e.x - 12, y: e.y + 4, gear: gearRoll(S.stage), t: 0 }));
   const n = e.kind === 'brute' ? 2 : Math.random() < (DROP.iron[e.kind] || 0) ? 1 : 0;
   for (let i = 0; i < n; i++) S.loot.push(lootSpot({ x: e.x + (i ? 14 : 0), y: e.y + (i ? 6 : 0), iron: 1, t: 0 }));
 }
@@ -728,11 +728,12 @@ drawStageTells = function (g) {
 const _caveGain = gainXp;
 gainXp = function (kind) {
   _caveGain(kind);
-  if (kind !== 'boss' && S.p.hp > 0) S.p.hp = Math.min(S.p.maxHp, S.p.hp + ((hasRelic('tooth') ? 3 : 0) + (gearHas(2) ? 4 : 0) + gearRune('thirst')) * killPay());
+  if (kind !== 'boss' && S.p.hp > 0) S.p.hp = Math.min(S.p.maxHp, S.p.hp + ((hasRelic('tooth') ? 3 : 0) + (hasRelic('husk') ? 2 : 0) + (gearHas(2) ? 4 : 0) + gearRune('thirst')) * killPay());
   if (kind === 'boss') for (const id in RELICS) if (RELICS[id].boss === S.stage && !PROG.relics.includes(id)) { PROG.relics.push(id); S.runNew.push(RELICS[id].name); saveProg(); }
 };
 const _caveJust = justDodge;
 justDodge = function () { const fresh = !S.p.justUsed; _caveJust(); if (fresh && hasRelic('wick')) S.p.hp = Math.min(S.p.maxHp, S.p.hp + 4);
+  if (fresh && hasRelic('clapper')) for (let i = 0; i < 3; i++) S.skillCd[i] -= 0.6;
   if (fresh && gearHas(3)) { burst(S.p.x, S.p.y, 130, 24 * skillDmgMul(), []); SND.play('bell'); } };
 // 떨어진 장비: 등급 색 빛기둥 위에 무기가 천천히 떠 있다
 function drawGearDrop(g, l, up) { const c = GEAR_RANK[l.gear.r].c, h = 96 + l.gear.r * 20; standT(l.x, l.y, 0); g.imageSmoothingEnabled = false;

@@ -431,6 +431,7 @@ function damage(e, dmg, dir, kb = 1) {
   if (e.groggy > 0) dmg *= 2;   // 휘청일 때 두 배
   if (e.kind === 'boss' && furnaceArmor(e)) { dmg *= STAGE_CFG.furnaceArmor; S.fx.push({ type: 'spark', x: e.x, y: e.y, dir, t: 0.12, max: 0.12, dim: true }); }   // 화로가 타는 동안 불꽃 갑옷
   if (e.kind === 'boss' && gearHas(1)) dmg *= 1.12;
+  dmg *= foeMul(e);
   if (e.opening > 0) dmg *= CFG.bossOpen.mul;   // 보스가 숨 고르는 틈
   if (e.kind === 'boss' && S.ultT > 0) dmg *= CFG.bossUlt.mul;   // 궁극기는 보스에게 절반
   if (e.kind === 'shield' && e.state !== 'rest' && e.state !== 'dash' && Math.abs(angDiff(dir + Math.PI, e.aimF ?? 0)) < CFG.enemies.shield.arc / 2) {   // 방패병: 앞은 막힌다
