@@ -119,7 +119,7 @@ function enterRoom(i) {   // 방 옮기기: 숙련·체력·쿨은 그대로, �
   stageEnter(R);
   S.summons = keepSum; keepSum.forEach(s => { const at = summonSpot(s.slot + 1); Object.assign(s, at, { tpCd: 0, lastD: 0, stuck: false }); });
   if (S.golem) Object.assign(S.golem, summonSpot(0), { tpCd: 0, lastD: 0, stuck: false });
-  if (R.boss) { S.bossSpawned = true; if (S.stage >= 3) spawnBossN(S.stage); else if (S.stage === 2) spawnBoss2(); else spawnBoss(); S.lock = S.enemies.find(e => e.kind === 'boss'); bossFightStart(); SND.boss(true); SND.play('fog'); S.roarT = 1.5; }
+  if (R.boss) { S.bossSpawned = true; if (S.stage >= 3) spawnBossN(S.stage); else if (S.stage === 2) spawnBoss2(); else spawnBoss(); S.lock = S.enemies.find(e => e.kind === 'boss'); if (S.lock) S.lock.hp = S.lock.maxHp = Math.round(S.lock.maxHp * BOSS_GROW[areaTier()]); bossFightStart(); SND.boss(true); SND.play('fog'); S.roarT = 1.5; }
   else { SND.boss(false); if (!R.rest) nextWave(); }
 }
 // 첫 방 바닥의 희미한 새김 글(밟고 서면 화면 위쪽에 한 줄). 첫 보스를 쓰러뜨리면 사라진다

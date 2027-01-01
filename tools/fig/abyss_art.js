@@ -67,5 +67,20 @@ const ABYSS = (() => {
     b.glow(cr([[-3, -44], [1, -34], [-2, -22], [3, -10]], 4), '#6a48b8', t => .9 * sin(t * 3.14) + .2, .55); const c = b.draw({ rim: '#54408a', dark: .12, bloom: .8 }), g = c.getContext('2d'), im = g.getImageData(0, 0, NS, NS), d = im.data;
     for (let y = 0; y < 100; y++) for (let x = 0; x < NS; x++) { const i = (y * NS + x) * 4; if (!d[i + 3]) continue; const n = vn(x * .1, y * .07, 21) * .7 + vn(x * .3, y * .2, 22) * .3, f = cl((y - 16) / 64 + (n - .5) * 1.3 * cl(y / 30)); d[i + 3] *= f > .85 ? 1 : f < .12 ? 0 : [.25, .5, .75][Math.min(2, Math.floor(f * 3 + hash(x >> 1, y >> 1, 4) * .5))]; }
     g.putImageData(im, 0, 0); return c; });
-  return { ball, socket, hand, OF, NS };
+  // ---- 손바닥: 위에서 본 편 손. 바닥에 닿는 자리는 (0, 26). p = 0 손가락을 젖히고 떨어진다, 1 납작하게 친다, 2 손끝이 파고든다 ----
+  const palm = p => memo('palm' + p, () => { const b = new B().use(120, 134), r = rng(23), fl = [0, 1, .9][p], CY = [20, 27, 26][p];
+    for (const [q, w] of [[-10, 7], [10, 7.8]]) b.tube(cr([[q * .7, 4], [q * 1.2, -34], [q * 1.15 + 2, -84], [q + 6, -146]], 5), t => w * (.8 + .36 * Math.abs(t * 2 - .9) ** 2), M.bone, { z: 4, bump: (s, d) => (vn(s * .2, d * 2, q + 9) - .5) * 2, tex: (s, d, t) => -.03 - t * .2 });
+    for (let i = 0; i < 10; i++) { const x = -31 + i * 6.8, l = 30 + r() * 42, y = -92 + r() * 10; b.poly(rag(cr([[x - 6, -148], [x + 7, -148], [x + 8, y], [x + 3 + r() * 6, y + l * .7], [x + r() * 4, y + l], [x - 4, y + l * .55]], 3, 1), 4, 2, i + 2), M.rag, { z: 9 + (i % 3) * 2, b: 5, h: 5, round: 1, bump: (u, v) => sin(u * .7 + vn(v * .05, i, 2) * 6) * 1 }); }
+    // 말라붙은 살: 뼈 사이를 메운 손등
+    b.poly(rag(cr([[-17, -6], [-38, 6], [-50, 20], [-40, 36 + fl * 3], [-16, 45 + fl * 4], [12, 46 + fl * 4], [38, 37 + fl * 3], [50, 19], [36, 4], [16, -7]], 5, 1), 3, 2, 5), M.hide, { z: 1, b: 16, h: 12, round: 1, bump: (u, v) => (vn(u * .1, v * .14, 6) - .5) * 4 + sin(u * .5 + vn(u * .05, v * .05, 3) * 7) * 1.1 });
+    b.ball(0, 0, 18, M.bone, { z: 8, ry: 10, h: 9, tex: () => -.1 }); for (let i = 0; i < 7; i++) b.ball(-14 + (i % 4) * 9, -2 + (i > 3 ? 7 : 0) + (i % 2) * 2, 5.8, M.bone, { z: 12, ry: 4.6, h: 4 });
+    const F = [[2.86, 56, 6.6], [2.3, 58, 7], [1.72, 54, 7.2], [1.16, 57, 7], [.5, 55, 6.4]];
+    F.forEach(([a0, L, w], i) => { const up = (1 - fl) * (i - 1.9) * -.17, a = a0 + up, kx = cos(a0) * 41, ky = CY - 9 + sin(a0) * 22, mx = cos(a0) * 11, my = 4 + sin(a0) * 4, fl2 = Math.hypot(cos(a), sin(a) * .74) * L, an = Math.atan2(sin(a) * .8, cos(a)), cur = p === 0 ? (cos(a0) < 0 ? .16 : -.16) * (1 + Math.abs(cos(a0))) : p === 1 ? (cos(a0) < 0 ? -.05 : .05) : (cos(a0) < 0 ? -.17 : .17);
+      b.tube([[mx, my], [(mx + kx) / 2, (my + ky) / 2 - 3], [kx, ky]], t => w * (.62 + .44 * Math.abs(t * 2 - 1) ** 2), M.bone, { z: 13, bump: (s, d) => (vn(s * .4, d * 2, i * 7 + 30) - .5) * 1.3, tex: (s, d, t) => -.09 * sin(t * 3.14) }); b.ball(kx, ky, w * 1.16, M.bone, { z: 15, h: w, tex: () => .02 });
+      finger(b, kx, ky, an, fl2 * (p ? 1 : .88), w, cur, 15 - p, 1.2); });
+    for (let i = 0; i < 9; i++) { const x = -30 + r() * 60, y = 4 + r() * 28; b.carve([[x, y], [x + (r() - .5) * 10, y + 4 + r() * 6]], .9, -1.6, -.2); }
+    b.glow(cr([[-4, -16], [1, -4], [-3, 8], [4, 22]], 4), '#6a48b8', t => .9 * sin(t * 3.14) + .2, .55); const c = b.draw({ rim: '#54408a', dark: .12, bloom: .8 }), g = c.getContext('2d'), im = g.getImageData(0, 0, NS, NS), d = im.data;
+    for (let y = 0; y < 100; y++) for (let x = 0; x < NS; x++) { const i = (y * NS + x) * 4; if (!d[i + 3]) continue; const n = vn(x * .1, y * .07, 21) * .7 + vn(x * .3, y * .2, 22) * .3, f = cl((y - 16) / 64 + (n - .5) * 1.3 * cl(y / 30)); d[i + 3] *= f > .85 ? 1 : f < .12 ? 0 : [.25, .5, .75][Math.min(2, Math.floor(f * 3 + hash(x >> 1, y >> 1, 4) * .5))]; }
+    g.putImageData(im, 0, 0); return c; });
+  return { ball, socket, hand, palm, OF, NS };
 })();

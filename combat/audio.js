@@ -276,7 +276,9 @@ const SND = (() => {
     // v13.4 심연: 기도문을 외는 소리(n 음절), 눈이 뜨는 소리, 손이 내려치는 소리, 눈이 감기는 소리
     prayer() { const k = ARG.k || 1, n = ARG.n || 9; chant(98, n, 0.075 * k); chant(73.4, n, 0.06 * k, 0.05); if (k > 0.8) chant(146.8, n, 0.03 * k, 0.11); },
     godEye() { boom(33, 2, 0.4); growl(37, 2.1, 0.2, 0.1, 230, 430, 0.55); tear(0.9, 900, 160, 0.1, 0.15); toll(73.4, 0.13, 3.2, 0.1); whisper(10, 1.4, 0.05, 0.2); },
-    godHand() { tear(0.16, 1500, 260, 0.09); boom(42, 0.7, 0.34, 0.02); rocks(0.15, 0.4, 0.05); for (let i = 0; i < 5; i++) noise(0.02, 'bandpass', rv(1250, 0.3), 0, 0.1, 5, 0.03 + i * 0.035, 0.8, 0.001); },
+    // 손바닥으로 바닥을 치는 소리: 폰 스피커에서도 들리도록 110~180 사이를 함께 울린다
+    godPalm() { suck(0.12, 0.1, 0, 600); boom(52, 0.95, 0.75, 0, 1.8); boom(96, 0.36, 0.7, 0, 1.2); thud(150, 0.18, 0.7); noise(0.05, 'lowpass', 1300, 200, 0.5, 0.8, 0, 1, 0.001, brown); rocks(0.24, 0.75, 0.06); toll(55, 0.07, 1.6, 0.05); },
+    godHand() { boom(88, 0.3, 0.34, 0.02); thud(140, 0.12, 0.3, 0.02); tear(0.16, 1500, 260, 0.09); boom(42, 0.7, 0.34, 0.02); rocks(0.15, 0.4, 0.05); for (let i = 0; i < 5; i++) noise(0.02, 'bandpass', rv(1250, 0.3), 0, 0.1, 5, 0.03 + i * 0.035, 0.8, 0.001); },
     godShut() { suck(0.5, 0.2, 0, 700); boom(40, 1, 0.26, 0.5); toll(69.3, 0.1, 2.6, 0.5); },
     storm() { thunder(0.2, 1.4); whoosh(1.3, 190, 760, 0.1, 0.1, 0.6); },
     blink() { suck(0.15, 0.13, 0, 1500); boom(100, 0.18, 0.13, 0.17); tone('sine', 520, 180, 0.22, 0.03, 0.17, 1.8); },
@@ -332,7 +334,7 @@ const SND = (() => {
         () => { suck(0.5, 0.25); growl(41, 2, 0.32, 0.4, 250, 520, 0.5); whisper(8, 1.3, 0.05, 0.4); }, () => { shatter(22, 1.1, 0.1); choir([220, 233, 330, 349], 2, 0.17, 0.15, 0.2); toll(233, 0.05, 2.4, 0.1); }, () => { suck(0.9, 0.34, 0, 700); boom(33, 1.6, 0.36, 0.95); growl(36, 1.7, 0.28, 0.95, 220, 430, 0.5); }, () => { toll(65, 0.19, 3.6); choir([65, 98, 104, 131], 2.6, 0.29, 0.1, 0.25); growl(37, 1.7, 0.2, 0.5, 240, 480); }][n](); },
   });
   // 소리별 최소 간격(초)과 연속 재생 시 줄어드는 정도
-  const GAP = { godHand: 0.1, prayer: 0.5, pillar: 0.07, bSwing: 0.12, bHit: 0.085, bDash: 0.2, bRoar: 1, totemTick: 0.35, spiritShot: 0.15, bite: 0.12, golemPunch: 0.2, swingLight: 0.05, swingHeavy: 0.08, burst: 0.07, launch: 0.09, blade: 0.08, zap: 0.08, throwShot: 0.12, circle: 0.1, enemyCircle: 0.2, ignite: 0.25, freeze: 0.25, pool: 0.3, wave: 0.15, erupt: 0.1, cleave: 0.1, step: 0.12, winded: 1.8, crackle: 0, drip: 0, hit: 0.06, hitMetal: 0.06, hitStone: 0.06, block: 0.08, swing: 0.06, hurt: 0.15, kill: 0.08, tell: 0.2, slam: 0.1, pickup: 0.15, potion: 0.6, fire: 1, door: 0.8, fog: 1, bossDie: 1.5, death: 2, just: 0.15 };
+  const GAP = { godHand: 0.1, godPalm: 0.12, prayer: 0.5, pillar: 0.07, bSwing: 0.12, bHit: 0.085, bDash: 0.2, bRoar: 1, totemTick: 0.35, spiritShot: 0.15, bite: 0.12, golemPunch: 0.2, swingLight: 0.05, swingHeavy: 0.08, burst: 0.07, launch: 0.09, blade: 0.08, zap: 0.08, throwShot: 0.12, circle: 0.1, enemyCircle: 0.2, ignite: 0.25, freeze: 0.25, pool: 0.3, wave: 0.15, erupt: 0.1, cleave: 0.1, step: 0.12, winded: 1.8, crackle: 0, drip: 0, hit: 0.06, hitMetal: 0.06, hitStone: 0.06, block: 0.08, swing: 0.06, hurt: 0.15, kill: 0.08, tell: 0.2, slam: 0.1, pickup: 0.15, potion: 0.6, fire: 1, door: 0.8, fog: 1, bossDie: 1.5, death: 2, just: 0.15 };
   const LOW = { ignite: 1, freeze: 1, throwShot: 1, step: 1, crackle: 1, drip: 1, ui: 1, lock: 1 };   // 동시에 많이 날 때 먼저 빠지는 소리
   function play(k, arg) {
     if (!on() || !SFX[k]) return;
@@ -344,7 +346,7 @@ const SND = (() => {
     if (DUCK[k] && typeof MUS !== 'undefined') MUS.duck(DUCK[k]);   // v8.0: 큰 효과음이면 배경음악을 잠깐 낮춘다
     cnt[k] = (cnt[k] || 0) + 1; ARG = arg || {}; try { SFX[k](); } catch (e) { errN++; lastErr = k + ': ' + e.message; } G = 1; ARG = {};
   }
-  const DUCK = { godEye: 0.35, godHand: 0.6, pillar: 0.45, bSwing: 0.5, bHit: 0.45, bDash: 0.5, bRoar: 0.2, wave: 0.5, bell: 0.45, hit: 0.55, hitMetal: 0.5, hitStone: 0.55, block: 0.55, hurt: 0.4, just: 0.3, parry: 0.3, slam: 0.5, bossDie: 0.25, ult: 0.3, burst: 0.6, death: 0.3, tell: 0.6 };
+  const DUCK = { godEye: 0.35, godHand: 0.6, godPalm: 0.35, pillar: 0.45, bSwing: 0.5, bHit: 0.45, bDash: 0.5, bRoar: 0.2, wave: 0.5, bell: 0.45, hit: 0.55, hitMetal: 0.5, hitStone: 0.55, block: 0.55, hurt: 0.4, just: 0.3, parry: 0.3, slam: 0.5, bossDie: 0.25, ult: 0.3, burst: 0.6, death: 0.3, tell: 0.6 };
   // 무엇을 쳤는지에 따라 살·쇠·돌
   const METAL_BOSS = { 1: 1, 4: 1, 6: 1 };
   function matOf(e) {
