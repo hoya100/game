@@ -227,6 +227,16 @@ const SND = (() => {
     const N = 40, c = new Float32Array(N); for (let i = 0; i < N; i++) c[i] = 0.35 + Math.random() * 0.65; am.gain.setValueAtTime(0.5, t0); am.gain.setValueCurveAtTime(c, t0 + 0.005, dur); n.connect(f); f.connect(am); am.connect(sh);
     env(sh, t0, dur * 0.2, dur * 0.8, peak, 0.9); n.start(t0, Math.random() * 1.5); n.stop(t0 + dur + 0.1);
   }
+  // 사람 목소리로 외는 기도문: 한 음에 머물다 끝에서 반음 처진다. 모음마다 입 모양(공명 셋)이 바뀐다
+  const MOUTH = [[640, 1080, 2400], [400, 1650, 2450], [300, 1900, 2500], [430, 790, 2350], [340, 620, 2300]], LITANY = [1, 2, 3, 4, 4, 0, 3, 1, 0, 2, 1, 4, 0, 3];
+  function chant(f, n, peak, delay = 0) {
+    const t0 = ac.currentTime + delay, src = ac.createGain(), sum = ac.createGain(), am = ac.createGain(), sy = 0.155, T = n * sy + 0.25; src.gain.value = 0.5; am.gain.setValueAtTime(0.0001, t0);
+    const os = [0.993, 1.006].map(d => { const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f * d, t0); o.frequency.setValueAtTime(f * d, t0 + T - 0.5); o.frequency.linearRampToValueAtTime(f * d * 0.944, t0 + T - 0.3); o.connect(src); o.start(t0); o.stop(t0 + T + 0.2); return o; });
+    const fl = [0, 1, 2].map(i => { const b = ac.createBiquadFilter(), g = ac.createGain(); b.type = 'bandpass'; b.Q.value = [5, 9, 9][i]; g.gain.value = [1.6, 1, 0.4][i]; src.connect(b); b.connect(g); g.connect(am); return b; });
+    for (let i = 0; i < n; i++) { const t = t0 + i * sy + Math.random() * 0.02, m = MOUTH[LITANY[i % LITANY.length]], last = i === n - 1, d = last ? 0.4 : sy; fl.forEach((b, j) => b.frequency.setTargetAtTime(m[j], t, 0.018)); am.gain.setTargetAtTime(i % 3 ? 0.7 : 1, t + 0.02, 0.016); am.gain.setTargetAtTime(last ? 0.0001 : 0.1, t + d * 0.72, last ? 0.09 : 0.016);
+      if (i % 2) noise(0.045, 'bandpass', rv(1900, 0.25), 0, peak * 0.5, 3, delay + i * sy, 1.3, 0.008); }
+    am.connect(sum); const P = peak * G * 7, w = ac.createGain(); w.gain.value = 1.9; sum.gain.setValueAtTime(0.0001, t0); sum.gain.linearRampToValueAtTime(P * 0.55, t0 + 0.05); sum.gain.linearRampToValueAtTime(P, t0 + T * 0.75); sum.gain.setTargetAtTime(0.0001, t0 + T, 0.1); sum.connect(out); sum.connect(w); w.connect(verb); void os;   // 외울수록 커진다
+  }
   const suck = (dur, peak, delay = 0, hi = 900) => noise(0.05, 'lowpass', 160, hi, peak, 1.2, delay, 1.3, dur, brown);   // 빨려 들었다가 뚝
   const clang = (f, peak, dur = 0.7, delay = 0) => { partials(rv(f, 0.03), [1, 1.48, 2.13, 2.76, 3.4], [1, 0.7, 0.5, 0.3, 0.15], dur, peak, delay, 1.5); noise(0.03, 'bandpass', 1900, 0, peak * 1.1, 1, delay, 0.6, 0.001); };
   const toll = (f, peak, dur = 2.4, delay = 0) => partials(f, [0.5, 1, 1.19, 1.5, 2, 2.74, 4.1], [0.8, 1, 0.45, 0.45, 0.35, 0.2, 0.08], dur, peak, delay, 1.7);
@@ -263,6 +273,13 @@ const SND = (() => {
     circle() { const d = Math.min(1.4, Math.max(0.3, ARG.d || 0.8)); choir([110, 165], 0.35, 0.09, 0, 0.8); suck(d * 0.85, 0.14, 0, 1300); tone('sine', 82, 124, 0.25, 0.07, 0, 1.6, d * 0.85); },
     meteor() { suck(1.1, 0.2, 0, 700); tear(0.8, 1100, 160, 0.09, 0.35); growl(41, 1.1, 0.09, 0.1, 260, 520, 0.6); },
     meteorHit() { boom(38, 0.8, 0.36); rocks(0.2, 0.55, 0.02); noise(0.5, 'lowpass', 1500, 60, 0.16, 1, 0, 1.4, 0.003); growl(36, 0.6, 0.08, 0.03, 220, 420, 0.5); },
+    // v13.4 심연: 기도문을 외는 소리(n 음절), 눈이 뜨는 소리, 손이 내려치는 소리, 눈이 감기는 소리
+    prayer() { const k = ARG.k || 1, n = ARG.n || 9; chant(98, n, 0.075 * k); chant(73.4, n, 0.06 * k, 0.05); if (k > 0.8) chant(146.8, n, 0.03 * k, 0.11); },
+    godEye() { boom(33, 2, 0.4); growl(37, 2.1, 0.2, 0.1, 230, 430, 0.55); tear(0.9, 900, 160, 0.1, 0.15); toll(73.4, 0.13, 3.2, 0.1); whisper(10, 1.4, 0.05, 0.2); },
+    // 손바닥으로 바닥을 치는 소리: 폰 스피커에서도 들리도록 110~180 사이를 함께 울린다
+    godPalm() { suck(0.12, 0.1, 0, 600); boom(52, 0.95, 0.75, 0, 1.8); boom(96, 0.36, 0.7, 0, 1.2); thud(150, 0.18, 0.7); noise(0.05, 'lowpass', 1300, 200, 0.5, 0.8, 0, 1, 0.001, brown); rocks(0.24, 0.75, 0.06); toll(55, 0.07, 1.6, 0.05); },
+    godHand() { boom(88, 0.3, 0.34, 0.02); thud(140, 0.12, 0.3, 0.02); tear(0.16, 1500, 260, 0.09); boom(42, 0.7, 0.34, 0.02); rocks(0.15, 0.4, 0.05); for (let i = 0; i < 5; i++) noise(0.02, 'bandpass', rv(1250, 0.3), 0, 0.1, 5, 0.03 + i * 0.035, 0.8, 0.001); },
+    godShut() { suck(0.5, 0.2, 0, 700); boom(40, 1, 0.26, 0.5); toll(69.3, 0.1, 2.6, 0.5); },
     storm() { thunder(0.2, 1.4); whoosh(1.3, 190, 760, 0.1, 0.1, 0.6); },
     blink() { suck(0.15, 0.13, 0, 1500); boom(100, 0.18, 0.13, 0.17); tone('sine', 520, 180, 0.22, 0.03, 0.17, 1.8); },
     leapUp() { boom(88, 0.18, 0.13); whoosh(0.4, 220, 1000, 0.14); },
@@ -317,7 +334,7 @@ const SND = (() => {
         () => { suck(0.5, 0.25); growl(41, 2, 0.32, 0.4, 250, 520, 0.5); whisper(8, 1.3, 0.05, 0.4); }, () => { shatter(22, 1.1, 0.1); choir([220, 233, 330, 349], 2, 0.17, 0.15, 0.2); toll(233, 0.05, 2.4, 0.1); }, () => { suck(0.9, 0.34, 0, 700); boom(33, 1.6, 0.36, 0.95); growl(36, 1.7, 0.28, 0.95, 220, 430, 0.5); }, () => { toll(65, 0.19, 3.6); choir([65, 98, 104, 131], 2.6, 0.29, 0.1, 0.25); growl(37, 1.7, 0.2, 0.5, 240, 480); }][n](); },
   });
   // 소리별 최소 간격(초)과 연속 재생 시 줄어드는 정도
-  const GAP = { pillar: 0.07, bSwing: 0.12, bHit: 0.085, bDash: 0.2, bRoar: 1, totemTick: 0.35, spiritShot: 0.15, bite: 0.12, golemPunch: 0.2, swingLight: 0.05, swingHeavy: 0.08, burst: 0.07, launch: 0.09, blade: 0.08, zap: 0.08, throwShot: 0.12, circle: 0.1, enemyCircle: 0.2, ignite: 0.25, freeze: 0.25, pool: 0.3, wave: 0.15, erupt: 0.1, cleave: 0.1, step: 0.12, winded: 1.8, crackle: 0, drip: 0, hit: 0.06, hitMetal: 0.06, hitStone: 0.06, block: 0.08, swing: 0.06, hurt: 0.15, kill: 0.08, tell: 0.2, slam: 0.1, pickup: 0.15, potion: 0.6, fire: 1, door: 0.8, fog: 1, bossDie: 1.5, death: 2, just: 0.15 };
+  const GAP = { godHand: 0.1, godPalm: 0.12, prayer: 0.5, pillar: 0.07, bSwing: 0.12, bHit: 0.085, bDash: 0.2, bRoar: 1, totemTick: 0.35, spiritShot: 0.15, bite: 0.12, golemPunch: 0.2, swingLight: 0.05, swingHeavy: 0.08, burst: 0.07, launch: 0.09, blade: 0.08, zap: 0.08, throwShot: 0.12, circle: 0.1, enemyCircle: 0.2, ignite: 0.25, freeze: 0.25, pool: 0.3, wave: 0.15, erupt: 0.1, cleave: 0.1, step: 0.12, winded: 1.8, crackle: 0, drip: 0, hit: 0.06, hitMetal: 0.06, hitStone: 0.06, block: 0.08, swing: 0.06, hurt: 0.15, kill: 0.08, tell: 0.2, slam: 0.1, pickup: 0.15, potion: 0.6, fire: 1, door: 0.8, fog: 1, bossDie: 1.5, death: 2, just: 0.15 };
   const LOW = { ignite: 1, freeze: 1, throwShot: 1, step: 1, crackle: 1, drip: 1, ui: 1, lock: 1 };   // 동시에 많이 날 때 먼저 빠지는 소리
   function play(k, arg) {
     if (!on() || !SFX[k]) return;
@@ -329,7 +346,7 @@ const SND = (() => {
     if (DUCK[k] && typeof MUS !== 'undefined') MUS.duck(DUCK[k]);   // v8.0: 큰 효과음이면 배경음악을 잠깐 낮춘다
     cnt[k] = (cnt[k] || 0) + 1; ARG = arg || {}; try { SFX[k](); } catch (e) { errN++; lastErr = k + ': ' + e.message; } G = 1; ARG = {};
   }
-  const DUCK = { pillar: 0.45, bSwing: 0.5, bHit: 0.45, bDash: 0.5, bRoar: 0.2, wave: 0.5, bell: 0.45, hit: 0.55, hitMetal: 0.5, hitStone: 0.55, block: 0.55, hurt: 0.4, just: 0.3, parry: 0.3, slam: 0.5, bossDie: 0.25, ult: 0.3, burst: 0.6, death: 0.3, tell: 0.6 };
+  const DUCK = { godEye: 0.35, godHand: 0.6, godPalm: 0.35, pillar: 0.45, bSwing: 0.5, bHit: 0.45, bDash: 0.5, bRoar: 0.2, wave: 0.5, bell: 0.45, hit: 0.55, hitMetal: 0.5, hitStone: 0.55, block: 0.55, hurt: 0.4, just: 0.3, parry: 0.3, slam: 0.5, bossDie: 0.25, ult: 0.3, burst: 0.6, death: 0.3, tell: 0.6 };
   // 무엇을 쳤는지에 따라 살·쇠·돌
   const METAL_BOSS = { 1: 1, 4: 1, 6: 1 };
   function matOf(e) {

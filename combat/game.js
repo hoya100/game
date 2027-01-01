@@ -40,6 +40,7 @@ function updateCam(dt) {
   cam.zm = (cam.zm || 1) + ((S.finish && S.finish.t > 0.3 ? 1.12 : S.mode !== 'dungeon' ? VIEW.town : boss ? VIEW.boss : VIEW.dungeon) - (cam.zm || 1)) * k0; cam.z = scale * cam.zm;   // 보스방은 조금 물러나 둘 다 보이게
   const z = cam.z, visW = vw / z, visH = vh / (z * VIEW.K), top = -(boss ? 190 : S.mode === 'town' ? 175 : 135) / VIEW.K, bot = H + 6;   // 동굴 보스방 성문은 벽보다 높다
   let tx = S.p.x, ty = S.p.y;
+  if (S.truth && S.truth.open > 0) ty -= 50 * S.truth.open;   // 등 뒤의 눈이 다 보이게
   if (S.mode === 'town') ty -= 62;   // 건물이 높아 위쪽을 더 보여 준다
   if (boss) { tx += (boss.x - tx) * 0.45; ty += (boss.y - 85 - ty) * 0.5; }   // 다크소울 락온 카메라처럼 나와 보스 사이
   tx = visW >= W ? W / 2 : Math.max(visW / 2, Math.min(W - visW / 2, tx));
@@ -118,7 +119,7 @@ function enterRoom(i) {   // 방 옮기기: 숙련·체력·쿨은 그대로, �
   stageEnter(R);
   S.summons = keepSum; keepSum.forEach(s => { const at = summonSpot(s.slot + 1); Object.assign(s, at, { tpCd: 0, lastD: 0, stuck: false }); });
   if (S.golem) Object.assign(S.golem, summonSpot(0), { tpCd: 0, lastD: 0, stuck: false });
-  if (R.boss) { S.bossSpawned = true; if (S.stage >= 3) spawnBossN(S.stage); else if (S.stage === 2) spawnBoss2(); else spawnBoss(); S.lock = S.enemies.find(e => e.kind === 'boss'); bossFightStart(); SND.boss(true); SND.play('fog'); S.roarT = 1.5; }
+  if (R.boss) { S.bossSpawned = true; if (S.stage >= 3) spawnBossN(S.stage); else if (S.stage === 2) spawnBoss2(); else spawnBoss(); S.lock = S.enemies.find(e => e.kind === 'boss'); if (S.lock) S.lock.hp = S.lock.maxHp = Math.round(S.lock.maxHp * BOSS_GROW[areaTier()]); bossFightStart(); SND.boss(true); SND.play('fog'); S.roarT = 1.5; }
   else { SND.boss(false); if (!R.rest) nextWave(); }
 }
 // 첫 방 바닥의 희미한 새김 글(밟고 서면 화면 위쪽에 한 줄). 첫 보스를 쓰러뜨리면 사라진다
@@ -453,7 +454,7 @@ function damage(e, dmg, dir, kb = 1) {
   // 등 뒤 치기(다크소울의 백스탭): 공격 준비·돌진·쉬는 중인 적의 등을 치면 ×1.6(보스 ×1.3)
   const face = (e.state === 'windup' || e.state === 'dash' || e.state === 'rest' || e.opening > 0) ? (e.aimF ?? e.aim) : null, back = face != null && Math.abs(angDiff(dir, face)) < 0.9;
   if (back) { dmg *= e.kind === 'boss' ? 1.3 : 1.6; burstParts(e.x, e.y, e.r, 14, '#ffd88a', 1.4, dir); SND.play('kill'); }
-  uqDealt(Math.min(dmg, Math.max(0, e.hp))); e.hp -= dmg; e.flash = 0.1; SND.hit(e);
+  uqDealt(Math.min(dmg, Math.max(0, e.hp))); e.hp -= dmg; if (S.t - (e.flT ?? -9) > 0.35) { e.flash = 0.1; e.flT = S.t; } SND.hit(e);
   burstParts(e.x, e.y, e.r, 7 + Math.min(10, dmg / 4), e.kind === 'boss' ? '#ffb07a' : '#ffe2c0', 1, dir);   // 타격 불꽃
   if (e.hp <= 0) deathParts(e);
   if (e.kind === 'boss') { kb *= 0.12; bossCheckPhase(e); }
@@ -484,9 +485,12 @@ function hitPlayer(dmg, dir, unblockable) {   // unblockable: 방어 깨기(내�
 // ---------------- 갱신 ----------------
 function update(rdt) {
   S.t += rdt; SND.tick(rdt); MUS.update();
-  S.shake = Math.max(0, S.shake - rdt * 45); S.ultPulse -= rdt;
+  // v13.5 흔들림: 마구 떨지 않고 한 번 출렁이고 가라앉는다. 잇따라 흔들리면 점점 덜 흔들린다
+  if (S.shake > (cam.was || 0) + 0.5) cam.tired = Math.min(40, (cam.tired || 0) + S.shake - (cam.was || 0));
+  cam.tired = (cam.tired || 0) * Math.exp(-rdt * 0.9); S.shake = Math.max(0, S.shake - rdt * 45); cam.was = S.shake; S.ultPulse -= rdt;
   if (S.edge && (S.edge.t -= rdt) <= 0) S.edge = null;
-  if (S.hitstop > 0) { S.hitstop -= rdt; return; }   // 타격 정지: 잠깐 멈춰서 묵직하게
+  if (S.hitstop > 0 && S.hitstop < 0.1 && !(cam.stop > 0) && S.t - (cam.stopT ?? -9) < 0.45) S.hitstop = 0;   // 잇따른 타격마다 멈추면 화면이 뚝뚝 끊긴다
+  if (S.hitstop > 0) { S.hitstop -= rdt; cam.stop = S.hitstop; cam.stopT = S.t; return; } cam.stop = 0;   // 타격 정지: 잠깐 멈춰서 묵직하게
   if (S.slowLeft > 0) { S.slowLeft -= rdt; S.timeScale = CFG.just.slow; } else S.timeScale = 1;
   const dt = rdt * S.timeScale, p = S.p;
   // 주인공: 스태미너는 쓰고 나서 잠깐 쉬었다가 찬다
@@ -757,7 +761,7 @@ function viewRect() { const z = cam.z, hw = vw / 2 / z + 90, hh = vh / 2 / (z * 
 function draw() {
   screenT();
   g.fillStyle = '#050508'; g.fillRect(0, 0, vw, vh);
-  cam.shx = (Math.random() - 0.5) * 2 * S.shake * 0.8; cam.shy = (Math.random() - 0.5) * 2 * S.shake * 0.8;
+  const SH = Math.min(8, S.shake * 0.5) / (1 + (cam.tired || 0) * 0.07); cam.shx = SH * 0.45 * Math.sin(S.t * 31); cam.shy = SH * Math.sin(S.t * 39 + 0.8);
   const TA = tellAlpha();
   // 1) 바닥(세로로 눌린 면): 타일, 발자국, 그림자, 바닥 표시
   floorT(); ART.floor(g, MAP);

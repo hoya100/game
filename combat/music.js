@@ -131,23 +131,44 @@ const MUS = (() => {
       }
     }; });
   }
-  const MAKE = { town, dungeon, boss };
+  // v13.4 심연의 찬송: 암흑신도의 진명이 부르는 힘이 켜진 동안만(12초 한 절). 남자들이 낮은 음과 그 5도 위로 나란히 부르고, 종과 북이 걸음을 맞춘다
+  const LIPS = { a: [640, 1080, 2400], e: [400, 1650, 2450], i: [300, 1900, 2500], o: [430, 790, 2350], u: [340, 620, 2300] };
+  function sing(dest, fs, t, d, v, peak, from) {   // 여럿이 한 음절: 톱니 목청 + 입 모양 공명 셋 + 느린 떨림
+    const src = ac.createGain(), g = ac.createGain(), m = LIPS[v]; src.gain.value = 1 / fs.length; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(peak, t + 0.07); g.gain.setValueAtTime(peak, t + d - 0.09); g.gain.linearRampToValueAtTime(0.0001, t + d + 0.06);
+    fs.forEach((f, i) => { const o = ac.createOscillator(), l = ac.createOscillator(), lg = ac.createGain(), j = i * 0.012; o.type = 'sawtooth'; o.frequency.setValueAtTime((from || f) * (1 + (i % 3 - 1) * 0.0045), t); o.frequency.linearRampToValueAtTime(f * (1 + (i % 3 - 1) * 0.0045), t + 0.07 + j); l.frequency.value = 4.6 + i * 0.3; lg.gain.value = f * 0.006; l.connect(lg); lg.connect(o.frequency); o.connect(src); for (const q of [o, l]) { q.start(t + j); q.stop(t + d + 0.1); } });
+    m.forEach((f, i) => { const b = ac.createBiquadFilter(), k = ac.createGain(); b.type = 'bandpass'; b.Q.value = [4, 8, 8][i]; b.frequency.value = f; k.gain.value = [1.5, 0.95, 0.35][i]; src.connect(b); b.connect(k); k.connect(g); }); const lo = ac.createBiquadFilter(), lk = ac.createGain(); lo.type = 'lowpass'; lo.frequency.value = 260; lk.gain.value = 0.4; src.connect(lo); lo.connect(lk); lk.connect(g); g.connect(dest);
+  }
+  const HYMN = [[[50, 'e'], [50, 'i'], [53, 'o'], [51, 'u'], [50, 'u']], [[53, 'o'], [55, 'e'], [57, 'a'], [55, 'i'], [53, 'e']], [[58, 'o'], [57, 'u'], [55, 'o'], [53, 'e'], [55, 'a']], [[53, 'a'], [51, 'i'], [50, 'e'], [48, 'o'], [50, 'a']]];
+  function hymn() {
+    return track(0.95, T => { T.sched = (t0, t1) => {
+      while (T.next < t1) {
+        const t = T.next, B = T.step % 4, L = HYMN[B]; let at = t, pv = 0;
+        L.forEach(([n, v], i) => { const d = i === 4 ? 1 : 0.5, f = mtof(n); sing(T.g, [f, f, f, f / 2], at, d, v, 0.2, pv); sing(T.g, [f * 1.5, f * 1.5], at, d, v, B ? 0.085 : 0.05, pv * 1.5); pv = f; at += d; });
+        if (B > 1) { sing(T.g, [mtof(B === 2 ? 74 : 70)], t + 0.5, 1.4, 'a', 0.035); sing(T.g, [mtof(B === 2 ? 75 : 69)], t + 1.95, 1.05, 'a', 0.035, mtof(B === 2 ? 74 : 70)); }   // 위에서 우는 한 목소리
+        for (const [n, k] of [[26, 0.05], [38, 0.045], [45, 0.02]]) voice(T.g, 'sawtooth', mtof(n), t, 0.25, 2.4, 0.5, k, 420, 5);   // 바닥의 오르간
+        [[0.5, 1], [1, 0.8], [1.19, 0.4], [2, 0.3], [2.74, 0.15]].forEach(([r, k]) => pluck(T.g, mtof(50) * r, t, 0.05 * k, 3.4)); for (let i = 0; i < 6; i++) drum(T.g, t + i * 0.5, i % 2 ? 0.07 : 0.15);
+        T.next += 3; T.step++;
+      }
+    }; });
+  }
+  const MAKE = { town, dungeon, boss, hymn };
 
   // ---- 지금 무엇을 틀지 ----
   function want() {
     if (typeof S === 'undefined' || !S || !S.p) return null;
     if (S.dead || S.winT > 0) return null;   // 죽음·결과: 잦아든다
+    if (S.truth && S.truth.t > 0) return 'hymn';
     if (S.mode === 'town') return 'town';
     const b = S.enemies && S.enemies.find(e => e.kind === 'boss');
     if (S.bossSpawned && b) return 'boss';
     return S.bossSpawned ? null : 'dungeon';
   }
-  function fadeIn(T, name) { const t = ac.currentTime, v = level() * (name === 'dungeon' ? 0.9 : 1); T.g.gain.cancelScheduledValues(t); T.g.gain.setValueAtTime(0.0001, t); T.g.gain.setTargetAtTime(v, t + 0.3, name === 'boss' ? 0.9 : 1.6); }
+  function fadeIn(T, name) { const t = ac.currentTime, v = level() * (name === 'dungeon' ? 0.9 : 1); T.g.gain.cancelScheduledValues(t); T.g.gain.setValueAtTime(0.0001, t); T.g.gain.setTargetAtTime(v, t + (name === 'hymn' ? 0 : 0.3), name === 'hymn' ? 0.12 : name === 'boss' ? 0.9 : 1.6); }
   function pump() {
     try {
       const w = level() > 0 ? want() : null;
       if (w !== curName) {
-        if (cur) stopTrack(cur, w ? 2.4 : (S && S.dead ? 4 : 1.8));
+        if (cur) stopTrack(cur, w === 'hymn' ? 0.7 : w ? 2.4 : (S && S.dead ? 4 : 1.8));
         cur = null; curName = w;
         if (w) { cur = MAKE[w](); fadeIn(cur, w); }
       }
