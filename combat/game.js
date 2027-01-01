@@ -40,7 +40,7 @@ function updateCam(dt) {
   cam.zm = (cam.zm || 1) + ((S.finish && S.finish.t > 0.3 ? 1.12 : S.mode !== 'dungeon' ? VIEW.town : boss ? VIEW.boss : VIEW.dungeon) - (cam.zm || 1)) * k0; cam.z = scale * cam.zm;   // 보스방은 조금 물러나 둘 다 보이게
   const z = cam.z, visW = vw / z, visH = vh / (z * VIEW.K), top = -(boss ? 190 : S.mode === 'town' ? 175 : 135) / VIEW.K, bot = H + 6;   // 동굴 보스방 성문은 벽보다 높다
   let tx = S.p.x, ty = S.p.y;
-  if (S.truth && S.truth.open > 0) ty -= 70 * S.truth.open;   // 등 뒤의 눈이 다 보이게
+  if (S.truth && S.truth.open > 0) ty -= 50 * S.truth.open;   // 등 뒤의 눈이 다 보이게
   if (S.mode === 'town') ty -= 62;   // 건물이 높아 위쪽을 더 보여 준다
   if (boss) { tx += (boss.x - tx) * 0.45; ty += (boss.y - 85 - ty) * 0.5; }   // 다크소울 락온 카메라처럼 나와 보스 사이
   tx = visW >= W ? W / 2 : Math.max(visW / 2, Math.min(W - visW / 2, tx));
