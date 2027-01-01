@@ -46,8 +46,13 @@ const slotOf = o => o.q ? (uqKey() === o.q ? 'main' : null) : gearSlotOf(o.k);  
 const gearAt = slot => { const id = PROG.gear.eq[slot], o = id ? PROG.gear.items.find(o => o.id === id) || null : null; return o && o.q && !slotOf(o) ? null : o; };
 const gearOn = () => GEAR_SLOTS.map(gearAt).filter(Boolean);
 const gearIsOn = o => GEAR_SLOTS.some(s => PROG.gear.eq[s] === o.id);
-const gearName = o => o.q ? UNIQ[o.q].n : (o.b ? GEAR_BOSS[o.b].pre : o.t ? GEAR_PRE[o.t] : GEAR_PRE[0]) + ' ' + GEAR_KIND[o.k];
-const gearVal = (o, slot = slotOf(o) || 'main') => o.q ? 80 : Math.round((slot === 'main' ? 6 + 3 * o.t : slot === 'acc' ? 1 + 0.6 * o.t : 3 + 1.6 * o.t) * (GEAR_TRAIT[o.k] && slot !== 'acc' ? 0.88 : 1) * [1, 1.12, 1.25, 1.4][o.r] * (o.t ? 1 : 0.6));   // 위력(%)
+const gearName = o => (o.e ? `+${o.e} ` : '') + gearBase(o), gearBase = o => o.q ? UNIQ[o.q].n : (o.b ? GEAR_BOSS[o.b].pre : o.t ? GEAR_PRE[o.t] : GEAR_PRE[0]) + ' ' + GEAR_KIND[o.k];
+// v12.8 강화(공방): 한 번에 위력 +8%씩(적어도 2), +10까지. 값은 단계·등급·강화 수치가 높을수록 비싸다
+const UP_MAX = 10, canUp = o => ['main', 'sub'].includes(slotOf(o));
+const upCost = (o, e = o.e || 0) => Math.round((12 + 4 * (o.q ? 12 : o.t || 0)) * (e + 1) * [1, 1.1, 1.25, 1.5, 1.8][o.r]), upSpent = o => { let s = 0; for (let i = 0; i < (o.e || 0); i++) s += upCost(o, i); return s; };
+const upBadge = o => o.e ? `<u class="up-n">${dnum('+' + o.e, 2, 'gold')}</u>` : '';
+const gearVal = (o, slot) => { const v = gearVal0(o, slot), e = o.e || 0; return v + Math.max(2 * e, Math.round(v * 0.08 * e)); };
+const gearVal0 = (o, slot = slotOf(o) || 'main') => o.q ? 80 : Math.round((slot === 'main' ? 6 + 3 * o.t : slot === 'acc' ? 1 + 0.6 * o.t : 3 + 1.6 * o.t) * (GEAR_TRAIT[o.k] && slot !== 'acc' ? 0.88 : 1) * [1, 1.12, 1.25, 1.4][o.r] * (o.t ? 1 : 0.6));   // 위력(%)
 const gearPow = () => 1 + (gearOn().reduce((s, o) => s + gearVal(o), 0) + gearRune('might')) / 100;
 const gearRune = k => gearOn().reduce((s, o) => s + (o.u || []).filter(q => q[0] === k).reduce((a, q) => a + q[1], 0) + (!o.q && GEAR_TRAIT[o.k] && GEAR_TRAIT[o.k][0] === k ? gearTrait(o)[1] : 0), 0);
 const gearHas = b => gearOn().some(o => o.b === b);
@@ -64,13 +69,13 @@ function gearRoll(stage) { const J = GEAR_JOB[PROG.job], y = Math.random(), x = 
 function gearRollBoss(stage, grade) { const J = GEAR_JOB[PROG.job], has = PROG.gear.items.some(o => o.b === stage && J[0].includes(o.k)), x = has ? Math.random() : 0; return gearMake(gearPick(x < 0.4 ? J[0] : x < 0.7 ? J[1] : GEAR_ACC), stage, 3, { S: 3, A: 3, B: 2, C: 1 }[grade] || 1, stage); }
 function gearAdd(o) {   // 자리가 없으면 끼지 않은 것 중 가장 약한 것을 상점 값에 판다
   PROG.gear.items.push(o); const slot = slotOf(o); if (slot && !gearAt(slot)) PROG.gear.eq[slot] = o.id;
-  while (PROG.gear.items.length > GEAR_MAX) { const w = PROG.gear.items.filter(q => !gearIsOn(q) && q !== o && !q.q).sort((a, b) => gearScore(a) - gearScore(b))[0]; if (!w) break; gearMelt(w); }
+  while (PROG.gear.items.length > GEAR_MAX) { const w = PROG.gear.items.filter(q => !gearIsOn(q) && q !== o && !q.q && !q.e).sort((a, b) => gearScore(a) - gearScore(b))[0]; if (!w) break; gearMelt(w); }
   saveProg(); return o;
 }
-const meltVal = o => Math.round([6, 12, 24, 50, 150][o.r] * (1 + 0.1 * (o.t || 0)));   // 파는 값(은화)
+const meltVal = o => Math.round([6, 12, 24, 50, 150][o.r] * (1 + 0.1 * (o.t || 0)) + upSpent(o) / 2);   // 파는 값(은화). 강화에 쓴 은화는 절반 돌려받는다
 function gearMelt(o) { if (gearIsOn(o)) return; PROG.gear.items = PROG.gear.items.filter(q => q !== o); coinAdd(meltVal(o)); }
 function gearStart() { if (PROG.job && !PROG.gear.items.length) { const o = gearMake(GEAR_JOB[PROG.job][0][0], 0, 0, 0); o.nw = 0; gearAdd(o); } }   // 빈손으로 내려가지 않게
-const gearWeak = () => PROG.gear.items.filter(o => { if (gearIsOn(o) || o.r >= 3) return false; const s = slotOf(o), e = s && gearAt(s); return !s || e && gearScore(o) < gearScore(e); });
+const gearWeak = () => PROG.gear.items.filter(o => { if (gearIsOn(o) || o.r >= 3 || o.e) return false; const s = slotOf(o), e = s && gearAt(s); return !s || e && gearScore(o) < gearScore(e); });
 
 // ---------------- 그림: smith.js가 벼린 120×120 도트(종결 무기 arms.js, 나머지 arms2.js) ----------------
 const _gearArt = new Map(), _gearUrl = new Map();
@@ -99,8 +104,8 @@ function circleArt() {
 const GV = { sel: null };
 function gearHtml() {
   gearStart(); const L = PROG.gear.items.slice().sort((a, b) => (gearIsOn(b) - gearIsOn(a)) || gearScore(b) - gearScore(a)); let it = L.find(o => o.id === GV.sel) || L[0]; GV.sel = it ? it.id : null;
-  const slot = s => { const o = gearAt(s); return `<button class="gr-slot ${s}${o && it === o ? ' on' : ''}" ${o ? `data-g="${o.id}" style="--rk:${GEAR_RANK[o.r].c}"` : ''}><span class="gr-fr">${o ? gearImg(o, 50) : '<i class="gr-none"></i>'}</span><small>${GEAR_SLOT[s]}</small></button>`; };
-  const cells = L.map(o => `<button class="gr-c${o === it ? ' on' : ''}" data-g="${o.id}" style="--rk:${GEAR_RANK[o.r].c}">${gearImg(o, 56)}${gearIsOn(o) ? '<em>착용</em>' : o.nw ? '<em class="nw">new</em>' : ''}<span>${(o.u || []).map(() => '<i></i>').join('')}</span></button>`).join('');
+  const slot = s => { const o = gearAt(s); return `<button class="gr-slot ${s}${o && it === o ? ' on' : ''}" ${o ? `data-g="${o.id}" style="--rk:${GEAR_RANK[o.r].c}"` : ''}><span class="gr-fr">${o ? gearImg(o, 50) + upBadge(o) : '<i class="gr-none"></i>'}</span><small>${GEAR_SLOT[s]}</small></button>`; };
+  const cells = L.map(o => `<button class="gr-c${o === it ? ' on' : ''}" data-g="${o.id}" style="--rk:${GEAR_RANK[o.r].c}">${gearImg(o, 56)}${upBadge(o)}${gearIsOn(o) ? '<em>착용</em>' : o.nw ? '<em class="nw">new</em>' : ''}<span>${(o.u || []).map(() => '<i></i>').join('')}</span></button>`).join('');
   let det = ''; if (it) { const s = slotOf(it), e = s && gearAt(s), dv = gearVal(it) - (e ? gearVal(e) : 0), on = gearIsOn(it);
     det = `<div class="gr-dh" style="--rk:${GEAR_RANK[it.r].c}"><span class="gr-big">${gearImg(it, 120)}</span><div><b>${gearName(it)}</b><small>${GEAR_RANK[it.r].name} · ${it.q ? `${UNIQ[it.q].t} · ${it.q} 전용` : s ? GEAR_SLOT[s] : '다른 길의 무기'}</small><div class="gr-v">위력 ${dnum('+' + gearVal(it), 2, 'gold')}<span class="sm-dim">%</span>${on || !s ? '' : ` <span class="${dv >= 0 ? 'up' : 'dn'}">${dv >= 0 ? '▲' : '▼'} ${Math.abs(dv)}</span>`}</div></div></div>
       ${it.b ? `<div class="gr-pw">${GEAR_BOSS[it.b].eff}</div>` : ''}${it.q ? `<div class="gr-pw uq">${UNIQ[it.q].e}</div>` : ''}${!it.q && GEAR_TRAIT[it.k] ? `<div class="gr-ru">${runeImg(gearTrait(it)[0])}<b>타고남</b><span>${RUNE[gearTrait(it)[0]].d(gearTrait(it)[1])}</span></div>` : ''}${(it.u || []).map(([k, v]) => `<div class="gr-ru">${runeImg(k)}<b>${RUNE[k].name}</b><span>${RUNE[k].d(v)}</span></div>`).join('')}

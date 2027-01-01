@@ -139,7 +139,7 @@ function renderLoadout() {
       <div class="wk-name"><input class="lo-in" maxlength="12" placeholder="궁극기 이름"><button class="wk-btn lo-rec">추천</button></div>
       <div class="wk-cap">재료 ${loUlt + 1}에 넣을 것</div><div class="wk-tiles">${tiles}</div>${elRow(cur)}`;
   }
-  LO.innerHTML = `<div class="wk${sumJob() && isNecro() ? ' necro' : ''}"><div class="wk-top"><b class="wk-title">공방</b><span class="wk-job">${jobTitle()} · Lv${curLv()}</span>${summonBar()}<button class="wk-btn wk-close">닫기</button></div>
+  LO.innerHTML = `<div class="wk${sumJob() && isNecro() ? ' necro' : ''}"><div class="wk-top">${S.mode === 'town' ? '<button class="inv-tab on">기술</button><button class="inv-tab wk-up">무기 강화</button>' : '<b class="wk-title">공방</b>'}<span class="wk-job">${jobTitle()} · Lv${curLv()}</span>${summonBar()}<button class="wk-btn wk-close">닫기</button></div>
     <div class="wk-body"><div class="wk-left">${rows}</div><div class="wk-right">${ed}</div></div></div>`;
   LO.querySelectorAll('[data-ic]').forEach(el => { const [sh, e, z] = el.dataset.ic.split(','); el.appendChild(iconCanvas(sh, [e], +z)); });
   LO.querySelectorAll('[data-ult]').forEach(el => { const u = ultParts(); el.appendChild(iconCanvas(u.icon, u.els, 26)); });
@@ -157,7 +157,7 @@ function renderLoadout() {
     else if (isU) loUlt = Math.min(2, loUlt + 1);
     re(); });
   LO.querySelectorAll('[data-el]').forEach(b => b.onclick = () => { (isU ? ul[loUlt] : sk[F])[1] = b.dataset.el; re(); });
-  LO.querySelector('.wk-close').onclick = closeLoadout;
+  LO.querySelector('.wk-close').onclick = closeLoadout; const up = LO.querySelector('.wk-up'); if (up) up.onclick = () => { closeLoadout(); openForge(); };
   const cv = LO.querySelector('.wk-cv');
   if (cv) { const W = cv.clientWidth || 300, H = cv.clientHeight || 70; cv.width = W * 2; cv.height = H * 2; const g = cv.getContext('2d'), t0 = performance.now();
     const loop = () => { if (!cv.isConnected || LO.style.display === 'none') return; g.setTransform(2, 0, 0, 2, 0, 0); try { forgePreview(g, W, H, (performance.now() - t0) / 1000); } catch (e) {} requestAnimationFrame(loop); };
