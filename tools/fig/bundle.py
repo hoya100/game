@@ -24,6 +24,8 @@ h=re.sub(r'<script src="([\w.]+\.js(?:\?[^"]*)?)"></script>',js,h)
 assert not re.search(r'<script src="(?!http)',h), re.findall(r'<script src="[^"]*',h)
 fs={f[:-5]:open(R+'fig/'+f,'rb').read() for f in os.listdir(R+'fig')}
 T=lambda n:n.replace('_h','')
+import base64
+snd='<script>\nwindow.SNDIN = {'+','.join(f'"{f}":"{base64.b64encode(open(R+"snd/"+f,"rb").read()).decode()}"' for f in sorted(os.listdir(R+'snd')))+'};\n</script>\n'   # 소리도 안에 넣는다
 base='mage knight rogue summoner'.split()
 def pri(n):
     t=T(n)
@@ -35,14 +37,14 @@ def pri(n):
     if t[-1]=='5': return 6
     return 4
 SUB=set(re.findall(r"id: '(\w+)'",re.search(r'const SUBS = \{(.*?)\n\};',open(R+'data.js').read(),re.S)[1]))
-lim=16*1024*1024-60000-len(h.encode()); I={}; out=[]
+lim=16*1024*1024-60000-len(h.encode())-len(snd); I={}; out=[]
 for n in sorted(fs,key=lambda n:(pri(n),T(n),n)):
     e=enc(fs[n]); 
     if len(e)+20<lim: I[n]=e; lim-=len(e)+20
     else: out.append(n)
 figin='<script>\nwindow.FIGIN = {\n'+',\n'.join(f'{n}: "{e}"' for n,e in I.items())+'\n};\n</script>\n'
 assert '</' not in figin[10:-12] and '<!--' not in figin
-i=h.index('<script>\n'); h=h[:i]+figin+h[i:]
+i=h.index('<script>\n'); h=h[:i]+snd+figin+h[i:]
 shutil.rmtree(O,ignore_errors=True); os.makedirs(O+'fig')
 open(O+'index.html','w').write(h)
 for n in out: shutil.copy(R+'fig/'+n+'.webp',O+'fig/')
