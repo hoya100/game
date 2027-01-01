@@ -62,13 +62,13 @@ const gearPick = L => L[Math.floor(Math.random() * L.length)];
 function gearRoll(stage) { const J = GEAR_JOB[PROG.job], y = Math.random(), x = Math.random(), r = x < 0.62 ? 0 : x < 0.92 ? 1 : 2; return y < 0.24 ? gearMake(gearPick(GEAR_ACC), stage, r, r + 1) : gearMake(gearPick(J[y < 0.7 ? 0 : 1]), stage, r, r); }   // 장신구는 룬이 하나 더
 // 보스: 늘 내 직업의 이름 있는 무기. 잘 싸울수록(등급) 룬이 많다. 처음엔 주 무기, 다음부터는 섞여 나온다
 function gearRollBoss(stage, grade) { const J = GEAR_JOB[PROG.job], has = PROG.gear.items.some(o => o.b === stage && J[0].includes(o.k)), x = has ? Math.random() : 0; return gearMake(gearPick(x < 0.4 ? J[0] : x < 0.7 ? J[1] : GEAR_ACC), stage, 3, { S: 3, A: 3, B: 2, C: 1 }[grade] || 1, stage); }
-function gearAdd(o) {   // 자리가 없으면 끼지 않은 것 중 가장 약한 것을 쇳조각으로 녹인다
+function gearAdd(o) {   // 자리가 없으면 끼지 않은 것 중 가장 약한 것을 상점 값에 판다
   PROG.gear.items.push(o); const slot = slotOf(o); if (slot && !gearAt(slot)) PROG.gear.eq[slot] = o.id;
   while (PROG.gear.items.length > GEAR_MAX) { const w = PROG.gear.items.filter(q => !gearIsOn(q) && q !== o && !q.q).sort((a, b) => gearScore(a) - gearScore(b))[0]; if (!w) break; gearMelt(w); }
   saveProg(); return o;
 }
-const meltVal = o => [1, 2, 3, 5, 20][o.r];
-function gearMelt(o) { if (gearIsOn(o)) return; PROG.gear.items = PROG.gear.items.filter(q => q !== o); PROG.mats.iron = (PROG.mats.iron || 0) + meltVal(o); }
+const meltVal = o => Math.round([6, 12, 24, 50, 150][o.r] * (1 + 0.1 * (o.t || 0)));   // 파는 값(은화)
+function gearMelt(o) { if (gearIsOn(o)) return; PROG.gear.items = PROG.gear.items.filter(q => q !== o); coinAdd(meltVal(o)); }
 function gearStart() { if (PROG.job && !PROG.gear.items.length) { const o = gearMake(GEAR_JOB[PROG.job][0][0], 0, 0, 0); o.nw = 0; gearAdd(o); } }   // 빈손으로 내려가지 않게
 const gearWeak = () => PROG.gear.items.filter(o => { if (gearIsOn(o) || o.r >= 3) return false; const s = slotOf(o), e = s && gearAt(s); return !s || e && gearScore(o) < gearScore(e); });
 
@@ -105,12 +105,12 @@ function gearHtml() {
     det = `<div class="gr-dh" style="--rk:${GEAR_RANK[it.r].c}"><span class="gr-big">${gearImg(it, 120)}</span><div><b>${gearName(it)}</b><small>${GEAR_RANK[it.r].name} · ${it.q ? `${UNIQ[it.q].t} · ${it.q} 전용` : s ? GEAR_SLOT[s] : '다른 길의 무기'}</small><div class="gr-v">위력 ${dnum('+' + gearVal(it), 2, 'gold')}<span class="sm-dim">%</span>${on || !s ? '' : ` <span class="${dv >= 0 ? 'up' : 'dn'}">${dv >= 0 ? '▲' : '▼'} ${Math.abs(dv)}</span>`}</div></div></div>
       ${it.b ? `<div class="gr-pw">${GEAR_BOSS[it.b].eff}</div>` : ''}${it.q ? `<div class="gr-pw uq">${UNIQ[it.q].e}</div>` : ''}${!it.q && GEAR_TRAIT[it.k] ? `<div class="gr-ru">${runeImg(gearTrait(it)[0])}<b>타고남</b><span>${RUNE[gearTrait(it)[0]].d(gearTrait(it)[1])}</span></div>` : ''}${(it.u || []).map(([k, v]) => `<div class="gr-ru">${runeImg(k)}<b>${RUNE[k].name}</b><span>${RUNE[k].d(v)}</span></div>`).join('')}
       <p>${it.q ? UNIQ[it.q].d : it.b ? GEAR_BOSS[it.b].desc : it.u && it.u.length ? '누군가 새겨 둔 룬이 아직 희미하게 빛난다.' : '새겨진 것이 없다. 그래도 빈손보다는 낫다.'}</p>
-      <div class="inv-acts">${on ? '<button class="sm-item" disabled>쥐고 있다</button>' : `${s ? '<button class="sm-item t-go" data-ga="wear">쥔다</button>' : ''}${it.q ? '' : `<button class="sm-item" data-ga="melt">녹인다 <small>쇳조각 ${meltVal(it)}</small></button>`}`}</div>`; }
+      <div class="inv-acts">${on ? '<button class="sm-item" disabled>쥐고 있다</button>' : `${s ? '<button class="sm-item t-go" data-ga="wear">쥔다</button>' : ''}${it.q ? '' : `<button class="sm-item" data-ga="melt">판다 <small>은화 ${meltVal(it)}</small></button>`}`}</div>`; }
   const wk = gearWeak(), best = GEAR_SLOTS.some(s => { const e = gearAt(s); return PROG.gear.items.some(o => slotOf(o) === s && (!e || gearScore(o) > gearScore(e))); });
   return `<div class="gr"><div class="gr-l"><div class="gr-dolls"><img class="gr-px gr-cir" alt="" src="${artUrl('circle', circleArt)}"><canvas class="gr-doll" width="400" height="330"></canvas>${slot('main')}${slot('sub')}${slot('acc')}</div>
       <div class="gr-nm"><b>${esc(PROG.name || '이름 없는 자')}</b><small>${lvLine()}</small></div>
       <div class="gr-st"><span>장비 위력</span>${dnum('+' + Math.round((gearPow() - 1) * 100), 2, 'gold')}<span>최대 체력</span>${dnum(maxHp(), 2)}</div></div>
-    <div class="gr-m"><div class="gr-g">${cells}</div><div class="gr-b"><button class="sm-item" data-ga="best" ${best ? '' : 'disabled'}>좋은 것으로 쥔다</button><button class="sm-item" data-ga="weak" ${wk.length ? '' : 'disabled'}>약한 것 녹이기${wk.length ? ` <small>${wk.length}</small>` : ''}</button></div></div>
+    <div class="gr-m"><div class="gr-g">${cells}</div><div class="gr-b"><button class="sm-item" data-ga="best" ${best ? '' : 'disabled'}>좋은 것으로 쥔다</button><button class="sm-item" data-ga="weak" ${wk.length ? '' : 'disabled'}>약한 것 팔기${wk.length ? ` <small>${wk.length}</small>` : ''}</button></div></div>
     <div class="gr-d">${det}</div></div>`;
 }
 function gearWear(o) { const s = slotOf(o); if (!s) return; PROG.gear.eq[s] = o.id; o.nw = 0; }
@@ -119,8 +119,8 @@ function gearBind(M) {
   const dl = M.querySelector('.gr-doll'); if (dl) figPortrait(dl);   // 지금 직업·이명의 모습이 숨 쉬며 서 있다
   M.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { GV.sel = +b.dataset.g; const o = PROG.gear.items.find(q => q.id === GV.sel); if (o && o.nw) { o.nw = 0; saveProg(); } const y = M.querySelector('.gr-g').scrollTop; openInv(); const q = document.querySelector('.gr-g'); if (q) q.scrollTop = y; });
   M.querySelectorAll('[data-ga]').forEach(b => b.onclick = () => { const a = b.dataset.ga, it = PROG.gear.items.find(q => q.id === GV.sel);
-    if (a === 'wear' && it) { gearWear(it); SND.play('level'); } if (a === 'melt' && it) { gearMelt(it); GV.sel = null; SND.play('fire'); }
+    if (a === 'wear' && it) { gearWear(it); SND.play('level'); } if (a === 'melt' && it) { gearMelt(it); GV.sel = null; SND.play('pickup'); }
     if (a === 'best') { for (const s of GEAR_SLOTS) { const o = PROG.gear.items.filter(q => slotOf(q) === s).sort((x, y) => gearScore(y) - gearScore(x))[0]; if (o) gearWear(o); } GV.sel = PROG.gear.eq.main; SND.play('level'); }
-    if (a === 'weak') { gearWeak().forEach(gearMelt); SND.play('fire'); }
+    if (a === 'weak') { gearWeak().forEach(gearMelt); SND.play('pickup'); }
     gearRefresh(); openInv(); });
 }

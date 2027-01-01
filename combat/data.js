@@ -110,17 +110,24 @@ const CRYPT_BOSS = [
   '#..................#',
   '####################',
 ];
-// 마을(지하 야영지): F 공방, G 던전 입구(누르면 던전 선택창), H 직업 사원
+// 마을(지하 야영지): F 공방, G 던전 입구(누르면 던전 선택창), H 직업 사원, M 상점. 건물은 5칸 너비
 const TOWN_MAP = [
   '#########G##########',
   '#..................#',
   '#..................#',
-  '#..xxx.........xxx.#',
-  '#..xFx.........xHx.#',
+  '#..................#',
+  '#xxxxx........xxxxx#',
+  '#xxxxx........xxxxx#',
+  '#xxFxx........xxHxx#',
+  '#..................#',
   '#..................#',
   '#.........C........#',
   '#..................#',
-  '#..P............P..#',
+  '#..................#',
+  '#xxxxx.............#',
+  '#xxxxx.........P...#',
+  '#xxMxx.............#',
+  '#..................#',
   '#..................#',
   '####################',
 ];
@@ -135,10 +142,10 @@ const DUNGEONS = {
        { map: CRYPT_REST, rest: true },
        { map: CRYPT_BOSS, boss: true } ] };
 const DUNGEON = DUNGEONS[1];
-const SPOTS = { F: { id: 'forge', name: '공방', act: '공방' }, G: { id: 'gate', name: '던전 입구', act: '내려가기' }, H: { id: 'shrine', name: '사원', act: '사원' },
+const SPOTS = { F: { id: 'forge', name: '공방', act: '공방' }, G: { id: 'gate', name: '던전 입구', act: '내려가기' }, H: { id: 'shrine', name: '사원', act: '사원' }, M: { id: 'shop', name: '상점', act: '상점' },
   C: { id: 'fire', name: '화톳불', act: '화톳불' } };
 // 시점: 살짝 비스듬히 내려다보는 3/4 시점(2D). K = 바닥 세로 압축, zoom = 방 전체 맞춤 대비 확대, wallH = 벽 높이(px)
-const VIEW = { K: 0.7, zoom: 1.35, dungeon: 0.82, boss: 0.72,   // v10 던전은 카메라가 더 물러나 기술이 다 보인다
+const VIEW = { K: 0.7, zoom: 1.35, town: 0.88, dungeon: 0.82, boss: 0.72,   // v10 던전은 카메라가 더 물러나 기술이 다 보인다
   wallH: 46, lipH: 14, pillarH: 70 };
 const CFG = {
   player: { hp: 100, speed: 175, size: 26 },
@@ -377,7 +384,8 @@ const JOB_CFG = { maxLv: 30, xpPer: lv => Math.round(90 + 9 * Math.pow(lv, 1.5))
 let PROG = (() => { try { const v = JSON.parse(localStorage.getItem('combat_prog_v2')); if (v && v.xp) { v.train = v.train || {};
   for (const j in v.train) { const t = v.train[j]; if (!(SUBS[j] || []).some(o => o.id === t[5])) delete t[5]; for (const l of [10, 15]) if (t[l] === 'c') delete t[l]; }   // 옛 저장(단련 a/b·옛 전직 c) 정리
   return v; } } catch (e) {} return { job: null, xp: {}, train: {} }; })();
-PROG.mats = PROG.mats || {}; PROG.relics = PROG.relics || []; PROG.flaskLv = PROG.flaskLv || 0; PROG.scrolls = PROG.scrolls || []; PROG.chests = PROG.chests || []; PROG.lit = PROG.lit || []; PROG.flask = PROG.flask || 0; PROG.mix = PROG.mix || {}; PROG.frags = PROG.frags || []; PROG.alias = PROG.alias || {}; PROG.trueName = PROG.trueName || {};   // 가진 전직서(2단 직업 id), 직업별 섞은 상대   // 처음엔 직업 없음 → 시작할 때 고름
+PROG.mats = PROG.mats || {}; if (PROG.mats.iron) { PROG.mats.coin = (PROG.mats.coin || 0) + PROG.mats.iron * 8; delete PROG.mats.iron; }   // v12.6 쇳조각 → 빛바랜 은화(한 조각 = 8닢)
+ PROG.relics = PROG.relics || []; PROG.flaskLv = PROG.flaskLv || 0; PROG.scrolls = PROG.scrolls || []; PROG.chests = PROG.chests || []; PROG.lit = PROG.lit || []; PROG.flask = PROG.flask || 0; PROG.mix = PROG.mix || {}; PROG.frags = PROG.frags || []; PROG.alias = PROG.alias || {}; PROG.trueName = PROG.trueName || {};   // 가진 전직서(2단 직업 id), 직업별 섞은 상대   // 처음엔 직업 없음 → 시작할 때 고름
 if (!PROG.v10) {   // v10 레벨 곡선이 바뀜: 예전 레벨에서 열어 둔 것을 잃지 않게 새 레벨로 옮긴다
   const MAP = [0, 1, 3, 5, 8, 10, 12, 14, 17, 20, 23, 24, 26, 27, 28, 30];
   for (const j in PROG.xp) { let xp = PROG.xp[j] || 0, lv = 1; while (lv < 15 && xp >= 25 * lv) { xp -= 25 * lv; lv++; } let n = 0; for (let l = 1; l < MAP[lv]; l++) n += JOB_CFG.xpPer(l); PROG.xp[j] = n; }
@@ -389,7 +397,7 @@ let PREF = (() => { try { return Object.assign({ sound: true, vol: 2, music: 2, 
 function savePref() { try { localStorage.setItem('combat_pref_v1', JSON.stringify(PREF)); } catch (e) {} }
 const potMax = () => CFG.potion.max + (PROG.flask || 0);   // 숨은 상자의 약병 조각으로 늘어난다
 
-// v6.2: 몹이 떨군 것 — 재료(쇳조각: 화톳불에서 약병을 데운다)와 유물(지니기만 해도 드는 작은 힘)
+// v6.2: 몹이 떨군 것 — 빛바랜 은화(상점·약병 데우기)와 유물(지니기만 해도 드는 작은 힘)
 const RELICS = {
   // 공용(몹이 떨군다)
   ring:   { name: '녹슨 고리', desc: '파수꾼의 사슬에서 떨어져 나온 고리. 쥐고 있으면 몸이 조금 무거워지고, 조금 단단해진다.', eff: '최대 체력 +10' },
@@ -431,5 +439,6 @@ const relicTaken = () => uqTaken() * (hasRelic('cloth') ? 0.94 : 1) * (hasRelic(
 const foeMul = e => { const q = e.hp / e.maxHp; return (e.kind === 'boss' ? 1 + gearRune('giant') / 100 : 1) * (q < 0.5 ? 1 + gearRune('cruel') / 100 : 1) * (q < 0.3 && hasRelic('chisel') ? 1.15 : 1) * (e.onFire > 0 && hasRelic('cinder') ? 1.12 : 1) * uqFoe(e); };   // v11.9 맞는 적에 따라
 const gearFind = () => 1 + gearRune('luck') / 100 + (hasRelic('coin') ? 0.25 : 0);
 const relicDmg = () => uqDmg() * (hasRelic('crown') ? 1.08 : 1) * (S.p.hp <= S.p.maxHp / 2 ? 1 + gearRune('stand') / 100 : 1) * (hasRelic('bead') && S.p.hp <= S.p.maxHp / 2 ? 1.1 : 1) * (hasRelic('sheath') && S.p.dodgeAge < 1 ? 1.12 : 1) * (gearHas(4) && S.p.dodgeAge < 1 ? 1.15 : 1);
-const FLASK_COST = [3, 5, 8, 12, 16], FLASK_STEP = 8;   // 약병 데우기: 쇳조각 비용(단계별), 단계마다 회복량 +8
+const COIN = '빛바랜 은화', coins = () => PROG.mats.coin || 0, coinAdd = n => { PROG.mats.coin = coins() + n; };
+const FLASK_COST = [25, 40, 65, 100, 130], FLASK_STEP = 8;   // 약병 데우기: 은화 비용(단계별), 단계마다 회복량 +8
 const potHeal = () => (hasRelic('bandage') ? 8 : 0) + CFG.potion.heal + FLASK_STEP * (PROG.flaskLv || 0);

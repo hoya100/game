@@ -222,7 +222,10 @@
   .bag-ic.shard { background: linear-gradient(135deg, #cfe6ff, #6a8ab0); clip-path: polygon(40% 0, 90% 30%, 60% 100%, 10% 70%); width: 22px; }
   .bag-ic.scroll { background: linear-gradient(90deg, #8a7450, #d8c79c 20%, #c9b688 80%, #8a7450); width: 28px; height: 20px; border-radius: 3px; box-shadow: inset 0 0 0 1px #5a4a2c; }
   .bag-ic.frag { background: linear-gradient(160deg, #f2e6c4, #8a7c5c); clip-path: polygon(50% 0, 100% 40%, 75% 100%, 20% 85%, 0 30%); filter: drop-shadow(0 0 4px rgba(242,230,196,0.5)); }
-  .bag-ic.iron { background: linear-gradient(150deg, #9aa0ac, #4a4a52 60%, #6a4a32); clip-path: polygon(15% 20%, 70% 0, 100% 45%, 80% 95%, 25% 85%, 0 50%); width: 24px; height: 22px; }
+  .bag-ic.coin { width: 24px; height: 24px; border-radius: 50%; background: radial-gradient(circle at 50% 50%, #77757c 0 4px, transparent 5px), radial-gradient(circle at 35% 30%, #d6d8e0, #8b8a94 60%, #4c4a52); box-shadow: inset 0 0 0 2px #5c5a62, 0 0 5px rgba(210,214,230,0.35); }
+  .sp-have { margin-left: auto; display: flex; align-items: center; gap: 8px; padding-right: 12px; } .sp-have .bag-ic { transform: scale(.8); } .inv-top .sp-have + .inv-x { margin-left: 0; }
+  .sp-c { height: 78px !important; flex-direction: column; gap: 3px; border-color: color-mix(in srgb, var(--rk, #4a3f2a) 60%, #1a160f) !important; } .sp-c.on { border-color: #f2e6c4 !important; } .sp-c small { line-height: 1; } .sp-c.sold { opacity: .32; } .sp-c .bag-rl { width: 42px; height: 42px; } .sp-grid { grid-template-columns: repeat(auto-fill, 64px) !important; }
+  .sp-pr { display: flex; align-items: center; gap: 8px; margin-top: 2px; } .sp-pr .bag-ic { transform: scale(.7); } .sp-d .gr-dh, .sp-d .gr-ru, .sp-d .gr-pw { flex: none; }
   .bag-ic.relic { border: 3px solid #b8964a; border-radius: 50%; width: 16px; height: 16px; background: radial-gradient(circle, #ffd88a 0 2px, #3a2c18 3px); box-shadow: 0 0 7px rgba(255,216,138,0.55); }
   .bag-ic.relic.boss { border-color: #c8c8d4; background: radial-gradient(circle, #e8eaf6 0 2px, #22222a 3px); box-shadow: 0 0 8px rgba(200,210,255,0.55); }
   .bag-ic.title { border: 2px solid #c9ab6b; border-radius: 50%; width: 20px; height: 20px; box-shadow: 0 0 6px rgba(201,171,107,0.5); }
@@ -356,40 +359,41 @@
 <div id="shrine"></div>
 <div id="menu"></div>
 <div id="rotate">폰을 가로로 돌려 주세요</div>
-<script src="data.js?v=12.5"></script>
-<script src="smith.js?v=12.5"></script>
-<script src="arms.js?v=12.5"></script>
-<script src="arms2.js?v=12.5"></script>
-<script src="gear.js?v=12.5"></script>
-<script src="items.js?v=12.5"></script>
-<script src="uniq.js?v=12.5"></script>
-<script src="audio.js?v=12.5"></script>
-<script src="music.js?v=12.5"></script>
-<script src="pixel.js?v=12.5"></script>
-<script src="art.js?v=12.5"></script>
-<script src="fx.js?v=12.5"></script>
-<script src="game.js?v=12.5"></script>
-<script src="skills.js?v=12.5"></script>
-<script src="jobskills.js?v=12.5"></script>
-<script src="verbs.js?v=12.5"></script>
-<script src="summon.js?v=12.5"></script>
-<script src="fx2.js?v=12.5"></script>
-<script src="fx3.js?v=12.5"></script>
-<script src="hud.js?v=12.5"></script>
-<script src="stages.js?v=12.5"></script>
-<script src="cave.js?v=12.5"></script>
-<script src="wide.js?v=12.5"></script>
-<script src="screens.js?v=12.5"></script>
-<script src="lore.js?v=12.5"></script>
-<script src="tells.js?v=12.5"></script>
-<script src="record.js?v=12.5"></script>
-<script src="figdata.js?v=12.5"></script>
-<script src="tall.js?v=12.5"></script>
-<script src="figs.js?v=12.5"></script>
-<script src="held.js?v=12.5"></script>
-<script src="dun.js?v=12.5"></script>
-<script src="bossfx.js?v=12.5"></script>
-<script src="skillfx.js?v=12.5"></script>
-<script src="inv.js?v=12.5"></script>
+<script src="data.js?v=12.6"></script>
+<script src="smith.js?v=12.6"></script>
+<script src="arms.js?v=12.6"></script>
+<script src="arms2.js?v=12.6"></script>
+<script src="gear.js?v=12.6"></script>
+<script src="items.js?v=12.6"></script>
+<script src="uniq.js?v=12.6"></script>
+<script src="audio.js?v=12.6"></script>
+<script src="music.js?v=12.6"></script>
+<script src="pixel.js?v=12.6"></script>
+<script src="art.js?v=12.6"></script>
+<script src="fx.js?v=12.6"></script>
+<script src="game.js?v=12.6"></script>
+<script src="skills.js?v=12.6"></script>
+<script src="jobskills.js?v=12.6"></script>
+<script src="verbs.js?v=12.6"></script>
+<script src="summon.js?v=12.6"></script>
+<script src="fx2.js?v=12.6"></script>
+<script src="fx3.js?v=12.6"></script>
+<script src="hud.js?v=12.6"></script>
+<script src="stages.js?v=12.6"></script>
+<script src="cave.js?v=12.6"></script>
+<script src="wide.js?v=12.6"></script>
+<script src="screens.js?v=12.6"></script>
+<script src="lore.js?v=12.6"></script>
+<script src="tells.js?v=12.6"></script>
+<script src="record.js?v=12.6"></script>
+<script src="figdata.js?v=12.6"></script>
+<script src="tall.js?v=12.6"></script>
+<script src="figs.js?v=12.6"></script>
+<script src="held.js?v=12.6"></script>
+<script src="dun.js?v=12.6"></script>
+<script src="bossfx.js?v=12.6"></script>
+<script src="skillfx.js?v=12.6"></script>
+<script src="inv.js?v=12.6"></script>
+<script src="shop.js?v=12.6"></script>
 </body>
 </html>
