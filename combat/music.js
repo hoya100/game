@@ -176,12 +176,15 @@ const MUS = (() => {
     for (const [q, c] of [[o, 0.997], [o2, 1.004]]) { q.type = 'sawtooth'; q.frequency.setValueAtTime(mtof(from || n) * c, t); q.frequency.linearRampToValueAtTime(f * c, t + 0.08); lg.connect(q.frequency); q.connect(fl); q.start(t); q.stop(t + d + 0.25); } l.start(t); l.stop(t + d + 0.25);
     fl.connect(bd); bd.connect(g); g.connect(dest); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(peak * 0.7, t + 0.05); g.gain.linearRampToValueAtTime(peak, t + d * 0.7); g.gain.linearRampToValueAtTime(0.0001, t + d + 0.18); }
 
-  // 암흑신도 「심연의 미사」: 진노의 날(옛 성가)의 걸음을 반음 낮춰 온 회중이 외친다. 한 음절마다 오르간이 통째로 눌린다
-  const MASS = [[[53, 'i', [38, 50, 53, 57]], [51, 'e', [43, 50, 55, 58]], [53, 'a', [38, 50, 53, 57]], [50, 'e', [38, 50, 53, 57]]], [[51, 'o', [36, 48, 51, 55]], [48, 'a', [36, 48, 51, 55]], [50, 'i', [38, 50, 53, 57]], [50, 'a', [38, 50, 54, 57]]], [[53, 'a', [34, 50, 53, 58]], [53, 'o', [34, 50, 53, 58]], [55, 'e', [39, 51, 55, 58]], [51, 'u', [39, 51, 55, 58]]], [[50, 'o', [43, 50, 55, 58]], [48, 'a', [36, 48, 51, 55]], [51, 'i', [39, 51, 55, 58]], [50, 'a', [38, 50, 54, 57]]]];
-  function hymnBar(dest, t, B) { const g = drive(dest, 1.5, 0.5); organ(g, [26, 38], t, 2.85, 0.16, 0.02, 0.2); toll(g, B % 2 ? 45 : 38, t, 0.3, 5); taiko(g, t, 0.75); taiko(g, t + 1.5, 0.5); if (B === 3) beat([2.25, 2.44, 2.62, 2.81], (a, i) => taiko(g, t + a, 0.3 + i * 0.1));
-    beat(MASS[B], ([n, v, ch], i) => { const a = t + i * 0.75; choir(g, [n, n - 12], a, 0.66, v, 0.34); choir(g, [n + 7], a, 0.66, v, B > 1 ? 0.2 : 0.12); organ(g, ch, a, 0.68, 0.11, 0.015, 0.14); if (B > 1) { choir(g, [n + 12], a, 0.7, v, 0.16); organ(g, [n + 24], a, 0.68, 0.05); } });
-    if (B === 2) sing(g, [mtof(77), mtof(77) * 1.006], t + 0.4, 2.5, 'a', 0.09, mtof(74)); if (B === 3) sing(g, [mtof(75), mtof(75) * 1.006], t, 2.9, 'a', 0.1, mtof(77)); }
-
+  // 암흑신도 「심연의 찬송」
+  const HYMN = [[[50, 'e'], [50, 'i'], [53, 'o'], [51, 'u'], [50, 'u']], [[53, 'o'], [55, 'e'], [57, 'a'], [55, 'i'], [53, 'e']], [[58, 'o'], [57, 'u'], [55, 'o'], [53, 'e'], [55, 'a']], [[53, 'a'], [51, 'i'], [50, 'e'], [48, 'o'], [50, 'a']]];
+  function hymnBar(dest, t, B) { const g = ac.createBiquadFilter(); g.type = 'lowpass'; g.frequency.value = 1800; g.Q.value = 0.4; g.connect(dest);   // 사용자가 고른 첫 찬송 그대로: 어두운 음색도 같게, 크기만 키운다
+    const L = HYMN[B]; let at = t, pv = 0;
+    L.forEach(([n, v], i) => { const d = i === 4 ? 1 : 0.5, f = mtof(n); sing(g, [f, f, f, f / 2], at, d, v, 0.2, pv); sing(g, [f * 1.5, f * 1.5], at, d, v, B ? 0.085 : 0.05, pv * 1.5); pv = f; at += d; });
+    if (B > 1) { sing(g, [mtof(B === 2 ? 74 : 70)], t + 0.5, 1.4, 'a', 0.035); sing(g, [mtof(B === 2 ? 75 : 69)], t + 1.95, 1.05, 'a', 0.035, mtof(B === 2 ? 74 : 70)); }   // 위에서 우는 한 목소리
+    for (const [n, k] of [[26, 0.05], [38, 0.045], [45, 0.02]]) voice(g, 'sawtooth', mtof(n), t, 0.25, 2.4, 0.5, k, 420, 5);   // 바닥의 오르간
+    [[0.5, 1], [1, 0.8], [1.19, 0.4], [2, 0.3], [2.74, 0.15]].forEach(([r, k]) => pluck(g, mtof(50) * r, t, 0.05 * k, 3.4)); for (let i = 0; i < 6; i++) drum(g, t + i * 0.5, i % 2 ? 0.07 : 0.15);
+  }
   // 혈마도사 「붉은 달의 왈츠」: 피에 취한 무도회. 미친 듯 구르는 오르간과 쳄발로, 세 박자마다 터지는 합창
   const WALTZ = [[[43, [55, 58, 62]], [42, [54, 57, 62]]], [[36, [55, 60, 63]], [38, [54, 60, 62]]], [[39, [55, 58, 63]], [36, [55, 60, 67]]], [[33, [57, 60, 63]], [38, [57, 62, 66]]]], REEL = [[[0, 74, 2], [2, 75, 1], [3, 74, 1.5], [4.5, 72, 0.5], [5, 69, 1]], [[0, 75, 2], [2, 79, 1], [3, 78, 2], [5, 81, 1]], [[0, 82, 2], [2, 79, 1], [3, 75, 1], [4, 79, 1], [5, 84, 1]], [[0, 84, 1.5], [1.5, 82, 0.5], [2, 81, 1], [3, 78, 1], [4, 81, 1], [5, 86, 1]]];
   function moonBar(dest, t, B) { const g = drive(dest, 1.5, 0.5); let last = REEL[(B + 3) % 4].at(-1)[1];
@@ -209,7 +212,7 @@ const MUS = (() => {
     beat([[0.3, 73, 0.1], [1.3, 76, 0.1], [2.3, 72, 0.1], [3.2, 79, 0.11], [3.9, 80, 0.12]], ([a, n, p]) => { const f = mtof(n); sing(g, [f, f * 0.993, f * 1.007], t + a, 4.9 - a, n > 78 ? 'a' : 'u', p); }); voice(g, 'sawtooth', mtof(25), t, 0.1, 4.6, 0.2, 0.16, 380, 9);
     const sw = ac.createGain(); sw.gain.setValueAtTime(0.0001, t + 2.6); sw.gain.exponentialRampToValueAtTime(1, t + 4.9); sw.gain.linearRampToValueAtTime(0.0001, t + 5.02); sw.connect(g); brass(sw, [25, 37, 38, 44], t + 2.6, 2.4, 0.3, 1900, 2.1); choir(sw, [61, 62, 68], t + 2.6, 2.4, 'a', 0.2); hiss(sw, t + 2.6, 'highpass', 1500, 0.5, 2.3, 0.1, 1.6); }
   // 진명의 힘마다 하나씩: [메아리, 한 마디(초), 연주, 마디 수, 크기]. 한 절이 힘이 이어지는 시간과 같다. 힘이 켜진 동안은 음악이 싸움을 덮는다
-  const TRU = { hymn: [0.7, 3, hymnBar, 4, 1.3], redmoon: [0.5, 3, moonBar, 4, 1.5], citadel: [0.6, 3, fortBar, 4, 1.35], still: [0.6, 5, stillBar, 1, 1.45] };
+  const TRU = { hymn: [0.95, 3, hymnBar, 4, 3.4], redmoon: [0.5, 3, moonBar, 4, 1.5], citadel: [0.6, 3, fortBar, 4, 1.35], still: [0.6, 5, stillBar, 1, 1.45] };
   const truth = k => () => { const [wet, D, fn, M] = TRU[k]; return track(wet, T => { T.sched = (t0, t1) => { while (T.next < t1) { const B = T.step % M; chunk(T, k + B, T.next, D, (g, t) => fn(g, t, B)); T.next += D; T.step++; } }; }, loud); };
   const MAKE = { town, dungeon, boss }; for (const k in TRU) MAKE[k] = truth(k);
 
