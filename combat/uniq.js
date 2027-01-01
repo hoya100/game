@@ -143,4 +143,4 @@ function uqKill(e) { if (!e || e.kind === 'boss') return; const u = uqS(), ill =
   if (ill && uqOn('역병의사') && S.t - (u.pop || -9) > 0.15) { u.pop = S.t; burst(e.x, e.y, 90, uqPow(14), ['plague']); } }
 function uqBlock() { const u = uqS(), p = S.p; if (!uqOn('빙벽기사') || S.t - u.wall < 7) return false; u.wall = S.t; p.hurt = 0.3; SND.play('block'); burst(p.x, p.y, 95, uqPow(16), ['ice']); S.edge = { kind: 'just', t: 0.3, max: 0.3 }; return true; }
 function uqHurt() { const u = uqS(), p = S.p; if (uqOn('야만전사')) u.hurtT = S.t; if (uqOn('거인기사') && S.t - u.quake > 4 && p.hp > 0) { u.quake = S.t; burst(p.x, p.y, 110, uqPow(30), ['earth']); S.shake = Math.max(S.shake, 9); } }
-function uqCast() { if (uqOn('폭풍술사')) for (const e of uqAim(3, 460)) uqBolt(e, 55, 18, 'bolt', ['wind']); }   // 기술을 쓸 때마다
+function uqCast() { if (uqOn('폭풍술사')) for (const e of uqAim(3, 460)) uqBolt(e, 50, 9, 'bolt', ['wind']); }   // 기술을 쓸 때마다
