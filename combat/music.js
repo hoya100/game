@@ -8,17 +8,17 @@ const MUS = (() => {
   const LV = { 0: 0, 1: 0.5, 2: 1 };   // PREF.music 단계
   const BASE = 0.55;                    // 보통일 때 음악 전체 배율(아래 각 소리 크기에 곱함)
   const level = () => (LV[PREF.music ?? 2] ?? 1) * BASE;
-  let ac = null, bus = null, duckG = null, rv = null, noiseBuf = null, timer = null;
+  let ac = null, bus = null, loud = null, duckG = null, rv = null, noiseBuf = null, timer = null;
   let duckT = -9, duckK = 1, cur = null, curName = null, errN = 0, lastErr = '';
   const mtof = n => 440 * Math.pow(2, (n - 69) / 12);
   const pick = a => a[Math.floor(Math.random() * a.length)];
 
   // ---- 연결: 트랙 → (덕킹) → 어둡게 → SND 압축기. 잔향은 음악 전용 ----
   function graph(ctx, dest) {
-    const saved = { ac, bus, duckG, rv, noiseBuf };
+    const saved = { ac, bus, loud, duckG, rv, noiseBuf };
     ac = ctx;
     const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1800; lp.Q.value = 0.4; lp.connect(dest);
-    duckG = ac.createGain(); duckG.gain.value = 1; duckG.connect(lp);
+    duckG = ac.createGain(); duckG.gain.value = 1; duckG.connect(lp); loud = ac.createGain(); loud.connect(dest);   // loud: 진명의 힘은 어둡게 거르지도, 효과음에 눌리지도 않는다
     bus = ac.createGain(); bus.gain.value = 1; bus.connect(duckG);
     rv = ac.createConvolver(); const len = Math.floor(ac.sampleRate * 4), b = ac.createBuffer(2, len, ac.sampleRate);
     for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); for (let i = 0; i < len; i++) { const k = i / len; d[i] = (Math.random() * 2 - 1) * Math.pow(1 - k, 3) * (i < 1200 ? i / 1200 : 1); } }
@@ -56,8 +56,8 @@ const MUS = (() => {
   }
 
   // ---- 트랙: 각자 음량 노드를 갖고, 이벤트를 조금씩 미리 예약한다 ----
-  function track(wet, cont) {
-    const g = ac.createGain(); g.gain.value = 0.0001; g.connect(bus); const d = ac.createGain(); d.gain.value = 0.0001; d.connect(bus);   // d: 미리 구운 마디(메아리까지 담겨 있다)
+  function track(wet, cont, out = bus) {
+    const g = ac.createGain(); g.gain.value = 0.0001; g.connect(out); const d = ac.createGain(); d.gain.value = 0.0001; d.connect(out);   // d: 미리 구운 마디(메아리까지 담겨 있다)
     const s = ac.createGain(); s.gain.value = wet; g.connect(s); s.connect(rv);
     const T = { g, d, wet, nodes: [], next: ac.currentTime + 0.1, step: 0, alive: true };
     if (cont) cont(T);
@@ -153,40 +153,64 @@ const MUS = (() => {
     fs.forEach((f, i) => { const o = ac.createOscillator(), l = ac.createOscillator(), lg = ac.createGain(), j = i * 0.012; o.type = 'sawtooth'; o.frequency.setValueAtTime((from || f) * (1 + (i % 3 - 1) * 0.0045), t); o.frequency.linearRampToValueAtTime(f * (1 + (i % 3 - 1) * 0.0045), t + 0.07 + j); l.frequency.value = 4.6 + i * 0.3; lg.gain.value = f * 0.006; l.connect(lg); lg.connect(o.frequency); o.connect(src); for (const q of [o, l]) { q.start(t + j); q.stop(t + d + 0.1); } });
     m.forEach((f, i) => { const b = ac.createBiquadFilter(), k = ac.createGain(); b.type = 'bandpass'; b.Q.value = [4, 8, 8][i]; b.frequency.value = f; k.gain.value = [1.5, 0.95, 0.35][i]; src.connect(b); b.connect(k); k.connect(g); }); const lo = ac.createBiquadFilter(), lk = ac.createGain(); lo.type = 'lowpass'; lo.frequency.value = 260; lk.gain.value = 0.4; src.connect(lo); lo.connect(lk); lk.connect(g); g.connect(dest);
   }
-  const HYMN = [[[50, 'e'], [50, 'i'], [53, 'o'], [51, 'u'], [50, 'u']], [[53, 'o'], [55, 'e'], [57, 'a'], [55, 'i'], [53, 'e']], [[58, 'o'], [57, 'u'], [55, 'o'], [53, 'e'], [55, 'a']], [[53, 'a'], [51, 'i'], [50, 'e'], [48, 'o'], [50, 'a']]];
-  function hymnBar(g, t, B) {
-    const L = HYMN[B]; let at = t, pv = 0;
-    L.forEach(([n, v], i) => { const d = i === 4 ? 1 : 0.5, f = mtof(n); sing(g, [f, f, f, f / 2], at, d, v, 0.2, pv); sing(g, [f * 1.5, f * 1.5], at, d, v, B ? 0.085 : 0.05, pv * 1.5); pv = f; at += d; });
-    if (B > 1) { sing(g, [mtof(B === 2 ? 74 : 70)], t + 0.5, 1.4, 'a', 0.035); sing(g, [mtof(B === 2 ? 75 : 69)], t + 1.95, 1.05, 'a', 0.035, mtof(B === 2 ? 74 : 70)); }   // 위에서 우는 한 목소리
-    for (const [n, k] of [[26, 0.05], [38, 0.045], [45, 0.02]]) voice(g, 'sawtooth', mtof(n), t, 0.25, 2.4, 0.5, k, 420, 5);   // 바닥의 오르간
-    [[0.5, 1], [1, 0.8], [1.19, 0.4], [2, 0.3], [2.74, 0.15]].forEach(([r, k]) => pluck(g, mtof(50) * r, t, 0.05 * k, 3.4)); for (let i = 0; i < 6; i++) drum(g, t + i * 0.5, i % 2 ? 0.07 : 0.15);
-  }
-  // v13.9 붉은 달: 심장 소리 위에 낮은 현이 반음씩 내려앉고, 그 위로 켜는 현 하나가 운다. 한 절 12초
-  const LAMENT = [[50, [57, 62, 65]], [49, [57, 61, 64]], [48, [55, 60, 63]], [46, [53, 58, 62]]], WAIL = [[[0, 74, 1.5], [1.5, 77, 0.5], [2, 76, 1]], [[0, 73, 1.9], [2, 76, 0.5], [2.5, 79, 0.5]], [[0, 75, 1], [1, 79, 0.9], [2, 72, 1]], [[0, 74, 0.5], [0.5, 70, 0.5], [1, 69, 2]]];
+  // ---- v13.10 진명의 힘 악기: 파이프오르간·큰북·낮은 금관·종·모루·시계. 모두 drive()를 지나 두껍게 뭉친다 ----
+  const PIPE = new WeakMap(), beat = (a, f) => a.forEach((q, i) => f(q, i));
+  function drive(dest, k, lv) { const a = ac.createGain(), w = ac.createWaveShaper(), o = ac.createGain(), c = new Float32Array(1025); for (let i = 0; i < 1025; i++) c[i] = Math.tanh((i / 512 - 1) * k); w.curve = c; o.gain.value = lv; const lo = ac.createBiquadFilter(), hi = ac.createBiquadFilter(); lo.type = 'lowshelf'; lo.frequency.value = 140; lo.gain.value = -8; hi.type = 'peaking'; hi.Q.value = 0.5; hi.frequency.value = 1500; hi.gain.value = 7; a.connect(lo); lo.connect(hi); hi.connect(w);   // 폰 스피커에서 들리는 가운데 소리를 앞으로
+    w.connect(o); o.connect(dest); return a; }
+  function env(dest, t, a, d, r, pk) { const g = ac.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(pk, t + a); g.gain.setValueAtTime(pk, Math.max(t + a, t + d)); g.gain.linearRampToValueAtTime(0.0001, Math.max(t + a, t + d) + r); g.connect(dest); return g; }
+  function osc(dest, type, f, t, d, det = 0) { const o = ac.createOscillator(); if (typeof type === 'string') o.type = type; else o.setPeriodicWave(type); o.frequency.value = f; o.detune.value = det; o.connect(dest); o.start(t); o.stop(t + d); return o; }
+  function organ(dest, ns, t, d, pk, a = 0.03, r = 0.3) {   // 16·8·5⅓·4·2⅔·2피트 관을 한꺼번에 연 소리
+    let w = PIPE.get(ac); if (!w) { const im = new Float32Array(33); [[1, 0.8], [2, 1], [3, 0.35], [4, 0.8], [6, 0.42], [8, 0.5], [12, 0.3], [16, 0.24], [24, 0.12], [32, 0.06]].forEach(([i, k]) => { im[i] = k; }); w = ac.createPeriodicWave(new Float32Array(33), im); PIPE.set(ac, w); }
+    const g = env(dest, t, a, d, r, pk); for (const n of ns) for (const e of [-6, 5]) osc(g, w, mtof(n) / 2, t, d + r + 0.05, e); }
+  function hiss(dest, t, type, f, q, a, d, pk) { const n = ac.createBufferSource(), b = ac.createBiquadFilter(), g = ac.createGain(); n.buffer = noiseBuf; n.loop = true; b.type = type; b.frequency.value = f; b.Q.value = q; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(pk, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); n.connect(b); b.connect(g); g.connect(dest); n.start(t, (t * 7.3) % 0.9); n.stop(t + a + d + 0.05); }
+  function ring(dest, f, ps, t, dec, pk) { for (const [r, k, d] of ps) { const g = ac.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(pk * k, t + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t + dec * d); g.connect(dest); osc(g, 'sine', f * r, t, dec * d + 0.05); } }
+  function taiko(dest, t, k) { for (const [f0, f1, s, d, p] of [[170, 54, 0.1, 1.1, 1], [250, 104, 0.07, 0.34, 0.55]]) { const g = ac.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(k * p, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + d); g.connect(dest); const o = osc(g, 'sine', f0, t, d + 0.05); o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + s); } hiss(dest, t, 'bandpass', 620, 0.7, 0.003, 0.13, k * 1.5); }
+  const toll = (dest, n, t, pk, dec = 4) => ring(dest, mtof(n), [[0.5, 0.7, 1], [1, 1, 0.8], [1.19, 0.6, 0.6], [1.5, 0.3, 0.5], [2, 0.6, 0.45], [2.74, 0.35, 0.3], [4.07, 0.2, 0.18], [5.4, 0.12, 0.1]], t, dec, pk);
+  const anvil = (dest, t, pk) => { ring(dest, 640, [[1, 1, 1], [1.72, 0.8, 0.8], [2.63, 0.7, 0.6], [4.1, 0.5, 0.35], [5.9, 0.3, 0.2]], t, 0.9, pk); hiss(dest, t, 'highpass', 2400, 0.5, 0.002, 0.07, pk * 5); };
+  function brass(dest, ns, t, d, pk, top = 1500, a = 0.06) {   // 낮은 금관 떼: 입술이 갈라지듯 열렸다 닫힌다
+    const fl = ac.createBiquadFilter(), g = env(dest, t, a, d, 0.28, pk); fl.type = 'lowpass'; fl.Q.value = 1.6; fl.frequency.setValueAtTime(160, t); fl.frequency.linearRampToValueAtTime(top, t + a + 0.07); fl.frequency.linearRampToValueAtTime(top * 0.42, t + d); fl.connect(g); for (const n of ns) for (const e of [-13, -4, 5, 14]) { const o = osc(fl, 'sawtooth', mtof(n), t, d + 0.35, e); o.frequency.setValueAtTime(mtof(n) * 0.965, t); o.frequency.linearRampToValueAtTime(mtof(n), t + 0.07); } }
+  function spic(dest, n, t, d, pk, cut = 1700) { const fl = ac.createBiquadFilter(), g = ac.createGain(); fl.type = 'lowpass'; fl.frequency.setValueAtTime(cut, t); fl.frequency.exponentialRampToValueAtTime(cut * 0.4, t + d); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(pk, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + d); fl.connect(g); g.connect(dest); for (const e of [-9, 0, 9]) osc(fl, 'sawtooth', mtof(n), t, d + 0.03, e); }   // 활을 튕기는 낮은 현
+  const choir = (dest, ns, t, d, v, pk) => { for (const n of ns) { const f = mtof(n); sing(dest, [f, f * 0.991, f * 1.008, f * 0.997], t, d, v, pk); } };
   function bow(dest, n, t, d, peak, from) {   // 켜는 현: 앞 음에서 미끄러져 들어와 점점 세지고 떤다
-    const o = ac.createOscillator(), o2 = ac.createOscillator(), l = ac.createOscillator(), lg = ac.createGain(), fl = ac.createBiquadFilter(), bd = ac.createBiquadFilter(), g = ac.createGain(), f = mtof(n); fl.type = 'lowpass'; fl.frequency.value = 1500; bd.type = 'peaking'; bd.frequency.value = 520; bd.gain.value = 7; l.frequency.value = 5.3; lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(f * 0.009, t + d * 0.6); l.connect(lg);
-    for (const [q, c] of [[o, 1], [o2, 1.004]]) { q.type = 'sawtooth'; q.frequency.setValueAtTime(mtof(from || n) * c, t); q.frequency.linearRampToValueAtTime(f * c, t + 0.11); lg.connect(q.frequency); q.connect(fl); q.start(t); q.stop(t + d + 0.35); } l.start(t); l.stop(t + d + 0.35);
-    fl.connect(bd); bd.connect(g); g.connect(dest); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(peak * 0.6, t + 0.12); g.gain.linearRampToValueAtTime(peak, t + d * 0.7); g.gain.linearRampToValueAtTime(0.0001, t + d + 0.3);
-  }
+    const o = ac.createOscillator(), o2 = ac.createOscillator(), l = ac.createOscillator(), lg = ac.createGain(), fl = ac.createBiquadFilter(), bd = ac.createBiquadFilter(), g = ac.createGain(), f = mtof(n); fl.type = 'lowpass'; fl.frequency.value = 3200; bd.type = 'peaking'; bd.frequency.value = 900; bd.gain.value = 6; l.frequency.value = 5.6; lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(f * 0.009, t + d * 0.6); l.connect(lg);
+    for (const [q, c] of [[o, 0.997], [o2, 1.004]]) { q.type = 'sawtooth'; q.frequency.setValueAtTime(mtof(from || n) * c, t); q.frequency.linearRampToValueAtTime(f * c, t + 0.08); lg.connect(q.frequency); q.connect(fl); q.start(t); q.stop(t + d + 0.25); } l.start(t); l.stop(t + d + 0.25);
+    fl.connect(bd); bd.connect(g); g.connect(dest); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(peak * 0.7, t + 0.05); g.gain.linearRampToValueAtTime(peak, t + d * 0.7); g.gain.linearRampToValueAtTime(0.0001, t + d + 0.18); }
+
+  // 암흑신도 「심연의 미사」: 진노의 날(옛 성가)의 걸음을 반음 낮춰 온 회중이 외친다. 한 음절마다 오르간이 통째로 눌린다
+  const MASS = [[[53, 'i', [38, 50, 53, 57]], [51, 'e', [43, 50, 55, 58]], [53, 'a', [38, 50, 53, 57]], [50, 'e', [38, 50, 53, 57]]], [[51, 'o', [36, 48, 51, 55]], [48, 'a', [36, 48, 51, 55]], [50, 'i', [38, 50, 53, 57]], [50, 'a', [38, 50, 54, 57]]], [[53, 'a', [34, 50, 53, 58]], [53, 'o', [34, 50, 53, 58]], [55, 'e', [39, 51, 55, 58]], [51, 'u', [39, 51, 55, 58]]], [[50, 'o', [43, 50, 55, 58]], [48, 'a', [36, 48, 51, 55]], [51, 'i', [39, 51, 55, 58]], [50, 'a', [38, 50, 54, 57]]]];
+  function hymnBar(dest, t, B) { const g = drive(dest, 1.5, 0.5); organ(g, [26, 38], t, 2.85, 0.16, 0.02, 0.2); toll(g, B % 2 ? 45 : 38, t, 0.3, 5); taiko(g, t, 0.75); taiko(g, t + 1.5, 0.5); if (B === 3) beat([2.25, 2.44, 2.62, 2.81], (a, i) => taiko(g, t + a, 0.3 + i * 0.1));
+    beat(MASS[B], ([n, v, ch], i) => { const a = t + i * 0.75; choir(g, [n, n - 12], a, 0.66, v, 0.34); choir(g, [n + 7], a, 0.66, v, B > 1 ? 0.2 : 0.12); organ(g, ch, a, 0.68, 0.11, 0.015, 0.14); if (B > 1) { choir(g, [n + 12], a, 0.7, v, 0.16); organ(g, [n + 24], a, 0.68, 0.05); } });
+    if (B === 2) sing(g, [mtof(77), mtof(77) * 1.006], t + 0.4, 2.5, 'a', 0.09, mtof(74)); if (B === 3) sing(g, [mtof(75), mtof(75) * 1.006], t, 2.9, 'a', 0.1, mtof(77)); }
+
+  // 혈마도사 「붉은 달의 왈츠」: 피에 취한 무도회. 미친 듯 구르는 오르간과 쳄발로, 세 박자마다 터지는 합창
+  const WALTZ = [[[43, [55, 58, 62]], [42, [54, 57, 62]]], [[36, [55, 60, 63]], [38, [54, 60, 62]]], [[39, [55, 58, 63]], [36, [55, 60, 67]]], [[33, [57, 60, 63]], [38, [57, 62, 66]]]], REEL = [[[0, 74, 2], [2, 75, 1], [3, 74, 1.5], [4.5, 72, 0.5], [5, 69, 1]], [[0, 75, 2], [2, 79, 1], [3, 78, 2], [5, 81, 1]], [[0, 82, 2], [2, 79, 1], [3, 75, 1], [4, 79, 1], [5, 84, 1]], [[0, 84, 1.5], [1.5, 82, 0.5], [2, 81, 1], [3, 78, 1], [4, 81, 1], [5, 86, 1]]];
+  function moonBar(dest, t, B) { const g = drive(dest, 1.5, 0.5); let last = REEL[(B + 3) % 4].at(-1)[1];
+    beat(WALTZ[B], ([r, ch], h) => { const a = t + h * 1.5, up = [...ch, ...ch.map(n => n + 12)], run = [0, 1, 2, 3, 4, 5, 4, 5, 3, 4, 2, 1];
+      taiko(g, a, 0.7); heart(g, a, 1.1); taiko(g, a + 1, 0.3); if (h && B === 3) beat([1.125, 1.25, 1.375], q => taiko(g, a + q, 0.5)); organ(g, [r, r - 12], a, 0.46, 0.2, 0.01, 0.1); organ(g, [r], a + 0.5, 0.95, 0.07); for (const q of [0.5, 1]) for (const n of ch) spic(g, n, a + q, 0.24, 0.07, 1500); for (let i = 0; i < 6; i++) spic(g, r + (i === 3 ? 12 : 0), a + i * 0.25, 0.22, i ? 0.13 : 0.2, 1300);
+      beat(run, (q, i) => { organ(g, [up[q] + 12], a + i * 0.125, 0.1, 0.045, 0.006, 0.05); spic(g, up[q] + 12, a + i * 0.125, 0.3, 0.05, 5200); }); choir(g, ch, a, 0.85, h ? 'o' : 'a', 0.2); choir(g, [r + 12], a, 0.85, h ? 'o' : 'a', 0.2); if (B > 1) choir(g, [ch[2] + 12], a, 1.35, 'a', 0.13); });
+    for (const [b, n, d] of REEL[B]) { bow(g, n, t + b * 0.5, d * 0.5, 0.15, last); bow(g, n - 12, t + b * 0.5, d * 0.5, 0.09, last - 12); last = n; } }
   function heart(dest, t, k) { drum(dest, t, 0.3 * k); drum(dest, t + 0.19, 0.19 * k); }
-  function moonBar(g, t, B) {
-    const [r, ch] = LAMENT[B]; let last = WAIL[(B + 3) % 4].at(-1)[1]; for (let i = 0; i < 4; i++) heart(g, t + i * 0.75, i % 2 ? 0.8 : 1);
-      voice(g, 'sawtooth', mtof(r - 12), t, 0.2, 2.3, 0.6, 0.06, 420, 7); voice(g, 'sawtooth', mtof(r), t, 0.3, 2.2, 0.6, 0.03, 700, 7); ch.forEach((n, i) => { for (let k = 0; k < 8; k++) voice(g, 'sawtooth', mtof(n), t + k * 0.375, 0.03, 0.14, 0.16, (k % 2 ? 0.008 : 0.012) * (i ? 1 : 1.2), 900, 6); });
-      for (const [a, n, d] of WAIL[B]) { bow(g, n, t + a, d, 0.05, last); bow(g, n - 12, t + a, d, 0.03, last && last - 12); last = n; } sing(g, [mtof(r), mtof(r + 7)], t, 2.7, 'u', 0.06);
-  }
-  // 성채: 큰북과 뿔나팔. 한 걸음에 한 번씩 땅이 울린다
-  const HORN = [[[0, 38, 1.5], [1.5, 41, 0.75], [2.25, 43, 0.75]], [[0, 45, 2.2], [2.25, 43, 0.75]], [[0, 46, 1.5], [1.5, 45, 0.75], [2.25, 41, 0.75]], [[0, 43, 1.1], [1.125, 40, 0.37], [1.5, 38, 1.5]]];
-  function horn(dest, n, t, d, peak) { const o = ac.createGain(), fl = ac.createBiquadFilter(), g = ac.createGain(), f = mtof(n); fl.type = 'lowpass'; fl.Q.value = 1.2; fl.frequency.setValueAtTime(f * 1.5, t); fl.frequency.linearRampToValueAtTime(f * 7, t + 0.16); fl.frequency.linearRampToValueAtTime(f * 3.6, t + d); for (const c of [0.996, 1, 1.005, 2.003]) { const q = ac.createOscillator(), k = ac.createGain(); q.type = 'sawtooth'; q.frequency.setValueAtTime(f * c * 0.97, t); q.frequency.linearRampToValueAtTime(f * c, t + 0.07); k.gain.value = c > 2 ? 0.14 : 0.3; q.connect(k); k.connect(o); q.start(t); q.stop(t + d + 0.3); } o.connect(fl); fl.connect(g); g.connect(dest); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(peak, t + 0.09); g.gain.linearRampToValueAtTime(peak * 0.75, t + d); g.gain.linearRampToValueAtTime(0.0001, t + d + 0.22); }
-  function fortBar(g, t, B) {
-    for (const [a, k] of [[0, 1], [0.75, 0.45], [1.125, 0.4], [1.5, 0.9], [2.25, 0.5], [2.625, 0.5], [2.8, 0.4]]) { drum(g, t + a, 0.34 * k); if (k > 0.8) { drum(g, t + a + 0.03, 0.2); } }
-      for (const [a, n, d] of HORN[B]) { horn(g, n, t + a, d, 0.17); horn(g, n + 7, t + a, d, 0.08); horn(g, n + 12, t + a, d, 0.07); } voice(g, 'sawtooth', mtof(26), t, 0.1, 2.6, 0.3, 0.07, 300, 6);
-      if (B % 2) sing(g, [mtof(50), mtof(38), mtof(45)], t, 2.6, 'o', 0.13); else sing(g, [mtof(50), mtof(38), mtof(53)], t, 2.6, 'a', 0.1);
-  }
-  // 멎은 숨: 심장 소리 말고는 아무것도 없다
-  function stillBar(g, t) { heart(g, t + 0.1, 1.5); voice(g, 'sine', mtof(86), t, 0.5, 0.2, 0.6, 0.006, 3000, 3); }
-  // 진명의 힘마다 하나씩: [메아리, 한 마디(초), 연주]. 네 마디가 한 절
-  const TRU = { hymn: [0.95, 3, hymnBar], redmoon: [0.8, 3, moonBar], citadel: [0.9, 3, fortBar], still: [0.5, 1.05, stillBar] };
-  const truth = k => () => { const [wet, D, fn] = TRU[k]; return track(wet, T => { T.sched = (t0, t1) => { while (T.next < t1) { const B = T.step % 4; chunk(T, k + B, T.next, D, (g, t) => fn(g, t, B)); T.next += D; T.step++; } }; }); };
+
+  // 거인기사 「성채의 행군」: 발걸음이 곧 북이다. 땅을 긁는 금관, 모루, 남자들의 구령
+  const MARCH = [[[0, 50, 1.45], [1.5, 53, 0.7], [2.25, 55, 0.7]], [[0, 57, 2.2], [2.25, 60, 0.7]], [[0, 58, 1.45], [1.5, 57, 0.7], [2.25, 53, 0.7]], [[0, 55, 0.7], [0.75, 52, 0.7], [1.5, 50, 1.45]]], GROUND = [[26, 38, 45], [22, 34, 41], [31, 43, 50], [26, 38, 45]];
+  function fortBar(dest, t, B) { const g = drive(dest, 1.6, 0.5), [r] = GROUND[B];
+    taiko(g, t, 1.1); taiko(g, t + 0.02, 0.7); taiko(g, t + 1.5, 1); beat(B === 3 ? [0.75, 1.125, 2.25, 2.44, 2.62, 2.81] : [0.75, 1.125, 1.31, 2.25, 2.62], a => taiko(g, t + a, 0.42)); anvil(g, t + 0.75, 0.07); anvil(g, t + 2.25, 0.09); hiss(g, t, 'lowpass', 160, 0.5, 0.02, 1.3, 1.1);
+    brass(g, GROUND[B], t, 1.35, 0.17, 1900, 0.03); brass(g, [r, r + 12], t + 1.5, 1.3, 0.13, 1200, 0.03); for (let i = 0; i < 16; i++) if (i % 4 !== 1) spic(g, r + 12, t + i * 0.1875, 0.17, i % 4 ? 0.13 : 0.2, 1100);
+    for (const [a, n, d] of MARCH[B]) { brass(g, [n, n - 12, n - 5], t + a, d, 0.1, 2600); if (B > 1) brass(g, [n + 12], t + a, d, 0.06, 3200); choir(g, [n, n - 12], t + a, d, 'o', 0.17); } for (const a of [0, 1.5]) { choir(g, [38, 45, 50], t + a, 0.24, 'a', 0.5); hiss(g, t + a, 'bandpass', 900, 1.5, 0.02, 0.2, 0.7); } }
+
+  // 서리살수 「멎은 시계」: 세상이 멎고 시계만 남는다. 태엽 상자가 얼어 느려지고, 숨을 내쉬기 직전까지 낮은 소리가 차오른다. 5초 한 곡
+  const clack = (dest, t, hi, k) => { hiss(dest, t, 'bandpass', hi ? 2600 : 1700, 4, 0.001, 0.045, 5 * k); ring(dest, hi ? 830 : 610, [[1, 1, 0.5], [2.3, 0.6, 0.4], [4.7, 0.5, 0.6], [7.1, 0.25, 0.9]], t, 0.2, 0.34 * k); hiss(dest, t + 0.07, 'bandpass', hi ? 1900 : 1300, 5, 0.001, 0.03, 2 * k); };
+  const glass = (dest, n, t, pk, dec) => ring(dest, mtof(n), [[1, 1, 1], [2.76, 0.4, 0.5], [5.4, 0.25, 0.25], [8.9, 0.1, 0.12]], t, dec, pk);
+  function stillBar(dest, t) { const g = drive(dest, 1.5, 0.5); taiko(g, t, 1.1); toll(g, 37, t, 0.5, 5); brass(g, [25, 37, 44], t, 0.5, 0.14, 1500, 0.02); beat([0.02, 0.05, 0.09, 0.14], (a, i) => glass(g, [97, 104, 92, 99][i], t + a, 0.09, 1.2));
+    for (let i = 0; i < 10; i++) { clack(g, t + i * 0.5, !(i & 1), 0.75 + i * 0.03); if (!(i & 1)) heart(g, t + i * 0.5, 1.5); }
+    // 태엽 상자: 얼어붙으며 느려지고 음이 처진다
+    let at = 0.5; beat([85, 88, 92, 91, 88, 85, 84, 80, 85], (n, i) => { glass(g, n - i * 0.06, t + at, 0.15, 1.7); glass(g, n - 12 - i * 0.06, t + at, 0.07, 1.3); at += 0.25 * 1.13 ** i; });
+    // 얼음 합창: 반음씩 포개지며 조여든다
+    beat([[0.3, 73, 0.1], [1.3, 76, 0.1], [2.3, 72, 0.1], [3.2, 79, 0.11], [3.9, 80, 0.12]], ([a, n, p]) => { const f = mtof(n); sing(g, [f, f * 0.993, f * 1.007], t + a, 4.9 - a, n > 78 ? 'a' : 'u', p); }); voice(g, 'sawtooth', mtof(25), t, 0.1, 4.6, 0.2, 0.16, 380, 9);
+    const sw = ac.createGain(); sw.gain.setValueAtTime(0.0001, t + 2.6); sw.gain.exponentialRampToValueAtTime(1, t + 4.9); sw.gain.linearRampToValueAtTime(0.0001, t + 5.02); sw.connect(g); brass(sw, [25, 37, 38, 44], t + 2.6, 2.4, 0.3, 1900, 2.1); choir(sw, [61, 62, 68], t + 2.6, 2.4, 'a', 0.2); hiss(sw, t + 2.6, 'highpass', 1500, 0.5, 2.3, 0.1, 1.6); }
+  // 진명의 힘마다 하나씩: [메아리, 한 마디(초), 연주, 마디 수, 크기]. 한 절이 힘이 이어지는 시간과 같다. 힘이 켜진 동안은 음악이 싸움을 덮는다
+  const TRU = { hymn: [0.7, 3, hymnBar, 4, 1.3], redmoon: [0.5, 3, moonBar, 4, 1.5], citadel: [0.6, 3, fortBar, 4, 1.35], still: [0.6, 5, stillBar, 1, 1.45] };
+  const truth = k => () => { const [wet, D, fn, M] = TRU[k]; return track(wet, T => { T.sched = (t0, t1) => { while (T.next < t1) { const B = T.step % M; chunk(T, k + B, T.next, D, (g, t) => fn(g, t, B)); T.next += D; T.step++; } }; }, loud); };
   const MAKE = { town, dungeon, boss }; for (const k in TRU) MAKE[k] = truth(k);
 
   // ---- 지금 무엇을 틀지 ----
@@ -199,14 +223,15 @@ const MUS = (() => {
     if (S.bossSpawned && b) return 'boss';
     return S.bossSpawned ? null : 'dungeon';
   }
-  function fadeIn(T, name) { const t = ac.currentTime, v = level() * (name === 'dungeon' ? 0.9 : 1); for (const q of [T.g, T.d]) { q.gain.cancelScheduledValues(t); q.gain.setValueAtTime(0.0001, t); q.gain.setTargetAtTime(v, t + (TRU[name] ? 0 : 0.3), TRU[name] ? 0.12 : name === 'boss' ? 0.9 : 1.6); } }
+  const vol = name => level() * (TRU[name] ? TRU[name][4] : name === 'dungeon' ? 0.9 : 1);
+  function fadeIn(T, name) { const t = ac.currentTime, v = vol(name); for (const q of [T.g, T.d]) { q.gain.cancelScheduledValues(t); q.gain.setValueAtTime(0.0001, t); q.gain.setTargetAtTime(v, t + (TRU[name] ? 0 : 0.3), TRU[name] ? 0.02 : name === 'boss' ? 0.9 : 1.6); } }
   function pump() {
     try {
       const w = level() > 0 ? want() : null;
       if (w !== curName) {
-        if (cur) stopTrack(cur, w === 'still' ? 0.15 : TRU[w] ? 0.7 : w ? 2.4 : (S && S.dead ? 4 : 1.8));
+        if (cur) stopTrack(cur, TRU[w] ? 0.25 : w ? 2.4 : (S && S.dead ? 4 : 1.8));
         cur = null; curName = w;
-        if (w) { cur = MAKE[w](); fadeIn(cur, w); }
+        if (w) { cur = MAKE[w](); if (TRU[w]) cur.next = ac.currentTime + 0.03; fadeIn(cur, w); }
       }
       if (cur && cur.phase != null) { const b = S.enemies.find(e => e.kind === 'boss'); if (b) cur.phase = Math.max(1, Math.min(3, b.phase || 1)); }
       if (cur && cur.sched) cur.sched(ac.currentTime, ac.currentTime + 1.5);
@@ -219,16 +244,16 @@ const MUS = (() => {
   }
   return {
     update() { if (!ac) start(); },
-    setLevel() { if (!ac) return; if (cur) { if (level() <= 0) { stopTrack(cur, 0.6); cur = null; curName = null; } else for (const q of [cur.g, cur.d]) q.gain.setTargetAtTime(level() * (curName === 'dungeon' ? 0.9 : 1), ac.currentTime, 0.3); } },
+    setLevel() { if (!ac) return; if (cur) { if (level() <= 0) { stopTrack(cur, 0.6); cur = null; curName = null; } else for (const q of [cur.g, cur.d]) q.gain.setTargetAtTime(vol(curName), ac.currentTime, 0.3); } },
     // 큰 효과음이 날 때 음악을 잠깐 낮춘다(타격·저스트 회피가 묻히지 않게)
     duck(k = 0.45) { if (!ac || !duckG) return; const t = ac.currentTime; if (t - duckT < 0.5 && k >= duckK) return; if (typeof S !== 'undefined' && S && S.truth && S.truth.t > 0) k = Math.max(k, 0.8); else if (t - duckT < 1.2) k = Math.max(k, 0.7); duckT = t; duckK = k;
       const g = duckG.gain; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(Math.min(g.value, k), t + 0.03); g.setTargetAtTime(1, t + 0.11, 0.25); },   // 잇따른 타격마다 뚝뚝 꺼지지 않게: 부드럽게, 이어지면 덜
-warm(k = 'hymn') { if (!ac || !TRU[k]) return; const [wet, D, fn] = TRU[k]; for (let i = 0; i < 4; i++) bakeCh(k + i, D, wet, (g, t) => fn(g, t, i)); },
+    warm(k = 'hymn') { if (!ac || !TRU[k]) return; const [wet, D, fn, M] = TRU[k]; for (let i = 0; i < M; i++) bakeCh(k + i, D, wet, (g, t) => fn(g, t, i)); },
     // 시험용: 오프라인 컨텍스트에 트랙 하나를 미리 그려 본다
     render(ctx, name, sec, phase = 1) {
       const saved = graph(ctx, ctx.destination), T = MAKE[name](); T.off = true;
-      T.g.gain.value = level() * (name === 'dungeon' ? 0.9 : 1); if (T.phase != null) T.phase = phase;
-      T.next = 0.05; T.sched(0, sec); ({ ac, bus, duckG, rv, noiseBuf } = saved);
+      T.g.gain.value = vol(name); if (T.phase != null) T.phase = phase;
+      T.next = 0.05; T.sched(0, sec); ({ ac, bus, loud, duckG, rv, noiseBuf } = saved);
     },
     get now() { return curName; },
     get errors() { return errN ? errN + ' (' + lastErr + ')' : 0; },
