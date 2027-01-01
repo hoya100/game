@@ -279,6 +279,10 @@ function buttons() {   // 화면 좌표(CSS px). 오른손 엄지 한 덩어리:
     { id: 'potion', x: vw - r * 6.2, y: vh - r * 1.0, r: r * 0.6, label: '약 ' + (S ? S.potions : 0) },
   ];
 }
+// v13.1 누르는 순간 창이 열리면, 손을 떼며 생기는 클릭이 그 자리에 새로 뜬 단추에 닿는다(던전 문을 누르자마자 '입구에서'가 눌리던 것). 게임 화면에서 시작한 누름은 창의 단추를 누르지 못한다.
+let downAt = null;
+addEventListener('pointerdown', e => { downAt = e.target; }, true);
+addEventListener('click', e => { if (e.isTrusted && e.detail && downAt === cv && e.target !== cv) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
 cv.addEventListener('contextmenu', e => e.preventDefault());
 cv.addEventListener('pointerdown', e => {
   e.preventDefault(); SND.unlock();
