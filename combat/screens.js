@@ -281,7 +281,7 @@ function bagItems() {
 function openBag(back) {
   const L = bagItems(), it = L[Math.min(bagSel, L.length - 1)];
   menuOpen('panel', `<div class="sm-panel"><div class="sm-top"><span class="sm-cap">가방</span><button class="sm-x" data-a="back">닫기</button></div>
-    <div class="bag"><div class="bag-grid">${L.map((o, i) => `<button class="bag-c${o === it ? ' on' : ''}" data-i="${i}"><span class="bag-ic ${o.ic}"></span>${o.n ? `<em>${o.n}</em>` : ''}</button>`).join('')}</div>
+    <div class="bag"><div class="bag-grid">${L.map((o, i) => `<button class="bag-c${o === it ? ' on' : ''}" data-i="${i}">${bagIc(o)}${o.n ? `<em>${o.n}</em>` : ''}</button>`).join('')}</div>
     <div class="bag-d"><div class="sm-h">${it.name}</div><div class="sm-rule"></div><p>${it.desc}</p></div></div></div>`, M => {
     M.querySelector('[data-a=back]').onclick = () => back ? back() : menuClose();
     M.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { bagSel = +b.dataset.i; openBag(back); });

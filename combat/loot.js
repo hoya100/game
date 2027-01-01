@@ -26,10 +26,12 @@ function drawGot(g, w, y, t) {
   for (let i = 0; i < n; i++) { const a = Math.max(0, Math.min(1, (t - i * 0.09) / 0.3)); if (!a) break; const q = V[i], x = Math.round(x0 + i * cw), top = Math.round(y - (1 - a) * 8); g.globalAlpha = a;
     g.fillStyle = 'rgba(8,6,4,0.88)'; g.fillRect(x - B / 2, top, B, B); g.strokeStyle = q ? q.c : '#5a4c34'; g.lineWidth = q && q.boss ? 2 : 1; g.strokeRect(x - B / 2 + .5, top + .5, B - 1, B - 1);
     if (!q) { g.font = '15px ' + FONT; g.fillStyle = '#c8b890'; g.fillText('+' + more, x, top + B / 2); g.font = '11px ' + FONT; g.fillText('가방에 있다', x, top + B + 12); continue; }
-    if (q.gear) { g.imageSmoothingEnabled = true; g.drawImage(gearSm(q.gear, 88), x - 21, top + 2, 42, 42); } else { g.imageSmoothingEnabled = false; g.drawImage(relicCv(q.rid), x - 21, top + 2, 42, 42); }
+    if (q.gear) { g.imageSmoothingEnabled = true; g.drawImage(gearSm(q.gear, 88), x - 21, top + 2, 42, 42); } else { g.imageSmoothingEnabled = true; g.drawImage(RELIC_SM.at(q.rid, 88), x - 21, top + 2, 42, 42); }
     if (q.n > 1) HUD.num(g, String(q.n), x + B / 2 - 2, top + B - 8, 2, 'gold', 'right');
     g.font = '11px ' + FONT; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = q.c; const W = q.name.split(' '), ls = []; for (const s of W) { const k = ls.length - 1; if (k >= 0 && (g.measureText(ls[k] + ' ' + s).width < cw - 12 || k === 1)) ls[k] += ' ' + s; else ls.push(s); } ls.forEach((s, k) => g.fillText(s, x, top + B + 12 + k * 14, cw - 2)); }
   g.globalAlpha = 1; g.imageSmoothingEnabled = true;
 }
 // 떨어진 강화서: 바닥에서 조금 떠 있는 두루마리
-function drawMatDrop(g, l, up) { const M = MATS[l.mat]; standT(l.x, l.y, 0); g.globalAlpha = up * .22; g.fillStyle = M.c; g.beginPath(); g.ellipse(l.x, l.y, 17, 8, 0, 0, 7); g.fill(); g.globalAlpha = up; g.imageSmoothingEnabled = false; g.drawImage(relicCv(M.art), l.x - 14, l.y - 30 + Math.round(Math.sin(S.t * 2.6 + l.x) * 2), 28, 28); g.imageSmoothingEnabled = true; g.globalAlpha = 1; floorT(); }
+function drawMatDrop(g, l, up) { const M = MATS[l.mat]; standT(l.x, l.y, 0); g.globalAlpha = up * .22; g.fillStyle = M.c; g.beginPath(); g.ellipse(l.x, l.y, 17, 8, 0, 0, 7); g.fill(); g.globalAlpha = up; g.imageSmoothingEnabled = true; g.drawImage(RELIC_SM.at(M.art, 64), l.x - 16, l.y - 34 + Math.round(Math.sin(S.t * 2.6 + l.x) * 2), 32, 32); g.imageSmoothingEnabled = true; g.globalAlpha = 1; floorT(); }
+// 떨어진 유물: 그 물건이 그대로 놓여 있다
+function drawRelicDrop(g, l, up) { standT(l.x, l.y, 0); g.globalAlpha = up * .13; g.fillStyle = '#c9a860'; g.beginPath(); g.ellipse(l.x, l.y, 19, 9, 0, 0, 7); g.fill(); g.globalAlpha = up; g.imageSmoothingEnabled = true; g.drawImage(RELIC_SM.at(l.relic, 72), l.x - 18, l.y - 38 + Math.round(Math.sin(S.t * 2.6 + l.x) * 2), 36, 36); g.globalAlpha = 1; floorT(); }

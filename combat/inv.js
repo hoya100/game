@@ -69,15 +69,6 @@ function invBagBind(M) {
   const on = M.querySelector('.inv-c.on'); if (on) on.scrollIntoView({ block: 'nearest' });
 }
 
-// ---- 회복약 그림: 병 모양은 같고 속의 빛깔이 산 약에 따라 다르다 ----
-const FLASK_ART = ['....kkkk....', '....kddk....', '....kmmk....', '...kkmmkk...', '..kmmmmmmk..', '.kmllllllmk.', '.kloooooolk.', 'klooyyyyoolk', 'kloyyyyyyolk', 'kloyyyyyyolk', 'klooyyyyoolk', '.kloooooolk.', '..kllllllk..', '...kkkkkk...'];
-function flaskImg(q) {
-  const k = 'fl' + q.n; if (DN_CACHE.has(k)) return DN_CACHE.get(k);
-  const P = { k: '#050405', d: '#3a2c18', m: '#5c5040', l: '#6c7a86', o: q.c[0], y: q.c[1] }, c = document.createElement('canvas'); c.width = 12; c.height = 14; const g = c.getContext('2d');
-  FLASK_ART.forEach((r, j) => [...r].forEach((v, i) => { if (v !== '.') { g.fillStyle = P[v]; g.fillRect(i, j, 1, 1); } }));
-  const html = `<img class="pot-ic" src="${c.toDataURL()}" alt="">`; DN_CACHE.set(k, html); return html;
-}
-
 // ---- 설정: 한 번 눌러 고르는 칸(돌아가며 바꾸지 않게) ----
 function openSettings(back) {
   const vol = PREF.sound ? (PREF.vol ?? 2) : 0, rows = [
@@ -88,7 +79,7 @@ function openSettings(back) {
   menuOpen('panel', `<div class="sm-panel inv"><div class="inv-top"><span class="sm-cap">설정</span><button class="sm-x inv-x" data-a="back">닫기</button></div>
     <div class="sm-body inv-set">${rows.map(([k, t, opts, cur]) => `<div class="inv-row"><span>${t}</span><div class="inv-seg">${opts.map((o, i) => `<button class="${i === cur ? 'on' : ''}" data-k="${k}" data-v="${i}">${o}</button>`).join('')}</div></div>`).join('')}
       ${PC.on ? `<div class="inv-row inv-keys"><span>키보드</span><div class="sm-dim">왼손: 이동 WASD · 구르기 Space(또는 Shift) · 기술 Q E R · 궁극기 F · 회복약 C · 장비 Tab · 일시정지 Esc<br>오른손: 마우스 왼쪽 클릭 공격(문·화톳불 앞에선 들어가기, 적을 누르면 그 적을 노림) · 오른쪽 클릭 구르기</div></div>` : ''}
-      <div class="inv-row"><span>버전</span><div class="sm-dim">v12.9 · 그림 ${FIG.stat.ok}장${FIG.stat.bad.length ? ' · 못 읽음 ' + FIG.stat.bad.length + '장' : ''} · 화질 ${Math.round(QUAL.k * 100)}%</div></div>
+      <div class="inv-row"><span>버전</span><div class="sm-dim">v13.0 · 그림 ${FIG.stat.ok}장${FIG.stat.bad.length ? ' · 못 읽음 ' + FIG.stat.bad.length + '장' : ''} · 화질 ${Math.round(QUAL.k * 100)}%</div></div>
       <div class="inv-row inv-wipe"><span>기록</span><div class="inv-seg"><button data-a="wipe">처음부터 다시</button></div></div></div></div>`, M => {
     M.querySelector('[data-a=back]').onclick = () => back ? back() : menuClose();
     M.querySelector('[data-a=wipe]').onclick = () => openWipe(() => { mnKind = null; S.paused = false; openSettings(back); });

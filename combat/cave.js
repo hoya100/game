@@ -718,10 +718,11 @@ const _caveTells = drawStageTells;
 drawStageTells = function (g) {
   _caveTells(g);
   for (const l of S.loot || []) {
-    const tw = 0.6 + 0.4 * Math.sin(S.t * 5 + l.x), up = Math.min(1, l.t * 4), s = l.relic ? 7 : 4.5, c = l.relic ? '#ffd88a' : '#c8ccd8';
+    const tw = 0.6 + 0.4 * Math.sin(S.t * 5 + l.x), up = Math.min(1, l.t * 4), s = 4.5, c = '#c8ccd8';
     if (l.gear) { drawGearDrop(g, l, up); continue; }
     if (l.mat) { drawMatDrop(g, l, up); continue; }
     if (l.coin) { drawCoinDrop(g, l, up); continue; }
+    if (l.relic) { drawRelicDrop(g, l, up); continue; }
     g.globalAlpha = 0.25 * up; g.fillStyle = c; g.beginPath(); g.arc(l.x, l.y, s * 3, 0, 7); g.fill();
     g.globalAlpha = up * tw; g.fillStyle = c; g.fillRect(l.x - s, l.y - 1, s * 2, 2); g.fillRect(l.x - 1, l.y - s * 1.4, 2, s * 2.8);
     g.globalAlpha = up; g.fillStyle = '#fff'; g.fillRect(l.x - 1.5, l.y - 1.5, 3, 3); g.globalAlpha = 1; }
