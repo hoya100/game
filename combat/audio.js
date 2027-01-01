@@ -3,7 +3,7 @@
 // 소리만으로 정보를 주지 않는다(눈에 보이는 것에 덧붙이기만). 일시정지 창에서 끔/작게/보통/크게.
 'use strict';
 const SND = (() => {
-  let ac = null, out = null, comp = null, verb = null, wet = null, drone = null, bed = null, white = null, brown = null;
+  let ac = null, out = null, comp = null, mcomp = null, verb = null, wet = null, drone = null, bed = null, white = null, brown = null;
   const last = {}, rep = {}, ends = []; let errN = 0, lastErr = ''; const cnt = {};
   const VOL = { 0: 0, 1: 0.4, 2: 0.7, 3: 1 };   // PREF.vol 단계
   const vol = () => PREF.sound ? (VOL[PREF.vol ?? 2] ?? 0.7) : 0;
@@ -16,7 +16,10 @@ const SND = (() => {
     if (ac) return true;
     try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return false; }
     // 마지막 단: 압축기로 여러 소리가 겹쳐도 귀가 아프지 않게
-    comp = ac.createDynamicsCompressor(); comp.threshold.value = -18; comp.knee.value = 12; comp.ratio.value = 4; comp.attack.value = 0.004; comp.release.value = 0.25; comp.connect(ac.destination);
+    comp = ac.createDynamicsCompressor(); comp.threshold.value = -18; comp.knee.value = 12; comp.ratio.value = 4; comp.attack.value = 0.004; comp.release.value = 0.25;
+    // v13.8 배경음악은 따로 눌러 준다: 큰 효과음이 이어져도 음악까지 눌려 사라지지 않게. 마지막에 넘치는 것만 막는다
+    const lim = ac.createDynamicsCompressor(); lim.threshold.value = -3; lim.knee.value = 3; lim.ratio.value = 14; lim.attack.value = 0.002; lim.release.value = 0.09; lim.connect(ac.destination); comp.connect(lim);
+    mcomp = ac.createDynamicsCompressor(); for (const k of ['threshold', 'knee', 'ratio', 'attack', 'release']) mcomp[k].value = comp[k].value; mcomp.connect(lim);
     // v7.5: 전체를 어둡게(높은 소리를 깎고 낮은 쪽을 살짝 올림)
     const dark = ac.createBiquadFilter(); dark.type = 'lowpass'; dark.frequency.value = 2600; dark.Q.value = 0.5; dark.connect(comp);
     const body = ac.createBiquadFilter(); body.type = 'lowshelf'; body.frequency.value = 160; body.gain.value = 3; body.connect(dark);
@@ -336,6 +339,19 @@ const SND = (() => {
   // 소리별 최소 간격(초)과 연속 재생 시 줄어드는 정도
   const GAP = { godHand: 0.1, godPalm: 0.12, prayer: 0.5, pillar: 0.07, bSwing: 0.12, bHit: 0.085, bDash: 0.2, bRoar: 1, totemTick: 0.35, spiritShot: 0.15, bite: 0.12, golemPunch: 0.2, swingLight: 0.05, swingHeavy: 0.08, burst: 0.07, launch: 0.09, blade: 0.08, zap: 0.08, throwShot: 0.12, circle: 0.1, enemyCircle: 0.2, ignite: 0.25, freeze: 0.25, pool: 0.3, wave: 0.15, erupt: 0.1, cleave: 0.1, step: 0.12, winded: 1.8, crackle: 0, drip: 0, hit: 0.06, hitMetal: 0.06, hitStone: 0.06, block: 0.08, swing: 0.06, hurt: 0.15, kill: 0.08, tell: 0.2, slam: 0.1, pickup: 0.15, potion: 0.6, fire: 1, door: 0.8, fog: 1, bossDie: 1.5, death: 2, just: 0.15 };
   const LOW = { ignite: 1, freeze: 1, throwShot: 1, step: 1, crackle: 1, drip: 1, ui: 1, lock: 1 };   // 동시에 많이 날 때 먼저 빠지는 소리
+  // ---- v13.8 구워 두기: 겹치는 소리는 부품이 수십 개라 폰에서 끊긴다. 처음 날 때 뒤에서 한 번 그려 두고, 다음부터는 완성된 소리 하나만 튼다 ----
+  const BAKE = { godEye: 5.5, godHand: 2.8, godPalm: 3.2, godShut: 4.5, prayer: 4, burst: 3, launch: 2.4, ult: 4, ultCharge: 3, hit: 1.2, hitMetal: 1.6, hitStone: 1.4, pillar: 3, kill: 2, cleave: 2, circle: 2.6 }, B = {}, LINE = []; let busy = false;
+  const bkey = (k, a) => k + (k === 'ult' ? (typeof LOADOUT === 'undefined' ? '' : LOADOUT.skills.map(s => s && s[1]).join()) : '') + '|' + (a.el || '') + '|' + (a.k ? Math.round(a.k * 4) / 4 : '') + '|' + (a.n || '') + '|' + (a.d ? Math.round(a.d * 5) / 5 : '');
+  function bake(k, a) { const q = bkey(k, a); if (B[q] || !BAKE[k] || Object.keys(B).length > 90) return; B[q] = { buf: null }; LINE.push([k, a, q]); next(); }
+  function next() {
+    if (busy || !LINE.length) return; busy = true; const [k, a, q] = LINE.shift(), done = () => { busy = false; setTimeout(next, 30); };
+    try { const OC = window.OfflineAudioContext || window.webkitOfflineAudioContext, R = 24000, oc = new OC(2, Math.ceil(BAKE[k] * R), R), sv = [ac, out, verb, G, ARG]; out = null;
+      try { ac = oc; out = oc.createGain(); out.connect(oc.destination); verb = oc.createConvolver(); const L = Math.floor(R * 2.2), ir = oc.createBuffer(2, L, R); for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < L; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / L, 2.6) * (i < 300 ? i / 300 : 1); } verb.buffer = ir; const w = oc.createGain(); w.gain.value = 0.28; verb.connect(w); w.connect(out); G = 1; ARG = a; SFX[k](); }
+      finally { [ac, out, verb, G, ARG] = sv; }
+      oc.startRendering().then(b => { B[q].buf = b; done(); }, done);
+    } catch (e) { errN++; lastErr = 'bake ' + k + ': ' + e.message; done(); }
+  }
+  function playBaked(q) { const n = ac.createBufferSource(), g = ac.createGain(); n.buffer = B[q].buf; n.playbackRate.value = rv(1, 0.05); g.gain.value = G; n.connect(g); g.connect(out); n.start(); }
   function play(k, arg) {
     if (!on() || !SFX[k]) return;
     const t = ac.currentTime; if (t - (last[k] ?? -9) < (GAP[k] ?? 0.045)) return;
@@ -344,7 +360,7 @@ const SND = (() => {
     rep[k] = t - (last[k] ?? -9) < 0.35 ? Math.min((rep[k] || 0) + 1, 4) : 0;   // 짧게 연달아 나면 점점 작게
     last[k] = t; ends.push(t + 0.4); G = Math.pow(0.8, rep[k]);
     if (DUCK[k] && typeof MUS !== 'undefined') MUS.duck(DUCK[k]);   // v8.0: 큰 효과음이면 배경음악을 잠깐 낮춘다
-    cnt[k] = (cnt[k] || 0) + 1; ARG = arg || {}; try { SFX[k](); } catch (e) { errN++; lastErr = k + ': ' + e.message; } G = 1; ARG = {};
+    cnt[k] = (cnt[k] || 0) + 1; ARG = arg || {}; try { const q = BAKE[k] ? bkey(k, ARG) : ''; if (q && B[q] && B[q].buf) playBaked(q); else { SFX[k](); if (q) bake(k, ARG); } } catch (e) { errN++; lastErr = k + ': ' + e.message; } G = 1; ARG = {};
   }
   const DUCK = { godEye: 0.35, godHand: 0.6, godPalm: 0.35, pillar: 0.45, bSwing: 0.5, bHit: 0.45, bDash: 0.5, bRoar: 0.2, wave: 0.5, bell: 0.45, hit: 0.55, hitMetal: 0.5, hitStone: 0.55, block: 0.55, hurt: 0.4, just: 0.3, parry: 0.3, slam: 0.5, bossDie: 0.25, ult: 0.3, burst: 0.6, death: 0.3, tell: 0.6 };
   // 무엇을 쳤는지에 따라 살·쇠·돌
@@ -399,7 +415,9 @@ const SND = (() => {
     },
     phase2() { play('bRoar', { p: 1 }); },   // 보스 페이즈가 넘어갈 때(단계마다 다른 포효)
     get ctx() { return ac; },
-    get bus() { return comp; },
+    get bus() { return mcomp; },
+    warm(L) { if (ac) for (const [k, a] of L) bake(k, a || {}); },   // 곧 쓸 큰 소리를 미리 구워 둔다
+    get baked() { return Object.keys(B).filter(k => B[k].buf).length; },
     get ready() { return !!ac; },
     get plays() { return cnt; },   // 시험용
     get errors() { return errN ? errN + ' (' + lastErr + ')' : 0; },   // 시험용

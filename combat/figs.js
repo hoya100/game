@@ -169,13 +169,14 @@ ART.shatter = function (g, p, t) { const f = heroFig(); if (!f.ok) return _v11sh
 ART.clone = function (g, c, size) { const f = heroFig(), q = FIG.of(S.p); if (!f.ok || !q.f) return; g.globalAlpha *= 0.62; FIG.body(g, f, q.f, c.x, c.y + size / 2 + 5, { flip: q.flip, tint: 'rgba(24,18,46,0.82)' }); g.globalAlpha = 1; };
 
 // ---- 적 ----
+const BOSS_S = 1.5;   // v13.8 보스는 심연의 손에 밀리지 않게 크다
 const figEnemy = e => e.kind === 'boss' ? FIG.load('b' + (e.stage || 1)) : e.kind === 'illusion' ? FIG.load('b' + ((e.mimic && e.mimic.stage) || 8)) : FIG.ENEMY[e.kind] ? FIG.load(e.kind) : null;
 const _v11enemy = ART.enemy, figFoot = (e, P) => e.y + e.r * ((P && P.sy) || 1) + ((P && P.lift) || 0) * 0 + (e.kind === 'boss' || e.kind === 'illusion' ? 10 : 5);   // 발은 늘 그림자 위에
 function hpBar(g, e, top, w) { if (e.hp < e.maxHp) { g.fillStyle = '#0a0809'; g.fillRect(e.x - w - 1, top - 1, w * 2 + 2, 5); g.fillStyle = '#9c2b2b'; g.fillRect(e.x - w, top, w * 2 * Math.max(0, e.hp) / e.maxHp, 3); g.fillStyle = 'rgba(255,190,160,0.35)'; g.fillRect(e.x - w, top, w * 2 * Math.max(0, e.hp) / e.maxHp, 1); } }
 ART.enemy = function (g, e, P) {
   if (typeof BFX !== 'undefined') { if (e.kind === 'furnace') return BFX.furnaceSpr(g, e); if (e.kind === 'tomb') return BFX.tombSpr(g, { ...e, y: e.y - e.r }); }
   const f = figEnemy(e); if (!f || !f.ok) return _v11enemy(g, e, P);
-  const boss = e.kind === 'boss' || e.kind === 'illusion', q = boss ? FIG.bossPose(e.kind === 'illusion' ? Object.assign(e, { stage: 8 }) : e, f, P) : FIG.mobPose(e, f), y = figFoot(e, P) - (e.hp > 0 && e.z || 0), s = 1.05;
+  const boss = e.kind === 'boss' || e.kind === 'illusion', q = boss ? FIG.bossPose(e.kind === 'illusion' ? Object.assign(e, { stage: 8 }) : e, f, P) : FIG.mobPose(e, f), y = figFoot(e, P) - (e.hp > 0 && e.z || 0), s = boss ? BOSS_S : 1.05;
   const tint = e.kind === 'boss' && e.invuln > 0 && e.state !== 'roar' ? 'rgba(20,18,24,0.45)' : e.risen ? 'rgba(70,96,52,0.28)' : e.slow > 0 ? 'rgba(110,170,220,0.3)' : e.burn > 0 || e.onFire > 0 ? 'rgba(220,96,30,0.22)' : null;
   const tk = boss ? FIG.turnK(q) : 1; FIG.body(g, f, q.f, e.x, y, { flip: q.flip, s, white: e.flash > 0, tint, sx: tk < 1 ? tk : 0, sy: 1 });
   if (!boss) hpBar(g, e, y + q.f[5] * FIG.SC * s - 8, 16);
@@ -198,7 +199,7 @@ const _v11rim = ART.rim;
 ART.rim = function (g, e, P) {
   if (e.kind === 'furnace' || e.kind === 'tomb') return; const f = figEnemy(e); if (!f || !f.ok) return _v11rim(g, e, P); const q = FIG.of(e); if (!q.f) return; const boss = e.kind === 'boss' || e.kind === 'illusion';
   const k = (boss ? (e.phase >= 2 ? 1.25 : 0.95) : 0.75) * (P.slump ? 0.45 : 1) + (P.glow || 0) * (boss ? 0.7 : 0.9);   // 치기 직전에 기운이 솟고, 틈에는 사그라든다
-  FIG.halo(g, f, q.f, e.x, figFoot(e, P) - (e.hp > 0 && e.z || 0), { flip: q.flip, s: 1.05, fine: boss, k: k * (e.kind === 'boss' ? bossAlpha(e) : 1), ph: q.ph });
+  FIG.halo(g, f, q.f, e.x, figFoot(e, P) - (e.hp > 0 && e.z || 0), { flip: q.flip, s: boss ? BOSS_S : 1.05, fine: boss, k: k * (e.kind === 'boss' ? bossAlpha(e) : 1), ph: q.ph });
 };
 function figGlow(g) {   // 주인공·소환수·쓰러지는 적
   if (!S.finish && S.p && !(S.stealth > 0)) { const f = heroFig(), p = S.p, q = FIG.of(p); if (f.ok && q.f && !(S.over === 'dead' && S.endT > 0.6)) { const lift = p.leap ? 30 * Math.sin(Math.PI * Math.min(1, p.leap.t / p.leap.max || 0)) : q.bob || 0; standT(p.x, p.y, p.size / 2 + lift); FIG.halo(g, f, q.f, p.x, p.y + p.size / 2 + 5, { flip: q.flip, fine: true, k: 0.85 + (p.casting > 0 ? 0.9 * (1 - p.casting / p.castMax) : 0) + (p.empower ? 0.4 : 0) }); } }
@@ -209,7 +210,7 @@ const _v11death = deathParts;
 deathParts = function (e) { const f = figEnemy(e), q = FIG.of(e); if (f && f.ok && f.d.frames['쓰러짐']) (S.fallen = S.fallen || []).push({ x: e.x, y: e.y, t: 0, f, flip: q.flip, back: q.back, boss: e.kind === 'boss' }); _v11death(e); };
 function drawFallen(list) {
   if (!S.fallen) return; const t = S.t; S.fallen = S.fallen.filter(o => { o.t0 = o.t0 == null ? t : o.t0; o.t = t - o.t0; return o.t < (o.boss ? 9 : 1.5) && t >= o.t0; });
-  for (const o of S.fallen) list.push({ y: o.y - 1, f: () => { standT(o.x, o.y, 0); const d = o.boss ? 0.42 : 0.13, i = Math.min(4, Math.floor(o.t / d)), end = o.boss ? 7 : 0.8; g.globalAlpha = Math.max(0, Math.min(1, 1 - (o.t - end) / (o.boss ? 2 : 0.7))); FIG.body(g, o.f, FIG.cellOf(o.f, '쓰러짐', i, o.back), o.x, o.y + (o.boss ? 14 : 8), { flip: o.flip, s: 1.05, white: o.t < 0.06 }); g.globalAlpha = 1; } });
+  for (const o of S.fallen) list.push({ y: o.y - 1, f: () => { standT(o.x, o.y, 0); const d = o.boss ? 0.42 : 0.13, i = Math.min(4, Math.floor(o.t / d)), end = o.boss ? 7 : 0.8; g.globalAlpha = Math.max(0, Math.min(1, 1 - (o.t - end) / (o.boss ? 2 : 0.7))); FIG.body(g, o.f, FIG.cellOf(o.f, '쓰러짐', i, o.back), o.x, o.y + (o.boss ? 14 : 8), { flip: o.flip, s: o.boss ? BOSS_S : 1.05, white: o.t < 0.06 }); g.globalAlpha = 1; } });
 }
 // ---- 미리 읽기: 지금 직업, 이 단계의 몬스터와 보스 ----
 // 마법은 지팡이(낫) 끝에서 나간다: 판정은 그대로 두고, 그림만 끝에서 출발해 제 길로 합쳐진다
