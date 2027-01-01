@@ -12,6 +12,7 @@
   const smooth = (g, z, f) => { const o = g.imageSmoothingEnabled; g.imageSmoothingEnabled = dpr * cam.z * z < 1.15; f(); g.imageSmoothingEnabled = o; };
   const smk = (g, c, x, y, s, a) => { g.globalAlpha = a; g.drawImage(c, x - s / 2, y - s / 2, s, s); };
 
+  TR.H = { cl, sm, mk, memo, img, pool, mist, dust, gloom, above, smooth, smk };   // 둘째 묶음(powers2.js)도 같은 붓을 쓴다
   // ================= 혈마도사: 붉은 달이 찬다 =================
   const RED = [[14, 3, 5], [44, 9, 13], [92, 22, 24]], MOON = { cost: 0.035, back: 0.013, cd: 0.3, dmg: 24 };
   // 달의 모양: 어둠이 비켜나며 그믐에서 보름으로(0~12)
@@ -35,6 +36,7 @@
     u.tears = u.tears.filter(c => c.t < 0.4); u.orbs = u.orbs.filter(o => !o.done); u.veins = u.veins.filter(v => v.t < 0.86 && v.x != null); u.tides = u.tides.filter(q => q.t < 0.55); u.pools = u.pools.filter(q => q.t < 3.2);
   }
   const band = (g, P, w) => { g.beginPath(); const n = P.length, L = [], R = []; for (let i = 0; i < n; i++) { const a = P[Math.max(0, i - 1)], b = P[Math.min(n - 1, i + 1)], l = Math.hypot(b.x - a.x, b.y - a.y) || 1, h = w * P[i].w / 2, nx = -(b.y - a.y) / l * h, ny = (b.x - a.x) / l * h; L.push([P[i].x + nx, P[i].y + ny]); R.push([P[i].x - nx, P[i].y - ny]); } L.concat(R.reverse()).forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); g.fill(); };
+  Object.assign(TR.H, { near, heavy, band, gore });
   function veinDraw(g, u, v) { if (v.t < 0 || v.x == null) return; const m = moonAt(u) || { x: S.p.x, y: S.p.y - 30 }, k = v.t / 0.86, reach = sm(cl(v.t * 6)), al = cl((1 - k) * 5), x0 = v.x, y0 = v.y - v.e.r * 0.6, mx = (x0 + m.x) / 2 + Math.sin(v.s) * 46, my = Math.min(y0, m.y) + Math.abs(y0 - m.y) * 0.35 + 30, at = q => ({ x: (1 - q) ** 2 * x0 + 2 * q * (1 - q) * mx + q * q * m.x + Math.sin(q * 9 - S.t * 11 + v.s) * 5 * Math.sin(q * 3.14), y: (1 - q) ** 2 * y0 + 2 * q * (1 - q) * my + q * q * m.y }), P = [];
     for (let i = 0; i <= 18; i++) { const q = i / 18 * reach, o = at(q); let b = 0; for (let j = 0; j < 3; j++) { const z = (S.t * 1.7 + j / 3 + v.s) % 1; b = Math.max(b, 1 - Math.abs(q - z) * 9); } o.w = 0.55 + 0.45 * (1 - q) + b * 0.9; P.push(o); } standT(v.x, v.y, v.e.r); for (const [c, w, a] of [['#0c0203', 9, 0.85], ['#5c0d11', 6, 1], ['#a02420', 2.8, 1], ['#e07060', 0.9, 0.8]]) { g.globalAlpha = al * a; g.fillStyle = c; band(g, P, w); } g.globalAlpha = 1; }
   POW.혈마도사 = { rate: { hit: 0.7, kill: 3, just: 4, hurt: 210, guard: 3 }, time: 12, lift: 46, mus: 'redmoon', chant: 'beat', call: 'beat', ring: ['#7c2420', '#e0705c'], warm: ['beat', 'moonRise', 'bloodFall', 'bloodOrb', 'bloodDraw', 'moonSet'],
@@ -143,5 +145,5 @@
   drawEnemyUp = froz(drawEnemyUp); pose = froz(pose); const _rim = ART.rim; ART.rim = function (...a) { if (!(S.truth && S.truth.stop > 0)) _rim.apply(this, a); }; const _torch = ART.torch; ART.torch = function (...a) { if (!(S.truth && S.truth.stop > 0)) _torch.apply(this, a); };
   if (typeof DUN !== 'undefined') DUN.air = froz(DUN.air);
   // 그림은 던전에 들어설 때 미리 불러 둔다
-  const _rs = reset; reset = function (...a) { const r = _rs(...a), k = truthKey(), W = { 혈마도사: ['moon', 'tear', 'orb', 'splat'], 거인기사: ['fort', 'rock', 'tower', 'wall'], 서리살수: ['clock', 'clock0', 'frost', 'needle'] }; for (const q of W[k] || []) img(q); return r; };
+  const _rs = reset; reset = function (...a) { const r = _rs(...a), k = truthKey(), W = { 혈마도사: ['moon', 'tear', 'orb', 'splat'], 거인기사: ['fort', 'rock', 'tower', 'wall'], 서리살수: ['clock', 'clock0', 'frost', 'needle'] }; for (const q of W[k] || (POW[k] && POW[k].imgs) || []) img(q); return r; };
 })();
