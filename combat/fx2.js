@@ -31,7 +31,8 @@ const FX2 = (() => {
   const bloom = (g, x, y, r, col, al) => { if (al <= 0) return; g.globalAlpha = Math.min(1, al); g.drawImage(glow(col), x - r, y - r, r * 2, r * 2); g.globalAlpha = 1; };
   const part = (...q) => { try { addPart(...q); } catch (e) {} };
   const V = () => S.vfx || (S.vfx = []), SM = () => S.vsmoke || (S.vsmoke = []);
-  function smoke(x, y, r, col, n = 4, spread = 1) { if (!col) return; for (let i = 0; i < n; i++) { const an = Math.random() * 6.283, sp = (20 + Math.random() * 50) * spread;
+  function smoke(x, y, r, col, n = 4, spread = 1) { if (!col) return; { let c = 0; for (const s of SM()) if (Math.abs(s.x - x) < 110 && Math.abs(s.y - y) < 90) c++; if (c > 7) return; }   // 여럿이 한 번에 쓰러져도 연기가 하얗게 뭉치지 않게
+    for (let i = 0; i < n; i++) { const an = Math.random() * 6.283, sp = (20 + Math.random() * 50) * spread;
     SM().push({ x: x + Math.cos(an) * r * 0.4, y: y + Math.sin(an) * r * 0.4, vx: Math.cos(an) * sp, vy: Math.sin(an) * sp - 10, r: r * (0.35 + Math.random() * 0.4), t: 0, max: 0.7 + Math.random() * 0.6, col }); } }
   function motes(x, y, st, n, sp = 1, up = 1) { for (let i = 0; i < n; i++) { const an = Math.random() * 6.283, v = (60 + Math.random() * 180) * sp;
     part(x, y, 6, Math.cos(an) * v, Math.sin(an) * v, (60 + Math.random() * 140) * up, 0.35 + Math.random() * 0.5, i % 3 ? st.mote : st.core, 2 + Math.random() * 1.5, true); } }
@@ -144,7 +145,7 @@ const FX2 = (() => {
       if (v.kind === 'react') {   // 반응: 두 성질 색이 엇갈려 도는 고리 + 번쩍
         const s2 = es(v.el2), R = 30 + k * v.R; g.lineWidth = 5 * (1 - k) + 1;
         for (let j = 0; j < 6; j++) { g.strokeStyle = j % 2 ? st.c : s2.c; g.globalAlpha = 1 - k; const a0 = j * 1.047 + k * 5; g.beginPath(); g.arc(v.x, v.y, R, a0, a0 + 0.8); g.stroke(); }
-        g.globalAlpha = 1; if (k < 0.3) bloom(g, v.x, v.y, v.R * 0.8, '#ffffff', (0.3 - k) * 2.5);
+        g.globalAlpha = 1; if (k < 0.3) bloom(g, v.x, v.y, Math.min(70, v.R * 0.8), st.c, (0.3 - k) * 2.2);   // 범위가 커져도 흰 원판이 되지 않게
       }
     });
   }
